@@ -1,7 +1,20 @@
-/* Archives NITA – service worker (v4.5 : notifications ; mise à jour forcée des pages anciennes) */
-const V = "archives-v4.5";
+/* Archives NITA – service worker (v4.93 : page découpée en fichiers css/ et js/ ; v4.5 : notifications, mise à jour forcée des pages anciennes) */
+const V = "archives-v4.93";
 const SHELL = ["./", "manifest.json", "icone-192.png", "icone-512.png"];
-self.addEventListener("install", e => { e.waitUntil(caches.open(V).then(c => c.addAll(SHELL)).catch(() => {})); self.skipWaiting(); });
+/* fichiers du site appelés par la page : « css/app.css?v=… », « js/noyau.js?v=… » (v = début de l'empreinte SHA-256 du contenu) */
+const RE_FIC = /(?:css|js)\/[A-Za-z0-9_-]+\.(?:css|js)\?v=[0-9a-f]{10}/g;
+const estFic = u => u.origin === location.origin && /^\/(?:.*\/)?(?:css|js)\/[A-Za-z0-9_-]+\.(?:css|js)$/.test(u.pathname) && /^\?v=[0-9a-f]{10}$/.test(u.search);
+/* un fichier n'est gardé que si son contenu correspond exactement à la version demandée (jamais d'ancien fichier sous une nouvelle adresse) */
+async function conforme(u, r) { try { const h = new Uint8Array(await crypto.subtle.digest("SHA-256", await r.clone().arrayBuffer())); let x = ""; for (const b of h.slice(0, 5)) x += b.toString(16).padStart(2, "0"); return x === new URL(u).searchParams.get("v"); } catch (e) { return false; } }
+async function garderFic(c, u, r) { if (okToStore(r) && await conforme(u, r)) await c.put(u, r.clone()); }
+/* liste des fichiers mis en cache à l'installation : la page d'accueil, l'icône, le manifeste, puis les fichiers css/js qu'elle appelle */
+self.addEventListener("install", e => { e.waitUntil((async () => { try { const c = await caches.open(V); await c.addAll(SHELL);
+  const page = await (await c.match("./")).text(); for (const f of new Set(page.match(RE_FIC) || [])) { try { const u = new URL(f, self.registration.scope).href; await garderFic(c, u, await fetch(u, { cache: "no-store" })); } catch (x) {} }
+} catch (x) {} })()); self.skipWaiting(); });
+/* après une nouvelle page : les fichiers css/js qu'elle n'appelle plus sont retirés du cache */
+async function purgerFic(c, page) { const garde = new Set((page.match(RE_FIC) || []).map(f => new URL(f, self.registration.scope).href));
+  for (const k of await c.keys()) { try { if (estFic(new URL(k.url)) && !garde.has(k.url)) await c.delete(k); } catch (x) {} } }
+async function fichier(req) { const c = await caches.open(V), hit = await c.match(req); if (hit) return hit; const r = await fetch(req); await garderFic(c, req.url, r); return r; }
 self.addEventListener("activate", e => { e.waitUntil((async () => { for (const k of await caches.keys()) if (k !== V && k.startsWith("archives-")) await caches.delete(k); if (self.registration.navigationPreload) try { await self.registration.navigationPreload.enable(); } catch (x) {} await self.clients.claim();
   /* nouvelle version installée : les pages en arrière-plan sont rechargées tout de suite ; les pages affichées sont prévenues
      et se mettent à jour dès que l'utilisateur n'est pas en train de saisir (versions anciennes : rechargement à la prochaine ouverture, le cache ayant été vidé) */
@@ -18,6 +31,7 @@ async function pageFast(e) {
     if (okToStore(r)) {
       const nouveau = await r.clone().text();
       await c.put("./", r.clone());
+      const pf = purgerFic(c, nouveau).catch(() => {}); try { e.waitUntil(pf); } catch (x) {}
       if (ancien && (await ancien) !== nouveau) { for (const cl of await self.clients.matchAll({ type: "window" })) cl.postMessage({ t: "maj" }); }
     }
     return r;
@@ -34,6 +48,7 @@ self.addEventListener("fetch", e => {
   if (req.mode === "navigate" && u.origin === location.origin) return e.respondWith(pageFast(e));
   if (u.hostname === "cdn.jsdelivr.net" && (/@\d+\.\d+\.\d+\//.test(u.pathname) || /\/gh\/[^/]+\/[^/@]+@[0-9a-f]{40}\//.test(u.pathname))) return e.respondWith(cacheFirst(req));
   if (u.hostname === "fonts.googleapis.com" || u.hostname === "fonts.gstatic.com") return e.respondWith(staleWhileRevalidate(req));
+  if (estFic(u)) return e.respondWith(fichier(req));
   if (u.origin === location.origin && /\.(png|json)$/.test(u.pathname)) return e.respondWith(staleWhileRevalidate(req));
 });
 self.addEventListener("message", e => { if (e.data === "purge") e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith("archives-")).map(k => caches.delete(k))))); });

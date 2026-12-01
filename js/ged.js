@@ -1,0 +1,1221 @@
+/* Archives – inventaire et suivi · © 2026 NITA SA – Service Archivage. Tous droits réservés.
+   GED : gestion électronique des documents – fichier issu du découpage de index.html (4.93). Ne pas modifier sans relancer tests/csp.js. */
+/* ---- ancien script intégré n°7 (4/4) ---- */
+/* ---- GED : gestion électronique des documents (version en ligne uniquement) ---- */
+const G={FAV:new Set(),SR:[],OT:null,seen:false,prevVu:"",drop:null,ready:false,busy:false,act:false,sload:false,view:"docs",esp:[],acc:[],accd:[],res:{},srv:"",dos:null,D:[],F:[],cache:{},q:"",vue:"actif",tri:"nom",typ:"",lim:150,err:"",t:0,an:null,au:"",aq:"",open:{},pend:null,
+  R:{dir:"",srv:"",per:"mois",mois:"",tri:"",an:"",d1:"",d2:"",cons:true,act:"",tous:false,data:null,busy:false}};
+const gsb=()=>window.GEDSB?window.GEDSB():null;
+const GEXT={pdf:"application/pdf",png:"image/png",jpg:"image/jpeg",jpeg:"image/jpeg",webp:"image/webp",txt:"text/plain",csv:"text/csv",doc:"application/msword",xls:"application/vnd.ms-excel",ppt:"application/vnd.ms-powerpoint",docx:"application/vnd.openxmlformats-officedocument.wordprocessingml.document",xlsx:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",pptx:"application/vnd.openxmlformats-officedocument.presentationml.presentation"};
+const GMAX_TEL=200*1024*1024,GMAX_PC=1024*1024*1024,GBIG=64*1024*1024,GQUOTA=10737418240;   /* 200 Mo sur téléphone, 1 Go sur ordinateur ; au-delà de 64 Mo : envoi en morceaux */
+const gMaxF=()=>gTel()?GMAX_TEL:GMAX_PC,GMAX=GMAX_TEL;
+const GR={deposant:1,lecteur:2,contributeur:3,responsable:4},GRN=[null,"deposant","lecteur","contributeur","responsable"];
+const GNIV={admin:"Administrateur (tous les droits)",archiviste:"Archiviste (tous les espaces)",deposant:"Déposant (voit seulement ses propres dépôts)",lecteur:"Lecture seule",contributeur:"Lecture et dépôt",responsable:"Lecture, dépôt et modification"};
+const GROLE={admin:"Administrateur",archiviste:"Archiviste",responsable:"Responsable de service",demandeur:"Demandeur",lecteur:"Lecteur",observateur:"Observateur"};
+const GACT={depot:"Dépôt",nouvelle_version:"Nouvelle version",consultation:"Consultation",telechargement:"Téléchargement",verification:"Vérification d’intégrité",corbeille:"Mise à la corbeille",restauration:"Restauration",archivage:"Archivage",desarchivage:"Retrait des archives",gel:"Gel",degel:"Levée du gel",renommage:"Renommage",deplacement:"Déplacement",fiche:"Fiche modifiée",suppression_definitive:"Suppression définitive"};
+const GCONS=["consultation","telechargement","verification"];
+const gext=n=>((String(n).match(/\.([a-z0-9]+)$/i)||[])[1]||"").toLowerCase();
+const gkind=f=>{const e=gext(f.nom);return e==="pdf"?"PDF":/^(png|jpe?g|webp)$/.test(e)?"IMG":/^docx?$/.test(e)?"DOC":/^(xlsx?|csv)$/.test(e)?"XLS":/^pptx?$/.test(e)?"PPT":"TXT"};
+const gsz=n=>{n=+n||0;return n>=1099511627776?(n/1099511627776).toFixed(2).replace(".",",")+" To":n>=1073741824?(n/1073741824).toFixed(2).replace(".",",")+" Go":n>=1048576?(n/1048576).toFixed(1).replace(".",",")+" Mo":n>=1024?Math.round(n/1024)+" Ko":n+" o"};
+const gdt=t=>t?new Date(t).toLocaleString("fr-FR",{dateStyle:"short",timeStyle:"short"}):"–";
+const gsrv=id=>refSrv.find(s=>s.id===id)||{id,nom:"Service",direction:""};
+const gnivU=(uid,id,acc,accd)=>{let r=0;const a=acc.find(x=>x.user_id===uid&&x.service_id===id);if(a)r=GR[a.niveau]||0;const dn=gsrv(id).direction,d=dn&&refDir.find(x=>x.nom===dn);if(d){const b=accd.find(x=>x.user_id===uid&&x.direction_id===d.id);if(b)r=Math.max(r,GR[b.niveau]||0)}return GRN[r]};
+const gniv=id=>P.admin?"admin":P.fn==="Archiviste"?"archiviste":gnivU(P.id,id,G.acc,G.accd);
+const gW=()=>["admin","archiviste","deposant","contributeur","responsable"].includes(gniv(G.srv)),gM=()=>["admin","archiviste","responsable"].includes(gniv(G.srv)),gA=()=>["admin","archiviste"].includes(gniv(G.srv));
+const gLock=f=>(f.statut==="archive"||f.gel)&&!gA();
+const gq=async q=>{const {data,error}=await q;if(error)throw new Error(error.message||String(error));return data};
+const gAll=async(t,cols,f)=>{const sb=gsb(),a=await f(sb.from(t).select(cols,{count:"exact"})).range(0,999);if(a.error)throw new Error(a.error.message||String(a.error));
+  if(a.data.length<1000)return a.data;const tot=a.count==null?Infinity:a.count,pages=[a.data];
+  if(tot===Infinity){for(let i=1000;;i+=1000){const p=await gq(f(sb.from(t).select(cols)).range(i,i+999));pages.push(p);if(p.length<1000)break}return pages.flat()}
+  const offs=[];for(let o=1000;o<tot;o+=1000)offs.push(o);let k=0;
+  const run=async()=>{while(k<offs.length){const j=k++;pages[j+1]=await gq(f(sb.from(t).select(cols)).range(offs[j],offs[j]+999))}};
+  await Promise.all(Array.from({length:Math.min(6,offs.length)},run));return pages.flat()};
+const gmine=()=>{const on=new Set(G.esp.filter(e=>e.actif).map(e=>e.service_id));return refSrv.filter(s=>on.has(s.id)&&gniv(s.id)).sort((a,b)=>ocmp(a.direction||"",b.direction||"")||ocmp(a.nom,b.nom))};
+const gJ=()=>P.admin||P.fn==="Archiviste"||gmine().some(s=>gniv(s.id)==="responsable");
+const gpath=id=>{const o=[];let d=G.D.find(x=>x.id===id),n=0;while(d&&n++<30){o.unshift(d);d=G.D.find(x=>x.id===d.parent)}return o};
+const gfile=id=>G.F.find(x=>x.id===id)||(G.RC||[]).find(x=>x.id===id)||(G.FV||[]).find(x=>x.id===id)||(G.SR||[]).find(x=>x.id===id)||Object.values(G.cache).reduce((r,c)=>r||(c.F||[]).find(x=>x.id===id),null);
+const gfin=f=>{const c=cal(f.cat);return c&&c[2]&&f.annee?f.annee+c[2]:null};
+/* dépôt d'origine et dernière modification d'un document (toutes versions confondues) */
+const ginfo=(f,L)=>{const v1=(L||G.F).find(x=>x.lignee===f.lignee&&x.version===1)||f,c=[];if(f.version>1)c.push({t:f.cree_le,nom:f.cree_nom,a:"nouvelle_version"});if(f.modifie_le)c.push({t:f.modifie_le,nom:f.modifie_nom||"",a:"fiche"});c.sort((a,b)=>a.t<b.t?1:-1);return {dep:{t:v1.cree_le,nom:v1.cree_nom},mod:c[0]||null}};
+async function gsha(buf){try{if(!crypto.subtle)return "";return [...new Uint8Array(await crypto.subtle.digest("SHA-256",buf))].map(b=>b.toString(16).padStart(2,"0")).join("")}catch(e){return ""}}
+const guid=()=>crypto.randomUUID?crypto.randomUUID():"xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx".replace(/x/g,()=>(Math.random()*16|0).toString(16));
+async function gedBoot(){
+  const sb=gsb(),[e,a,ad,rs,fv]=await Promise.all([gq(sb.from("ged_espaces").select("*")),gq(sb.from("ged_acces").select("*")),gq(sb.from("ged_acces_dir").select("*")),gq(sb.rpc("ged_resume")),sb.from("ged_favoris").select("lignee").then(r=>r.data||[],()=>[])]);
+  G.FAV=new Set((fv||[]).map(x=>x.lignee));
+  G.esp=e||[];G.acc=a||[];G.accd=ad||[];G.res={};(rs||[]).forEach(r=>{G.res[r.service_id]=r});
+}
+async function gedSrvLoad(id){
+  const [D,F,AV]=await Promise.all([gAll("ged_dossiers","*",q=>q.eq("service_id",id).order("nom").order("id")),gAll("ged_fichiers",GCOLS,q=>q.eq("service_id",id).order("cree_le",{ascending:false}).order("id")),
+    gsb().from("ged_antivirus").select("fichier_id,verdict,moteurs,signature").in("verdict",["suspect","malveillant"]).then(r=>r.data||[],()=>[])]);
+  G.AV=G.AV||{};(AV||[]).forEach(x=>{G.AV[x.fichier_id]=x});
+  G.cache[id]={D,F,t:Date.now()};
+}
+/* 4.89 : verdict de l'antivirus (VirusTotal, par empreinte) */
+const gAvBloque=f=>!!(f&&G.AV&&G.AV[f.id]&&G.AV[f.id].verdict==="malveillant");
+const gAvB=f=>{const a=f&&G.AV&&G.AV[f.id];return !a?"":a.verdict==="malveillant"?`<span class="b er" title="${a.signature?"Logiciel malveillant connu : "+esc(a.signature):"Signalé dangereux par "+esc(String(a.moteurs||"?"))+" antivirus"} : ouverture et téléchargement bloqués">Bloqué : virus détecté</span>`:'<span class="b wa" title="Signalé suspect par l’antivirus : vérifiez son origine avant de l’ouvrir">Suspect (antivirus)</span>'};
+const gUse=()=>{try{if(G.srv)localStorage.setItem(GSRV_K,G.srv)}catch(e){}const c=G.cache[G.srv];G.D=c?c.D:[];G.F=c?c.F:[];if(G.dos&&!G.D.some(d=>d.id===G.dos))G.dos=null};
+/* ouverture en un seul échange : espaces, droits, résumé, favoris, état de l'index et contenu du dernier espace utilisé */
+const GSRV_K="nita_ged_srv",gSrvMem=()=>{try{return localStorage.getItem(GSRV_K)||""}catch(e){return ""}};
+async function gedDemarrage(){
+  const {data:d,error}=await gsb().rpc("ged_demarrage",{p_srv:G.srv||gSrvMem()});if(error||!d||!Array.isArray(d.esp))throw new Error("démarrage groupé indisponible");
+  G.FAV=new Set(d.fav||[]);G.esp=d.esp||[];G.acc=d.acc||[];G.accd=d.accd||[];G.res={};(d.res||[]).forEach(r=>{G.res[r.service_id]=r});
+  try{if(d.ix&&typeof IX!=="undefined"){IX.etat=d.ix;IX.t=Date.now()}}catch(e){}
+  return d}
+async function gedLoad(){
+  if(!gsb()||G.busy)return;G.busy=true;G.err="";
+  try{let d=null;try{d=await gedDemarrage()}catch(e){await gedBoot()}
+    const m=gmine();if(!G.srv&&m.some(s=>s.id===gSrvMem()))G.srv=gSrvMem();if(!m.some(s=>s.id===G.srv)){G.srv=m[0]?m[0].id:"";G.dos=null}
+    if(G.srv){if(d&&d.srv===G.srv&&(d.F||[]).length<5001)G.cache[G.srv]={D:d.D||[],F:d.F||[],t:Date.now()};else await gedSrvLoad(G.srv)}gUse()}
+  catch(e){G.err=e.message||String(e)}
+  G.busy=false;G.ready=true;G.t=Date.now();if(tab==="ged")render();
+}
+async function gAfter(){const sb=gsb();try{const [,rs]=await Promise.all([gedSrvLoad(G.srv),gq(sb.rpc("ged_resume"))]);G.res={};(rs||[]).forEach(r=>{G.res[r.service_id]=r})}catch(e){toast("Actualisation impossible : "+(e.message||e))}gUse();G.R.data=null;if(tab==="ged")render()}
+function gedCard(f,showPath){
+  const k=gkind(f),tr=f.statut==="corbeille",fn=gfin(f),p=showPath?gpath(f.dossier).map(d=>d.nom).join(" › "):"",i=ginfo(f);
+  return `<div class="card gfile"><span class="gk gk-${k}">${k}</span><div class="gmain"><div><b>${esc(f.nom)}</b>${f.ancien_format?' <span class="b wa" title="Ancien format Office : n’activez jamais les macros à l’ouverture">Ancien format</span>':""} ${f.version>1?`<span class="b">v${f.version}</span>`:""}${f.confidentiel?'<span class="b er">Confidentiel</span>':""}${f.ancien_format?'<span class="b wa">Ancien format Office</span>':""}${gAvB(f)}${f.statut==="archive"?'<span class="b ok">Archive</span>':""}${f.gel?'<span class="b wa">Gelé</span>':""}</div>
+  <div class="mu">Déposé le ${gdt(i.dep.t)}${i.dep.nom?" par <b>"+esc(i.dep.nom)+"</b>":""}</div>
+  <div class="mu">${i.mod?"Dernière modification le "+gdt(i.mod.t)+(i.mod.nom?" par <b>"+esc(i.mod.nom)+"</b>":"")+(i.mod.a==="nouvelle_version"?" (nouvelle version)":""):"Aucune modification depuis le dépôt"}</div>
+  <div class="mu">${gsz(f.taille)}${f.annee?" · "+f.annee:""}${f.cat?" · "+esc(f.cat)+(fn?" (fin "+fn+")":""):""}${p?" · "+esc(p):""}${f.description?" · "+esc(f.description):""}</div></div>
+  <div class="acts">${tr?`${gM()?`<button class="sm pri" data-g="restore" data-id="${esc(f.id)}">Restaurer</button>`:""}${P.admin?`<button class="sm" data-g="purge" data-id="${esc(f.id)}">Supprimer définitivement</button>`:""}`:`<button class="sm pri" data-g="open" data-id="${esc(f.id)}">Ouvrir</button><button class="sm" data-g="dl" data-id="${esc(f.id)}">Télécharger</button>${k==="PDF"?"":`<button class="sm" data-g="pdf" data-id="${esc(f.id)}">PDF</button>`}<button class="sm" data-g="det" data-id="${esc(f.id)}">Détails</button>${gStar(f)}`}</div></div>`;
+}
+function gedList(){
+  const ws=norm(G.q).split(" ").filter(Boolean),tr=G.vue==="corbeille";
+  let fs=G.F.filter(f=>tr?f.statut==="corbeille":(f.courant&&f.statut!=="corbeille"));
+  if(G.typ)fs=fs.filter(f=>gkind(f)===G.typ);
+  if(ws.length)fs=fs.filter(f=>{const k=norm([f.nom,f.description,f.cat,f.cree_nom,f.modifie_nom||"",f.annee||""].join(" "));return ws.every(w=>k.includes(w))});
+  else if(!tr&&!G.typ)fs=fs.filter(f=>(f.dossier||null)===G.dos);
+  const lm=f=>{const i=ginfo(f);return (i.mod||i.dep).t||""};
+  fs.sort(G.tri==="date"?(a,b)=>lm(a)<lm(b)?1:-1:G.tri==="taille"?(a,b)=>b.taille-a.taille:(a,b)=>NCOL.compare(a.nom,b.nom));
+  const flat=ws.length||tr||G.typ,ds=flat?[]:G.D.filter(d=>(d.parent||null)===G.dos).sort((a,b)=>NCOL.compare(a.nom,b.nom));
+  const cnt=id=>G.F.filter(f=>f.dossier===id&&f.courant&&f.statut!=="corbeille").length+G.D.filter(d=>d.parent===id).length;
+  let h="";
+  if(ws.length||G.typ)h+=`<div class="mu" style="margin:4px 0"><b>${fs.length}</b> document(s) trouvé(s) dans tout l’espace</div>`;
+  if(tr)h+=`<div class="mu" style="margin:4px 0">Corbeille : ${fs.length} document(s). Un document reste ici jusqu’à sa restauration ou sa suppression définitive par l’administrateur.</div>`;
+  if(ds.length)h+=`<div class="gfolds">${ds.map(d=>`<button class="gfold" data-g="dos" data-id="${esc(d.id)}"><span class="gfi" aria-hidden="true"></span><span><b>${esc(d.nom)}</b><br><span class="mu">${cnt(d.id)} élément(s)</span></span></button>`).join("")}</div>`;
+  h+=fs.slice(0,G.lim).map(f=>gedCard(f,!!flat)).join("");
+  if(fs.length>G.lim)h+=`<div class="row"><button data-g="more">Afficher la suite (${fs.length-G.lim} autres)</button></div>`;
+  if(!ds.length&&!fs.length)h+=`<div class="card gempty"><b>${ws.length||G.typ?"Aucun document ne correspond.":tr?"La corbeille est vide.":"Ce dossier est vide."}</b>${!flat&&gW()?`<div class="mu">Touchez « + Déposer des fichiers », ou glissez ici des fichiers ou un dossier entier.${gniv(G.srv)==="deposant"?" Vous ne voyez dans cet espace que vos propres dépôts.":""}</div>`:""}</div>`;
+  return h;
+}
+function gedDocs(){
+  const mine=gmine();
+  if(!mine.length)return `<div class="card"><b>Aucun espace ne vous est encore ouvert.</b><div class="mu">Demandez à l’administrateur de vous donner un accès à l’espace de votre service.</div></div>`;
+  const dn=s=>s.direction||"Sans direction",dirs=[...new Set(mine.map(dn))].sort(ocmp),cs=gsrv(G.srv),nd=id=>+(G.res[id]||{}).docs||0,tot=Object.values(G.res).reduce((n,r)=>n+(+r.octets||0),0);
+  const nav=`<aside class="gnav"><div class="gnt">Directions et services</div>${dirs.map(d=>{const ss=mine.filter(s=>dn(s)===d);return `<details data-gd="${esc(d)}" ${d===dn(cs)||G.open[d]?"open":""}><summary><span>${esc(d)}</span><span class="gct">${ss.reduce((k,s)=>k+nd(s.id),0)}</span></summary>${ss.map(s=>`<button class="gsv ${s.id===G.srv?"on":""}" data-g="srv" data-id="${esc(s.id)}"><span>${esc(s.nom)}</span><span class="gct">${nd(s.id)}</span></button>`).join("")}</details>`}).join("")}
+  ${ixHTML()}<div class="gquota"><div class="mu">Espace utilisé</div><b>${gsz(tot)}</b> <span class="mu">· ${Object.values(G.res).reduce((n,r)=>n+(+r.docs||0),0).toLocaleString("fr-FR")} document(s)</span></div></aside>`;
+  const sel=`<select id="gsel" class="gsel" aria-label="Choisir un espace">${dirs.map(d=>`<optgroup label="${esc(d)}">${mine.filter(s=>dn(s)===d).map(s=>`<option value="${esc(s.id)}" ${s.id===G.srv?"selected":""}>${esc(s.nom)} (${nd(s.id)})</option>`).join("")}</optgroup>`).join("")}</select>`;
+  if(G.sload)return `<div class="gwrap">${nav}<div class="gcol">${sel}<div class="sk" style="height:76px"></div><div class="sk" style="height:76px"></div><div class="sk" style="height:76px"></div><div class="sk" style="height:76px"></div></div></div>`;
+  const cur=G.F.filter(f=>f.courant&&f.statut!=="corbeille"),sz=G.F.reduce((n,f)=>n+(+f.taille||0),0),nt=G.F.filter(f=>f.statut==="corbeille").length,bc=gpath(G.dos);
+  return `<div class="gwrap">${nav}<div class="gcol">${sel}
+  <div class="gtitle"><div><h3 style="margin:0">${esc(cs.nom)}</h3><div class="mu">${esc(cs.direction||"")} · Votre accès : <b>${esc(GNIV[gniv(G.srv)]||"")}</b></div></div>
+  <div class="acts" style="margin:0">${gW()&&G.vue!=="corbeille"?`<button class="pri" data-g="depot">+ Déposer des fichiers</button>${"webkitdirectory" in HTMLInputElement.prototype?'<button data-g="depotdir">+ Déposer un dossier entier</button>':""}<button data-g="newdos">+ Nouveau dossier</button>${syOK()?'<button data-g="sydir">Dossier synchronisé…</button>':""}`:""}</div></div>
+  ${syHTML()}
+  <div class="kpis"><div class="kpi"><b>${cur.length}</b><span class="mu">Documents</span></div><div class="kpi"><b>${G.D.length}</b><span class="mu">Dossiers</span></div><div class="kpi"><b>${cur.filter(f=>f.statut==="archive").length}</b><span class="mu">Archivés</span></div><div class="kpi"><b style="font-size:20px">${gsz(sz)}</b><span class="mu">Volume de l’espace</span></div></div>
+  <div class="row"><input id="gq" type="search" placeholder="Rechercher (nom, description, catégorie, personne…)" value="${esc(G.q)}">
+  <select id="gtyp" aria-label="Type de fichier" style="max-width:170px"><option value="">Tous les types</option>${[["PDF","PDF"],["IMG","Images"],["DOC","Word"],["XLS","Excel et CSV"],["PPT","PowerPoint"],["TXT","Texte"]].map(o=>`<option value="${esc(o[0])}" ${G.typ===o[0]?"selected":""}>${o[1]}</option>`).join("")}</select>
+  <select id="gtri" aria-label="Tri" style="max-width:190px">${[["nom","Tri : nom"],["date","Tri : plus récents"],["taille","Tri : plus volumineux"]].map(o=>`<option value="${esc(o[0])}" ${G.tri===o[0]?"selected":""}>${o[1]}</option>`).join("")}</select></div>
+  <div class="gbc">${G.vue==="corbeille"?'<b>Corbeille</b>':`<button class="glink" data-g="dos" data-id="">${esc(cs.nom)}</button>${bc.map(d=>` › <button class="glink" data-g="dos" data-id="${esc(d.id)}">${esc(d.nom)}</button>`).join("")}${G.dos&&gM()?` <button class="sm" data-g="rendos">Renommer</button><button class="sm" data-g="deldos">Supprimer le dossier</button>`:""}`}
+  <span style="flex:1"></span>${G.vue!=="corbeille"&&G.F.some(f=>f.courant&&f.statut!=="corbeille")?'<button class="sm" data-g="zip">Tout télécharger (ZIP)</button>':""}${gM()?`<button class="sm" data-g="vue">${G.vue==="corbeille"?"← Retour aux documents":"Corbeille ("+nt+")"}</button>`:""}<button class="sm" data-g="refresh">Actualiser</button></div>
+  <div id="glist" class="${gW()?"gdrop":""}">${gedList()}</div><div id="gcont">${gContHTML()}</div><div id="gother">${gOtherHTML()}</div></div></div>`;
+}
+function gedView(){
+  if(!gsb())return '<div class="card"><b>GED</b><div class="mu">La GED est disponible dans la version en ligne de l’application.</div></div>';
+  if(!G.ready){gedLoad();return '<div class="sk" style="height:52px;margin-bottom:12px"></div><div class="kpis"><div class="sk" style="height:84px"></div><div class="sk" style="height:84px"></div><div class="sk" style="height:84px"></div><div class="sk" style="height:84px"></div></div><div class="sk" style="height:76px"></div><div class="sk" style="height:76px"></div><div class="sk" style="height:76px"></div>'}
+  if(Date.now()-G.t>180000&&!G.busy){G.t=Date.now();gedBoot().then(()=>{if(tab==="ged"&&G.view==="docs"&&!$("#dlg").open&&document.activeElement.id!=="gq")render()},()=>{})}
+  if(!G.seen){G.seen=true;G.prevVu=gVu();gVuSet();window.GNEW=0;const nb=document.querySelector('nav button[data-v="ged"]');if(nb&&window.navH){nb.innerHTML=navH(nb,0);nb._h=nb.innerHTML}}
+  if(G.view==="acces"&&!P.admin)G.view="docs";if(G.view==="journal"&&!gJ())G.view="docs";
+  const tb=(v,l)=>`<button class="gtab ${G.view===v?"on":""}" data-g="view" data-id="${esc(v)}">${l}</button>`;
+  const head=`<div class="ghd"><div><h2 class="ptit" style="margin:0">GED</h2><div class="mu">Gestion électronique des documents</div></div><div class="gtabs">${tb("docs","Documents")}${tb("recent","Récents")}${gJ()?tb("journal","Journal et rapports"):""}${P.admin?tb("acces","Gestion des accès"):""}</div></div>`;
+  if(G.err)return head+`<div class="card late"><b>La GED n’a pas pu être chargée.</b><div class="mu">${esc(G.err)}</div><div class="acts"><button class="sm pri" data-g="refresh">Réessayer</button></div></div>`;
+  return head+(G.view==="acces"?gedAccView():G.view==="journal"?gedJrnView():G.view==="recent"?gedRecView():gedDocs());
+}
+
+/* ---- Épinglés (favoris personnels), nouveautés depuis la dernière visite, recherche dans tous les espaces ---- */
+const GCOLS="id,service_id,dossier,nom,mime,taille,sha256,chemin,version,lignee,courant,description,annee,cat,confidentiel,statut,gel,cree_par,cree_nom,cree_le,modifie_le,modifie_nom,stockage,ancien_format";
+const gStar=f=>{const on=G.FAV.has(f.lignee);return `<button class="sm gstar ${on?"on":""}" data-g="fav" data-id="${esc(f.id)}" aria-pressed="${on}" title="${on?"Retirer des épinglés":"Épingler ce document"}">${on?"★ Épinglé":"☆ Épingler"}</button>`};
+async function gedFav(id){
+  const f=gfile(id);if(!f)return;const sb=gsb(),on=G.FAV.has(f.lignee);
+  if(on){await gq(sb.from("ged_favoris").delete().eq("lignee",f.lignee));G.FAV.delete(f.lignee);toast("Retiré des épinglés.")}
+  else{await gq(sb.from("ged_favoris").insert({lignee:f.lignee}));G.FAV.add(f.lignee);toast("Épinglé : retrouvez-le dans l’onglet Récents.")}
+  G.FV=null;const y=window.scrollY;render();window.scrollTo(0,y);
+}
+const gVuK=()=>"ged_vu_"+(P.id||"");
+const gVu=()=>{try{return localStorage.getItem(gVuK())||""}catch(e){return ""}};
+const gVuSet=()=>{try{localStorage.setItem(gVuK(),new Date().toISOString())}catch(e){}};
+async function gedNews(){
+  const sb=gsb();if(!sb||!P.id||G.seen)return;
+  const since=gVu()||new Date(Date.now()-7*864e5).toISOString();
+  try{const r=await gq(sb.from("ged_fichiers").select("id").eq("courant",true).neq("statut","corbeille").neq("cree_par",P.id).gt("cree_le",since).limit(99));
+    if(G.seen)return;window.GNEW=r.length;const nb=document.querySelector('nav button[data-v="ged"]');if(nb&&window.navH){nb.innerHTML=navH(nb,r.length);nb._h=nb.innerHTML}}catch(e){}
+}
+const gClean=t=>String(t||"").replace(/[,()*%\\:"'.]+/g," ").trim();
+async function gSearchAll(text){
+  const sb=gsb(),ws=gClean(text).split(/\s+/).filter(w=>w.length>=2);if(!sb||!ws.length)return [];
+  const w=ws.sort((a,b)=>b.length-a.length)[0];
+  const r=await gq(sb.from("ged_fichiers").select(GCOLS).eq("courant",true).neq("statut","corbeille").or("nom.ilike.%"+w+"%,description.ilike.%"+w+"%").order("cree_le",{ascending:false}).limit(60));
+  const nw=norm(text).split(" ").filter(Boolean),out=r.filter(f=>{const k=norm([f.nom,f.description,f.cat,f.annee,f.cree_nom].join(" "));return nw.every(x=>k.includes(x))}).slice(0,25);
+  const m=new Map((G.SR||[]).map(x=>[x.id,x]));out.forEach(x=>m.set(x.id,x));G.SR=[...m.values()].slice(-300);return out;
+}
+async function gedOther(){
+  const qv=G.q.trim();if(qv.length<2){G.OT=null;const e=$("#gother");if(e)e.innerHTML="";return}
+  try{const r=await gSearchAll(qv);if(G.q.trim()!==qv)return;G.OT={q:qv,L:r.filter(f=>f.service_id!==G.srv)}}catch(e){G.OT={q:qv,L:[],err:e.message||String(e)}}
+  const e=$("#gother");if(e)e.innerHTML=gOtherHTML();
+}
+function gOtherHTML(){
+  const o=G.OT;if(!o||o.q!==G.q.trim())return "";
+  if(o.err)return `<p class="mu">Recherche dans les autres espaces impossible : ${esc(o.err)}</p>`;
+  if(!o.L.length)return `<div class="vide"><span class="vdi" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg></span><div><div>Aucun résultat pour « ${esc(o.q)} » dans les autres espaces.</div></div></div>`;
+  return `<h3>Dans les autres espaces (${o.L.length})</h3>`+o.L.map(gMini).join("");
+}
+function gMini(f){const k=gkind(f),s=gsrv(f.service_id),nv=f.modifie_le&&f.modifie_le>f.cree_le,nouv=G.prevVu&&f.cree_le>G.prevVu&&f.cree_par!==P.id;
+  return `<div class="card gfile"><span class="gk gk-${k}">${k}</span><div class="gmain"><div><b>${esc(f.nom)}</b>${f.ancien_format?' <span class="b wa" title="Ancien format Office : n’activez jamais les macros à l’ouverture">Ancien format</span>':""} ${nouv?'<span class="b ok">Nouveau</span>':""}${f.version>1?`<span class="b">v${f.version}</span>`:""}${f.confidentiel?'<span class="b er">Confidentiel</span>':""}${f.ancien_format?'<span class="b wa">Ancien format Office</span>':""}${gAvB(f)}</div>
+  <div class="mu">${esc(s.nom)}${s.direction?" · "+esc(s.direction):""}</div>
+  <div class="mu">${nv?"Modifié le "+gdt(f.modifie_le)+(f.modifie_nom?" par <b>"+esc(f.modifie_nom)+"</b>":""):(f.version>1?"Nouvelle version":"Déposé")+" le "+gdt(f.cree_le)+(f.cree_nom?" par <b>"+esc(f.cree_nom)+"</b>":"")} · ${gsz(f.taille)}</div></div>
+  <div class="acts"><button class="sm pri" data-g="open" data-id="${esc(f.id)}">Ouvrir</button><button class="sm" data-g="dl" data-id="${esc(f.id)}">Télécharger</button><button class="sm" data-g="goto" data-id="${esc(f.id)}">Voir le dossier</button>${gStar(f)}</div></div>`}
+/* ===== Recherche dans le contenu des documents (texte des PDF, Word, Excel ; lecture des scans par reconnaissance de caractères) ===== */
+const OCRF={lib:["https://cdn.jsdelivr.net/npm/tesseract.js@7.0.0/dist/tesseract.min.js","sha384-2BQ3U3OdKOb0Uczxqr41I9UvZkzr4V9Hv8uSzMMZAlmhsFClvdZX5wi5fDCzG+tM"],
+  worker:["https://cdn.jsdelivr.net/npm/tesseract.js@7.0.0/dist/worker.min.js","sha384-iUyp1FxLBc4DYaSwxT1/G6elMdSh3vvQffNSmMiySoXDpk2XfS9ZcM4RjPSiqiw3"],
+  simd:["https://cdn.jsdelivr.net/npm/tesseract.js-core@7.0.0/tesseract-core-simd-lstm.wasm.js","sha384-1PHRxr8cs/w6IDh6HZYHEHS+Li9cfjahWYKnioD1xvjs7wZD20qpwhD2+ZvhDmHU"],
+  base:["https://cdn.jsdelivr.net/npm/tesseract.js-core@7.0.0/tesseract-core-lstm.wasm.js","sha384-ljppwjVnA7rpAU/v9enQiR6pXDStaEAYw9I+7ddiEynJcmDNnjHCmcvizBeO3cSA"],
+  fra:["https://cdn.jsdelivr.net/npm/@tesseract.js-data/fra@1.0.0/4.0.0_best_int/fra.traineddata.gz","sha384-17mFcIab6O9tDbGEStxwnT8sNuUpPvMJ4a3PAfC3QNRobMzxAsQECc4h+tHWGcFK"]};
+let _ocr=null;
+const simdOK=()=>{try{return WebAssembly.validate(new Uint8Array([0,97,115,109,1,0,0,0,1,5,1,96,0,1,123,3,2,1,0,10,10,1,8,0,65,0,253,15,253,98,11]))}catch(e){return false}};
+/* le module de lecture (≈ 5 Mo, une seule fois) est vérifié par empreinte puis exécuté dans un processus séparé */
+function ocrGet(){if(_ocr)return _ocr;_ocr=(async()=>{
+  if(typeof WebAssembly==="undefined")throw new Error("ce navigateur ne permet pas la lecture des scans");
+  if(!window.Tesseract&&!await _lib(OCRF.lib[0],OCRF.lib[1]))throw new Error("module de lecture des scans indisponible : vérifiez la connexion");
+  const get=async x=>{const r=await fetch(x[0],{integrity:x[1],mode:"cors",credentials:"omit",referrerPolicy:"no-referrer"});if(!r.ok)throw new Error("module de lecture indisponible ("+r.status+")");return r};
+  const [w,c,d]=await Promise.all([get(OCRF.worker),get(simdOK()?OCRF.simd:OCRF.base),get(OCRF.fra)]);
+  const wu=URL.createObjectURL(new Blob([await w.text()],{type:"text/javascript"})),cu=URL.createObjectURL(new Blob([await c.text()],{type:"text/javascript"}))+"#core.js";
+  await d.arrayBuffer();                                   // données vérifiées par empreinte ; le processus de lecture les relit depuis le cache du navigateur
+  return await Tesseract.createWorker("fra",1,{workerPath:wu,corePath:cu,langPath:OCRF.fra[0].replace(/\/fra\.traineddata\.gz$/,""),workerBlobURL:false,cacheMethod:"none"});
+})();_ocr.catch(()=>{_ocr=null});return _ocr}
+const ixPropre=t=>String(t||"").replace(/\u0000/g,"").replace(/[ \t\f\v]+/g," ").replace(/\s*\n\s*/g,"\n").trim().slice(0,60000);
+const ixXml=x=>String(x||"").replace(/<\/w:p>|<\/a:p>|<w:br\/>|<w:tab\/>/g,"\n").replace(/<[^>]+>/g,"").replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&amp;/g,"&");
+const ixPages=t=>{t=ixPropre(t);const o=[];for(let i=0;i<t.length&&o.length<400;i+=50000)o.push(t.slice(i,i+50000));return o};
+const IX={run:false,stop:false,msg:"",etat:null,t:0,err:0};
+async function ixEtat(force){if(!gsb()||(!force&&Date.now()-IX.t<30000))return IX.etat;IX.t=Date.now();try{const {data}=await gsb().rpc("ged_index_etat");IX.etat=data}catch(e){}return IX.etat}
+async function ixSave(f,rows,maj){const sb=gsb();
+  if(rows.length){const r=await sb.from("ged_textes").upsert(rows,{onConflict:"fichier_id,page"});if(r.error)throw new Error(r.error.message)}
+  const r2=await sb.from("ged_index").upsert({fichier_id:f.id,...maj,maj_le:new Date().toISOString()},{onConflict:"fichier_id"});if(r2.error)throw new Error(r2.error.message)}
+async function ixOcrImage(src){const w=await ocrGet();const {data}=await w.recognize(src);return data&&data.text||""}
+/* un fichier : texte de chaque page ; reprise à la dernière page enregistrée */
+async function ixFichier(f,deja){
+  const k=gkind(f),say=t=>{IX.msg=f.nom+" — "+t;ixPaint()};
+  if(k==="PDF"){
+    const L=await gPdfLib();let doc;
+    if(f.stockage==="r2"){const {url}=await gR2("lien",{chemin:f.chemin,lecture:true});doc=await gRangeDoc(L,f,url,null)}
+    else doc=await L.getDocument({data:new Uint8Array(await (await gblob(f)).arrayBuffer()),isEvalSupported:false,enableXfa:false,standardFontDataUrl:PJ+"standard_fonts/",cMapUrl:PJ+"cmaps/",cMapPacked:true}).promise;
+    try{const N=doc.numPages;let meth=(deja&&deja.methode)||"texte",lot=[],plein=!!(deja&&deja.etat==="en_cours"&&deja.pages_faites>0);
+      await ixSave(f,[],{pages_total:N,pages_faites:(deja&&deja.pages_faites)||0,etat:"en_cours",methode:meth});
+      for(let p=((deja&&deja.pages_faites)||0)+1;p<=N;p++){
+        if(IX.stop)break;say(`page ${p} / ${N}`+(meth==="ocr"?" (lecture du scan)":""));
+        const pg=await doc.getPage(p);let t="";
+        try{const tc=await pg.getTextContent();t=tc.items.map(i=>(i.str||"")+(i.hasEOL?"\n":" ")).join("")}catch(e){}
+        if(t.replace(/\s/g,"").length<25){                  // page scannée : rendu de l'image puis lecture
+          const v0=pg.getViewport({scale:1}),sc=Math.min(3,Math.max(1,2200/Math.max(v0.width,v0.height))),v=pg.getViewport({scale:sc}),c=document.createElement("canvas");
+          c.width=Math.floor(v.width);c.height=Math.floor(v.height);await pg.render({canvasContext:c.getContext("2d",{alpha:false}),viewport:v}).promise;
+          t=await ixOcrImage(c);c.width=c.height=0;meth="ocr"}
+        pg.cleanup();t=ixPropre(t);if(t){lot.push({fichier_id:f.id,page:p,texte:t});plein=true}
+        if(lot.length>=5||p===N){await ixSave(f,lot,{pages_faites:p,methode:meth});lot=[]}
+        else if(p%5===0)await ixSave(f,[],{pages_faites:p,methode:meth});
+        await new Promise(z=>setTimeout(z,0));
+      }
+      if(!IX.stop)await ixSave(f,[],{pages_total:N,pages_faites:N,etat:plein?"fini":"vide",methode:meth});
+    }finally{try{doc.destroy()}catch(e){}}
+    return;
+  }
+  say("lecture du contenu");
+  let pages=[],meth="texte";
+  if(k==="IMG"){pages=[await ixOcrImage(await createImageBitmap(await gblob(f)))];meth="ocr"}
+  else{const b=await gblob(f),buf=await b.arrayBuffer(),e=gext(f.nom);
+    if(e==="docx"){const z=await gUnzip(buf,n=>n==="word/document.xml");pages=ixPages(ixXml(z["word/document.xml"]))}
+    else if(e==="pptx"){const z=await gUnzip(buf,n=>/^ppt\/slides\/slide\d+\.xml$/.test(n));pages=Object.keys(z).sort((a,b)=>parseInt(a.replace(/\D/g,""))-parseInt(b.replace(/\D/g,""))).map(n=>ixXml(z[n]))}
+    else if(e==="xlsx"||e==="xls"){const o=await xlsxSafe(buf);pages=ixPages(o.SheetNames.map(n=>n+"\n"+o.Sheets[n].map(r=>r.join(" ")).join("\n")).join("\n\n"))}
+    else if(["txt","csv","md","json","xml","html","htm"].includes(e)){pages=ixPages(new TextDecoder().decode(buf).replace(/<[^>]+>/g," "))}
+  }
+  const rows=pages.map((t,i)=>({fichier_id:f.id,page:i+1,texte:ixPropre(t)})).filter(r=>r.texte);
+  await ixSave(f,rows,{pages_total:pages.length,pages_faites:pages.length,etat:rows.length?"fini":"vide",methode:meth});
+}
+/* file d'attente : tous les documents visibles non encore indexés, les plus petits d'abord */
+async function ixLancer(auto){
+  if(IX.run||!gsb())return;IX.run=true;IX.stop=false;IX.err=0;IX.msg="Recherche des documents à indexer…";ixPaint();
+  try{const sb=gsb();
+    const fs=await gAll("ged_fichiers","id,service_id,nom,mime,taille,chemin,stockage,courant,statut",q=>q.eq("courant",true).neq("statut","corbeille"));
+    const ix=await gAll("ged_index","fichier_id,etat,pages_faites,pages_total,methode",q=>q);const m=new Map(ix.map(x=>[x.fichier_id,x]));
+    const todo=fs.filter(f=>{const x=m.get(f.id);return (!x||x.etat==="en_cours"||(!auto&&x.etat==="erreur"))&&["PDF","IMG","DOC","XLS","PPT","TXT"].includes(gkind(f))&&["admin","archiviste","responsable","contributeur","deposant"].includes(gniv(f.service_id))})
+      .sort((a,b)=>(+a.taille||0)-(+b.taille||0));
+    for(let i=0;i<todo.length&&!IX.stop;i++){const f=todo[i];IX.msg=`${i+1} / ${todo.length} · ${f.nom}`;ixPaint();
+      try{await ixFichier(f,m.get(f.id))}catch(e){IX.err++;try{await ixSave(f,[],{etat:"erreur",erreur:String(e.message||e).slice(0,300)})}catch(x){}}}
+    IX.msg=IX.stop?"Indexation mise en pause : elle reprendra où elle s’est arrêtée.":todo.length?"Indexation terminée"+(IX.err?" ("+IX.err+" document(s) en erreur)":"")+".":"Tous les documents sont déjà indexés.";
+  }catch(e){IX.msg="Indexation impossible : "+(e.message||e)}
+  IX.run=false;await ixEtat(true);ixPaint()}
+function ixHTML(){
+  if(!P.admin&&!P.arch)return "";
+  const e=IX.etat;if(!e&&!IX.t)ixEtat().then(()=>ixPaint());
+  return `<div class="gquota" id="gix"><div class="mu">Recherche dans le contenu</div>${e?`<b>${(+e.finis).toLocaleString("fr-FR")} / ${(+e.fichiers).toLocaleString("fr-FR")}</b> <span class="mu">document(s) indexé(s) · ${(+e.pages).toLocaleString("fr-FR")} page(s)</span>`:'<span class="mu">…</span>'}
+  ${IX.msg?`<div class="mu" style="font-size:12px;margin-top:4px">${esc(IX.msg)}</div>`:""}
+  <div class="acts" style="margin-top:6px">${IX.run?'<button class="sm" data-g="ixstop">Mettre en pause</button>':'<button class="sm" data-g="ixgo">Indexer les documents</button>'}</div>
+  <div class="mu" style="font-size:11px;margin-top:4px">Sur ordinateur, gardez la page ouverte : les scans sont lus page par page (quelques secondes par page) et l’indexation reprend où elle s’est arrêtée.</div></div>`}
+function ixPaint(){const e=$("#gix");if(e)e.outerHTML=ixHTML()}
+/* recherche : résultats regroupés par document, meilleure page en premier */
+const CT={q:"",L:null,err:"",t:0};
+async function gedContenu(){
+  const qv=G.q.trim();if(qv.length<3){CT.q="";CT.L=null;const e=$("#gcont");if(e)e.innerHTML="";return}
+  try{const {data,error}=await gsb().rpc("ged_recherche",{q:qv,lim:60});if(error)throw error;if(G.q.trim()!==qv)return;
+    const by=new Map();(data||[]).forEach(r=>{const o=by.get(r.fichier_id)||{id:r.fichier_id,nom:r.nom,service_id:r.service_id,pages:[]};o.pages.push(r);by.set(r.fichier_id,o)});
+    const L=[...by.values()].slice(0,20),ids=L.map(o=>o.id).filter(id=>!gfile(id));
+    if(ids.length){const fs=await gq(gsb().from("ged_fichiers").select(GCOLS).in("id",ids));const m=new Map((G.SR||[]).map(x=>[x.id,x]));fs.forEach(x=>m.set(x.id,x));G.SR=[...m.values()].slice(-300)}
+    CT.q=qv;CT.L=L;CT.err=""}catch(e){CT.q=qv;CT.L=[];CT.err=e.message||String(e)}
+  const e=$("#gcont");if(e)e.innerHTML=gContHTML();
+}
+function gHl(s,q){let h=esc(s).replace(/\[\[/g,"<mark>").replace(/\]\]/g,"</mark>");
+  const ws=norm(q).split(" ").filter(w=>w.length>=3);if(!ws.length)return h;
+  const dia=w=>w.replace(/[aàâä]/g,"[aàâä]").replace(/[eéèêë]/g,"[eéèêë]").replace(/[iîï]/g,"[iîï]").replace(/[oôö]/g,"[oôö]").replace(/[uùûü]/g,"[uùûü]").replace(/c/g,"[cç]");
+  try{const re=new RegExp("(?<![\\p{L}])("+ws.map(w=>dia(w.replace(/[.*+?^${}()|[\]\\]/g,""))).join("|")+")","giu");h=h.replace(/(<[^>]+>)|([^<]+)/g,(m,tag,txt)=>tag?tag:txt.replace(re,"<mark>$1</mark>"))}catch(e){}
+  return h}
+function gContHTML(){
+  if(!CT.L||CT.q!==G.q.trim())return "";
+  if(CT.err)return `<p class="mu">Recherche dans le contenu impossible : ${esc(CT.err)}</p>`;
+  if(!CT.L.length)return `<p class="mu" style="margin-top:12px">Aucun document ne contient « ${esc(CT.q)} »${IX.etat&&+IX.etat.finis<+IX.etat.fichiers?" (indexation en cours : "+IX.etat.finis+" / "+IX.etat.fichiers+" documents)":""}.</p>`;
+  return `<h3>Dans le contenu des documents (${CT.L.length})</h3>`+CT.L.map(o=>{const f=gfile(o.id)||o,s=gsrv(o.service_id),b=o.pages[0],k=gkind(f);
+    return `<div class="card gfile"><span class="gk gk-${k}">${k}</span><div class="gmain"><div><b>${esc(o.nom)}</b> ${b.page&&k==="PDF"?`<span class="b">page ${b.page}</span>`:""}</div>
+    <div class="mu">${esc(s.nom||"")}${s.direction?" · "+esc(s.direction):""}${o.pages.length>1?` · aussi page${o.pages.length>2?"s":""} ${o.pages.slice(1,6).map(x=>x.page).join(", ")}${o.pages.length>6?"…":""}`:""}</div>
+    <div class="gext">… ${gHl(b.extrait||"",CT.q)} …</div></div>
+    <div class="acts"><button class="sm pri" data-g="open" data-id="${esc(o.id)}">Ouvrir</button><button class="sm" data-g="goto" data-id="${esc(o.id)}">Voir le dossier</button></div></div>`}).join("")}
+
+/* ===== Dossier synchronisé (ordinateur, Chrome ou Edge) : les nouveaux fichiers d'un dossier du PC sont versés dans l'espace GED ===== */
+const SY={idb:null,st:{},run:false,msg:"",auto:new Set(),mem:{}};
+const syOK=()=>typeof window.showDirectoryPicker==="function"&&!gTel();
+function syDb(){if(SY.idb)return SY.idb;SY.idb=new Promise((ok,ko)=>{const r=indexedDB.open("nita_synchro",1);r.onupgradeneeded=()=>{r.result.createObjectStore("dossiers");r.result.createObjectStore("etat")};r.onsuccess=()=>ok(r.result);r.onerror=()=>ko(r.error)});return SY.idb}
+async function syGet(st,k){const db=await syDb();return new Promise(ok=>{const q=db.transaction(st).objectStore(st).get(k);q.onsuccess=()=>ok(q.result);q.onerror=()=>ok(undefined)})}
+async function sySet(st,k,v){const db=await syDb();return new Promise(ok=>{const t=db.transaction(st,"readwrite");try{v===undefined?t.objectStore(st).delete(k):t.objectStore(st).put(v,k)}catch(e){                                  // accès au dossier non mémorisable sur ce navigateur : gardé pour la session
+    if(v&&v.h){SY.mem[k]=v.h;try{t.objectStore(st).put({...v,h:null},k)}catch(x){}}}t.oncomplete=()=>ok();t.onerror=()=>ok();t.onabort=()=>ok()})}
+const syKey=()=>(P.id||"")+"|"+G.srv;
+async function syInfo(){const k=syKey();if(!(k in SY.st)){SY.st[k]=null;const c=await syGet("dossiers",k);if(c&&!c.h)c.h=SY.mem[k]||null;SY.st[k]=c&&c.h?c:false;if(tab==="ged")syPaint()}return SY.st[k]}
+async function syChoisir(){
+  if(!syOK())return toast("Le dossier synchronisé fonctionne sur ordinateur, avec Chrome ou Edge.");
+  let h;try{h=await window.showDirectoryPicker({id:"nita-ged",mode:"read"})}catch(e){return}
+  const cfg={h,nom:h.name,dossier:G.dos||null,dossierNom:G.dos?(gpath(G.dos).map(d=>d.nom).join(" › ")):"",le:new Date().toISOString(),derniere:null,verses:0};
+  await sySet("dossiers",syKey(),cfg);await sySet("etat",syKey(),{});SY.st[syKey()]=cfg;syPaint();
+  toast("Dossier « "+h.name+" » relié à cet espace : première synchronisation…");await sySync(true)}
+async function syRetirer(){if(!await ask("Ne plus synchroniser ce dossier ? Les documents déjà versés restent dans la GED.","Retirer"))return;await sySet("dossiers",syKey(),undefined);await sySet("etat",syKey(),undefined);SY.st[syKey()]=false;SY.msg="";syPaint()}
+/* parcours du dossier (sous-dossiers compris), fichiers système ignorés */
+async function syLire(h,rel,out){for await(const [n,e] of h.entries()){if(out.length>=2000)return;if(n.startsWith(".")||n.startsWith("~$")||/^(thumbs\.db|desktop\.ini)$/i.test(n))continue;
+  if(e.kind==="file")out.push({e,rel,chemin:[...rel,n].join("/")});else if(e.kind==="directory")await syLire(e,[...rel,n],out)}}
+async function sySync(geste){
+  const cfg=await syInfo();if(!cfg||SY.run||!gW())return;
+  let perm="prompt";try{perm=await cfg.h.queryPermission({mode:"read"})}catch(e){}
+  if(perm!=="granted"){if(!geste){SY.msg="Autorisez l’accès au dossier pour synchroniser.";SY.perm=true;return syPaint()}
+    try{perm=await cfg.h.requestPermission({mode:"read"})}catch(e){}if(perm!=="granted"){SY.msg="Accès au dossier refusé.";return syPaint()}}
+  SY.perm=false;SY.run=true;SY.msg="Lecture du dossier « "+cfg.nom+" »…";syPaint();
+  const srv=G.srv,k=syKey();let verses=0,maj=0,refus=0;
+  try{const L=[];await syLire(cfg.h,[],L);const etat=(await syGet("etat",k))||{},vus={};
+    for(let i=0;i<L.length;i++){if(G.srv!==srv)break;const x=L[i];let f;try{f=await x.e.getFile()}catch(e){continue}
+      const sig=f.size+":"+f.lastModified,av=etat[x.chemin];vus[x.chemin]=1;if(av&&av.sig===sig)continue;
+      SY.msg=`${i+1} / ${L.length} · ${x.chemin}`;syPaint();
+      // fichier modifié déjà versé : nouvelle version du même document
+      const prev=av&&av.id?G.F.find(d=>d.lignee===av.lignee&&d.courant&&d.statut!=="corbeille"):null;
+      const base=cfg.dossier&&G.D.some(d=>d.id===cfg.dossier)?cfg.dossier:null,dos0=G.dos;G.dos=base;
+      let r;try{r=await gedUpload([{f,rel:prev?[]:x.rel}],{description:"",annee:null,cat:"",confidentiel:false},prev)}finally{G.dos=dos0}
+      if(r.ok){await gedSrvLoad(srv);gUse();const d=G.F.filter(z=>z.nom===f.name&&z.courant).sort((a,b)=>(b.cree_le||"").localeCompare(a.cree_le||""))[0];etat[x.chemin]={sig,id:d&&d.id,lignee:d&&d.lignee};prev?maj++:verses++}
+      else{etat[x.chemin]={sig,refus:(r.errs[0]||"").slice(0,200)};if(!/identique déjà présent/.test(r.errs[0]||""))refus++}
+      await sySet("etat",k,etat)}
+    cfg.derniere=new Date().toISOString();cfg.verses=(cfg.verses||0)+verses+maj;await sySet("dossiers",k,cfg);
+    SY.msg=(verses||maj||refus)?`Synchronisé : ${verses} nouveau(x) document(s), ${maj} mise(s) à jour`+(refus?`, ${refus} refusé(s) (format ou sécurité)`:"")+".":"Synchronisé : aucun changement.";
+    if(verses||maj){await gAfter();if(typeof ixLancer==="function")setTimeout(()=>ixLancer(true),1500)}
+  }catch(e){SY.msg="Synchronisation impossible : "+(e.message||e)}
+  SY.run=false;syPaint()}
+function syHTML(){
+  if(!gW()||G.vue==="corbeille")return "";const k=syKey();
+  if(!(k in SY.st)){syInfo();return '<div id="gsync"></div>'}
+  const c=SY.st[k];if(!c)return '<div id="gsync"></div>';
+  if(!SY.auto.has(k)&&syOK()){SY.auto.add(k);setTimeout(()=>sySync(false),800)}
+  return `<div class="card" id="gsync" style="padding:10px 14px"><div class="top stk"><span><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-3px;margin-right:4px"><path d="M20 11a8 8 0 0 0-14.3-4.9L4 8M4 4v4h4M4 13a8 8 0 0 0 14.3 4.9L20 16m0 4v-4h-4"/></svg><b>Dossier synchronisé</b> : « ${esc(c.nom)} » → ${c.dossierNom?esc(c.dossierNom):"racine de l’espace"}</span>
+  <span class="acts" style="margin:0">${SY.perm?'<button class="sm pri" data-g="syok">Autoriser l’accès</button>':`<button class="sm" data-g="sygo"${SY.run?" disabled":""}>${SY.run?"Synchronisation…":"Synchroniser"}</button>`}<button class="sm" data-g="sydel">Retirer</button></span></div>
+  <div class="mu" style="font-size:12px">${esc(SY.msg||(c.derniere?"Dernière synchronisation : "+gdt(c.derniere):""))}${c.verses?" · "+c.verses+" document(s) versé(s) depuis ce dossier":""}</div>
+  <div class="mu" style="font-size:11px">Les fichiers ajoutés ou modifiés dans ce dossier de l’ordinateur sont versés dans la GED à chaque ouverture de cet espace (application ouverte, Chrome ou Edge).</div></div>`}
+function syPaint(){const e=$("#gsync");if(e)e.outerHTML=syHTML()}
+
+async function gedFavLoad(){
+  const sb=gsb(),L=[...G.FAV];if(!L.length){G.FV=[];return}
+  try{G.FV=await gq(sb.from("ged_fichiers").select(GCOLS).in("lignee",L).eq("courant",true).neq("statut","corbeille"));G.FV.sort((a,b)=>ocmp(a.nom,b.nom))}catch(e){G.FV=[]}
+}
+/* ---- Récents : derniers documents déposés ou modifiés dans les espaces accessibles ---- */
+async function gedRecLoad(){
+  const sb=gsb(),c="id,service_id,dossier,nom,mime,taille,sha256,chemin,version,lignee,courant,description,annee,cat,confidentiel,statut,gel,cree_par,cree_nom,cree_le,modifie_le,modifie_nom,stockage,ancien_format";
+  try{const [a,b]=await Promise.all([gq(sb.from("ged_fichiers").select(c).eq("courant",true).neq("statut","corbeille").order("cree_le",{ascending:false}).limit(40)),gq(sb.from("ged_fichiers").select(c).eq("courant",true).neq("statut","corbeille").not("modifie_le","is",null).order("modifie_le",{ascending:false}).limit(40))]);
+    const m=new Map();[...a,...b].forEach(f=>m.set(f.id,f));G.RC=[...m.values()].map(f=>({...f,_t:f.modifie_le&&f.modifie_le>f.cree_le?f.modifie_le:f.cree_le})).sort((x,y)=>x._t<y._t?1:-1).slice(0,40)}
+  catch(e){G.RC=[];toast("Récents indisponibles : "+(e.message||e))}
+  if(tab==="ged"&&G.view==="recent")render();
+}
+function gedRecView(){
+  if(!G.RC||!G.FV){if(!G.RC)gedRecLoad();if(!G.FV)gedFavLoad().then(()=>{if(tab==="ged"&&G.view==="recent")render()});return '<div class="sk" style="height:76px"></div><div class="sk" style="height:76px"></div><div class="sk" style="height:76px"></div><div class="sk" style="height:76px"></div>'}
+  const fav=G.FV.length?`<h3>Épinglés (${G.FV.length})</h3>`+G.FV.map(gMini).join(""):`<div class="card gempty" style="margin-bottom:6px"><b>Aucun document épinglé</b><div class="mu">Touchez « ☆ Épingler » sur un document pour le retrouver ici en un geste. Vos épinglés ne sont visibles que par vous.</div></div>`;
+  if(!G.RC.length)return fav+'<div class="card gempty"><b>Aucun document récent</b><div class="mu">Les derniers documents déposés ou modifiés dans les espaces auxquels vous avez accès apparaîtront ici.</div></div>';
+  const jr=t=>{const d=new Date(t),n=new Date(),k=Math.floor((new Date(n.toDateString())-new Date(d.toDateString()))/864e5);return k<=0?"Aujourd’hui":k===1?"Hier":k<7?"Cette semaine":k<31?"Ce mois-ci":"Plus ancien"};
+  const nn=G.prevVu?G.RC.filter(f=>f.cree_le>G.prevVu&&f.cree_par!==P.id).length:0;let last="";
+  return fav+`<div class="mu" style="margin:14px 0 4px">Les 40 derniers documents déposés ou modifiés dans les espaces auxquels vous avez accès${nn?` · <b>${nn} nouveau(x)</b> depuis votre dernière visite`:""}.</div>`+G.RC.map(f=>{const g=jr(f._t),h=g!==last?`<h3>${g}</h3>`:"";last=g;return h+gMini(f)}).join("")+`<div class="acts"><button class="sm" data-g="view" data-id="recent">Actualiser</button></div>`;
+}
+/* ---- Téléchargement d'un dossier entier au format ZIP (structure des sous-dossiers conservée) ---- */
+const GCRC=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
+function gcrc(u){let c=0xFFFFFFFF;for(let i=0;i<u.length;i++)c=GCRC[(c^u[i])&255]^(c>>>8);return (c^0xFFFFFFFF)>>>0}
+function gZipBuild(items){
+  const enc=new TextEncoder(),parts=[],cen=[];let off=0;
+  const dos=t=>{const d=new Date(t||Date.now());return {tm:(d.getHours()<<11)|(d.getMinutes()<<5)|(d.getSeconds()>>1),dt:((Math.max(1980,d.getFullYear())-1980)<<9)|((d.getMonth()+1)<<5)|d.getDate()}};
+  for(const it of items){
+    const nm=enc.encode(it.path),u=it.data,crc=gcrc(u),{tm,dt}=dos(it.t),h=new DataView(new ArrayBuffer(30));
+    h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint16(6,0x0800,true);h.setUint16(8,0,true);h.setUint16(10,tm,true);h.setUint16(12,dt,true);h.setUint32(14,crc,true);h.setUint32(18,u.length,true);h.setUint32(22,u.length,true);h.setUint16(26,nm.length,true);h.setUint16(28,0,true);
+    parts.push(h.buffer,nm,u);
+    const c=new DataView(new ArrayBuffer(46));c.setUint32(0,0x02014b50,true);c.setUint16(4,20,true);c.setUint16(6,20,true);c.setUint16(8,0x0800,true);c.setUint16(10,0,true);c.setUint16(12,tm,true);c.setUint16(14,dt,true);c.setUint32(16,crc,true);c.setUint32(20,u.length,true);c.setUint32(24,u.length,true);c.setUint16(28,nm.length,true);c.setUint32(42,off,true);
+    cen.push(c.buffer,nm);off+=30+nm.length+u.length;
+  }
+  const cs=cen.reduce((n,x)=>n+(x.byteLength||x.length),0),e=new DataView(new ArrayBuffer(22));
+  e.setUint32(0,0x06054b50,true);e.setUint16(8,items.length,true);e.setUint16(10,items.length,true);e.setUint32(12,cs,true);e.setUint32(16,off,true);
+  return new Blob([...parts,...cen,e.buffer],{type:"application/zip"});
+}
+async function gedZip(){
+  const cs=gsrv(G.srv),root=G.dos,ids=new Set([root||null]);let ch=true;
+  while(ch){ch=false;G.D.forEach(d=>{if(ids.has(d.parent||null)&&!ids.has(d.id)){ids.add(d.id);ch=true}})}
+  const fs=G.F.filter(f=>f.courant&&f.statut!=="corbeille"&&ids.has(f.dossier||null)),tot=fs.reduce((n,f)=>n+(+f.taille||0),0);
+  if(!fs.length)return toast("Aucun document à télécharger dans ce dossier.");
+  if(tot>300*1048576)return toast("Ce dossier fait "+gsz(tot)+" : le ZIP est limité à 300 Mo. Ouvrez un sous-dossier et téléchargez-le séparément.");
+  const base=root?(G.D.find(d=>d.id===root)||{}).nom:cs.nom;
+  if(!await ask("Télécharger "+fs.length+" document(s) ("+gsz(tot)+") de « "+base+" » dans un fichier ZIP ? Chaque téléchargement sera inscrit au journal de la GED.","Télécharger"))return;
+  const rel=id=>{const o=[];let d=G.D.find(x=>x.id===id),n=0;while(d&&d.id!==root&&n++<30){o.unshift(d.nom);d=G.D.find(x=>x.id===d.parent)}return o};
+  const clean=x=>String(x||"").replace(/[\\/:*?"<>|]+/g,"_").trim()||"sans nom",seen=new Set(),items=[];let i=0;
+  for(const f of fs){i++;toast("Préparation du ZIP : "+i+" / "+fs.length+"…");
+    const b=await gblob(f),dir=rel(f.dossier).map(clean);let nm=clean(f.nom),p=[...dir,nm].join("/"),k=2;
+    while(seen.has(p.toLowerCase())){const m=nm.match(/^(.*?)(\.[^.]*)?$/);p=[...dir,m[1]+" ("+k+++")"+(m[2]||"")].join("/")}
+    seen.add(p.toLowerCase());items.push({path:p,data:new Uint8Array(await b.arrayBuffer()),t:f.cree_le})}
+  const z=gZipBuild(items);
+  try{await gsb().from("ged_journal").insert(fs.map(f=>({action:"telechargement",service_id:f.service_id,fichier:f.id,detail:f.nom+" (ZIP)"})))}catch(e){}
+  return gOffer(z,clean(base)+".zip","Télécharger le dossier");
+}
+/* ---- gestion des accès (administrateur) ---- */
+const gun=u=>[u.prenom,u.nom].filter(Boolean).join(" ")||u.email||"Compte";
+async function gedAnLoad(){try{G.an=await user.annuaire()}catch(e){G.an=[]}if(tab==="ged")render()}
+function gedAccView(){
+  if(!G.an){gedAnLoad();return '<div class="sk" style="height:76px"></div><div class="sk" style="height:76px"></div><div class="sk" style="height:76px"></div><div class="sk" style="height:76px"></div>'}
+  const us=G.an.filter(u=>u.role&&u.actif!==false).sort((a,b)=>ocmp(gun(a),gun(b))),ws=norm(G.aq).split(" ").filter(Boolean),lst=us.filter(u=>{const k=norm(gun(u)+" "+(u.email||""));return ws.every(w=>k.includes(w))});
+  const nb=u=>G.acc.filter(a=>a.user_id===u.user_id).length+G.accd.filter(a=>a.user_id===u.user_id).length,all=u=>u.role==="admin"||u.role==="archiviste",u=us.find(x=>x.user_id===G.au);
+  const opt=v=>`<option value="">Aucun accès</option><option value="deposant" ${v==="deposant"?"selected":""}>Déposant (ses dépôts seulement)</option><option value="lecteur" ${v==="lecteur"?"selected":""}>Lecture seule</option><option value="contributeur" ${v==="contributeur"?"selected":""}>Lecture et dépôt</option><option value="responsable" ${v==="responsable"?"selected":""}>Lecture, dépôt et modification</option>`;
+  const SL={deposant:"déposant",lecteur:"lecture seule",contributeur:"lecture et dépôt",responsable:"lecture, dépôt et modification"};
+  let right;
+  if(!u)right='<div class="card gempty"><b>Choisissez un utilisateur</b><div class="mu">Vous définissez ensuite, direction par direction et service par service, ce qu’il peut faire dans la GED.</div></div>';
+  else if(all(u))right=`<div class="card"><h3 style="margin:0">${esc(gun(u))}</h3><div class="mu">${esc(u.email||"")} · ${esc(GROLE[u.role]||u.role)}</div><p>Ce compte voit et gère <b>tous les espaces</b> de la GED du fait de sa fonction. ${u.role==="admin"?"L’administrateur peut tout faire, y compris gérer les accès et supprimer définitivement.":"L’archiviste peut déposer, modifier, classer comme archive et geler dans tous les espaces."}</p><div class="mu">Pour limiter ce compte, changez d’abord sa fonction dans « Équipe ».</div></div>`;
+  else{
+    const dirs=[...refDir].sort((a,b)=>ocmp(a.nom,b.nom));
+    right=`<div class="card"><div class="top"><div><h3 style="margin:0">${esc(gun(u))}</h3><div class="mu">${esc(u.email||"")} · fonction : ${esc(GROLE[u.role]||u.role)}</div></div>${nb(u)?`<button class="sm" data-g="acc-clear" data-id="${esc(u.user_id)}">Retirer tous ses accès</button>`:""}</div>
+    <div class="mu" style="margin-top:6px"><b>Déposant</b> : déposer des fichiers et des dossiers, et ne voir que ses propres dépôts · <b>Lecture seule</b> : consulter et télécharger tous les documents de l’espace · <b>Lecture et dépôt</b> : + déposer des fichiers et créer des dossiers · <b>Lecture, dépôt et modification</b> : + nouvelle version, renommer, déplacer, corbeille, documents confidentiels, journal.</div>
+    <div class="mu">Un accès donné sur une <b>direction</b> vaut pour tous ses services, y compris ceux créés plus tard. Si un service a aussi son propre réglage, le plus élevé des deux s’applique (déposant, puis lecture, puis lecture et dépôt, puis modification). Le choix est enregistré dès que vous le modifiez.</div></div>
+    ${dirs.map(d=>{const dv=(G.accd.find(a=>a.user_id===u.user_id&&a.direction_id===d.id)||{}).niveau||"",ss=refSrv.filter(s=>s.direction===d.nom).sort((a,b)=>ocmp(a.nom,b.nom));
+      return `<div class="gad"><div class="gar"><span>${esc(d.nom)}<br><span class="mu" style="font-weight:400">Toute la direction</span></span><select data-gc="dir" data-id="${esc(d.id)}" aria-label="Accès à la direction ${esc(d.nom)}">${opt(dv)}</select></div>
+      ${ss.map(s=>{const sv=(G.acc.find(a=>a.user_id===u.user_id&&a.service_id===s.id)||{}).niveau||"",ef=gnivU(u.user_id,s.id,G.acc,G.accd);return `<div class="gar"><span>${esc(s.nom)}${dv&&(GR[dv]||0)>=(GR[sv]||0)?`<br><span class="mu">hérite de la direction : ${SL[dv]}</span>`:ef&&sv?`<br><span class="mu">accès effectif : ${SL[ef]}</span>`:""}</span><select data-gc="srv" data-id="${esc(s.id)}" aria-label="Accès au service ${esc(s.nom)}">${opt(sv)}</select></div>`}).join("")||'<div class="gar"><span class="mu">Aucun service dans cette direction.</span></div>'}</div>`}).join("")}`;
+  }
+  return `<div class="card" style="margin-bottom:10px"><b>Gestion des accès à la GED</b> <span class="b">Réservé à l’administrateur</span><div class="mu">Choisissez un utilisateur, puis les directions et services qu’il peut voir et ce qu’il peut y faire. Seuls les comptes ayant une fonction dans « Équipe » apparaissent ici.</div>
+  <div class="acts"><button class="sm" data-g="acc-pdf">Tableau des accès (PDF)</button></div></div>
+  <div class="gacc"><div><input id="gaq" type="search" placeholder="Rechercher un utilisateur" value="${esc(G.aq)}"><div class="gul" id="gul">${gedUsers(lst,nb,all)}</div></div><div>${right}</div></div>`;
+}
+function gedUsers(lst,nb,all){return lst.map(u=>`<button class="gu ${u.user_id===G.au?"on":""}" data-g="au" data-id="${esc(u.user_id)}"><b>${esc(gun(u))}</b><br><span class="mu">${esc(u.email||"")}</span><br><span class="b">${esc(GROLE[u.role]||u.role)}</span><span class="b ${all(u)||nb(u)?"ok":""}">${all(u)?"Tous les espaces":nb(u)?nb(u)+" accès":"Aucun accès"}</span></button>`).join("")||'<div class="vide"><span class="vdi" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg></span><div><div>Aucun compte ne correspond.</div></div></div>'}
+async function gedAccSet(kind,id,val){
+  const sb=gsb(),t=kind==="dir"?"ged_acces_dir":"ged_acces",col=kind==="dir"?"direction_id":"service_id",u=G.au;if(!u)return;
+  await gq(sb.from(t).delete().eq("user_id",u).eq(col,id));
+  if(val)await gq(sb.from(t).insert({user_id:u,[col]:id,niveau:val}));
+  const L=kind==="dir"?G.accd:G.acc,i=L.findIndex(a=>a.user_id===u&&a[col]===id);if(i>=0)L.splice(i,1);if(val)L.push({user_id:u,[col]:id,niveau:val});
+  toast(val?"Accès enregistré.":"Accès retiré.");const y=window.scrollY;render();window.scrollTo(0,y);
+}
+function gedAccPdf(){
+  const us=(G.an||[]).filter(u=>u.role&&u.actif!==false).sort((a,b)=>ocmp(gun(a),gun(b))),rows=[];
+  us.forEach(u=>{rows.push({band:gun(u)+" · "+(u.email||"")+" · "+(GROLE[u.role]||u.role)});
+    if(u.role==="admin"||u.role==="archiviste")return rows.push(["Toutes les directions","Tous les services",u.role==="admin"?"Tous les droits":"Tous les espaces (archiviste)"]);
+    const a=[];G.accd.filter(x=>x.user_id===u.user_id).forEach(x=>{const d=refDir.find(y=>y.id===x.direction_id);a.push([d?d.nom:"Direction supprimée","Tous les services",GNIV[x.niveau]||x.niveau])});
+    G.acc.filter(x=>x.user_id===u.user_id).forEach(x=>{const s=gsrv(x.service_id);a.push([s.direction||"–",s.nom,GNIV[x.niveau]||x.niveau])});
+    a.sort((p,q)=>ocmp(p[0],q[0])||ocmp(p[1],q[1])).forEach(r=>rows.push(r));if(!a.length)rows.push(["–","–","Aucun accès à la GED"])});
+  const d=new Date().toISOString().slice(0,10),blob=pdfBuild({titre:"GED – TABLEAU DES ACCÈS",ref:"GED-ACCES-"+d,logo:pdfLogo(),types:[],items:[],recapType:"",meta:[["Comptes",String(us.length)],["Établi par",P.name||"–"]],
+    sections:[{titre:"Accès par utilisateur",cols:[{w:190},{w:170},{w:155.28}],head:["Direction","Service","Niveau d’accès"],rows}],sign:["Administrateur de la GED","Chef du Service Archivage"]});
+  pdfDialog("Tableau des accès à la GED","GED_acces_"+d+".pdf",blob,"GED – tableau des accès","Tableau des accès à la GED au "+fmtR(d)+".");
+}
+/* ---- journal et rapports ---- */
+const gp2=n=>String(n).padStart(2,"0");
+function gPeriod(){
+  const R=G.R,now=new Date(),y0=now.getFullYear();let a,b,label,ref;
+  if(R.per==="mois"){const m=/^\d{4}-\d{2}$/.test(R.mois)?R.mois:y0+"-"+gp2(now.getMonth()+1),[y,mo]=m.split("-").map(Number);a=new Date(y,mo-1,1);b=new Date(y,mo,1);label=a.toLocaleDateString("fr-FR",{month:"long",year:"numeric"});ref=m}
+  else if(R.per==="trimestre"){const y=+R.an||y0,q=+R.tri||Math.floor(now.getMonth()/3)+1;a=new Date(y,(q-1)*3,1);b=new Date(y,q*3,1);label=(q===1?"1er":q+"e")+" trimestre "+y;ref=y+"-T"+q}
+  else if(R.per==="annee"){const y=+R.an||y0;a=new Date(y,0,1);b=new Date(y+1,0,1);label="Année "+y;ref=String(y)}
+  else{const d1=R.d1||now.toISOString().slice(0,10),d2=R.d2&&R.d2>=d1?R.d2:d1,[y1,m1,j1]=d1.split("-").map(Number),[y2,m2,j2]=d2.split("-").map(Number);a=new Date(y1,m1-1,j1);b=new Date(y2,m2-1,j2+1);label=d1===d2?"Journée du "+fmtR(d1):"Du "+fmtR(d1)+" au "+fmtR(d2);ref=d1===d2?d1:d1+"_"+d2}
+  return {a:a.toISOString(),b:b.toISOString(),label,ref};
+}
+const gRepScope=()=>gmine().filter(s=>["admin","archiviste","responsable"].includes(gniv(s.id))&&(!G.R.dir||s.direction===G.R.dir)&&(!G.R.srv||s.id===G.R.srv));
+async function gRepLoad(){
+  const sb=gsb(),R=G.R,per=gPeriod(),sc=gRepScope(),ids=sc.map(s=>s.id);
+  if(!ids.length){R.data={per,sc,files:[],jr:[]};return}
+  const [files,jr]=await Promise.all([gAll("ged_fichiers","*",q=>q.in("service_id",ids).order("cree_le",{ascending:false}).order("id")),gAll("ged_journal","*",q=>q.in("service_id",ids).gte("t",per.a).lt("t",per.b).order("t",{ascending:false}).order("id"))]);
+  R.data={per,sc,files,jr};
+}
+/* 4.91 : filtre du journal par type d'action */
+const GACTF=[["","Toutes les actions"],["cdd","Consultations, téléchargements et dépôts"],["consultation","Consultations seulement"],["telechargement","Téléchargements seulement"],["depot","Dépôts seulement"],["modif","Modifications seulement"]];
+function gActFiltre(L,a){if(!a)return L;if(a==="cdd")return L.filter(j=>j.action==="consultation"||j.action==="telechargement"||j.action==="depot");if(a==="modif")return L.filter(j=>!GCONS.includes(j.action)&&j.action!=="depot");return L.filter(j=>j.action===a)}
+function gRepCalc(){
+  const D=G.R.data,{per,sc,files}=D,inP=t=>t&&t>=per.a&&t<per.b,jr=gActFiltre(G.R.act?D.jr:G.R.cons?D.jr:D.jr.filter(j=>!GCONS.includes(j.action)),G.R.act);
+  const cur=files.filter(f=>f.courant&&f.statut!=="corbeille"),byId=new Map(files.map(f=>[f.id,f])),lastAct={};
+  D.jr.forEach(j=>{if(GCONS.includes(j.action)||j.action==="depot")return;const f=byId.get(j.fichier);if(f&&!lastAct[f.lignee])lastAct[f.lignee]=j});
+  const docs=cur.map(f=>{const i=ginfo(f,files),dep=inP(i.dep.t),mod=!!(i.mod&&inP(i.mod.t));return {f,i,dep,mod,la:lastAct[f.lignee]}});
+  const syn=sc.map(s=>{const d=docs.filter(x=>x.f.service_id===s.id);return {s,n:d.length,dep:d.filter(x=>x.dep).length,mod:d.filter(x=>x.mod).length,sz:files.filter(f=>f.service_id===s.id).reduce((n,f)=>n+(+f.taille||0),0)}});
+  const list=(G.R.tous?docs:docs.filter(x=>x.dep||x.mod)).sort((a,b)=>ocmp(gsrv(a.f.service_id).direction||"",gsrv(b.f.service_id).direction||"")||ocmp(gsrv(a.f.service_id).nom,gsrv(b.f.service_id).nom)||NCOL.compare(a.f.nom,b.f.nom));
+  return {per,sc,jr,docs,syn,list,byId};
+}
+const gModTxt=x=>x.i.mod?gdt(x.i.mod.t)+(x.i.mod.nom?" · "+x.i.mod.nom:"")+" · "+(x.la&&x.la.t>=x.i.mod.t.slice(0,16)?GACT[x.la.action]||x.la.action:x.i.mod.a==="nouvelle_version"?"Nouvelle version":"Modification"):"Aucune";
+function gedJrnView(){
+  const R=G.R,now=new Date(),y0=now.getFullYear(),all=gmine().filter(s=>["admin","archiviste","responsable"].includes(gniv(s.id))),dirs=[...new Set(all.map(s=>s.direction||""))].filter(Boolean).sort(ocmp),ss=all.filter(s=>!R.dir||s.direction===R.dir);
+  const yrs=[];for(let y=y0;y>=y0-6;y--)yrs.push(y);
+  const perIn=R.per==="mois"?`<div><label for="gr_mois">Mois</label><input id="gr_mois" type="month" data-gr="mois" value="${esc(R.mois||y0+"-"+gp2(now.getMonth()+1))}"></div>`
+    :R.per==="trimestre"?`<div><label for="gr_tri">Trimestre</label><select id="gr_tri" data-gr="tri">${[1,2,3,4].map(q=>`<option value="${esc(q)}" ${(+R.tri||Math.floor(now.getMonth()/3)+1)===q?"selected":""}>${q===1?"1er":q+"e"} trimestre</option>`).join("")}</select></div><div><label for="gr_an">Année</label><select id="gr_an" data-gr="an">${yrs.map(y=>`<option ${(+R.an||y0)===y?"selected":""}>${y}</option>`).join("")}</select></div>`
+    :R.per==="annee"?`<div><label for="gr_an">Année</label><select id="gr_an" data-gr="an">${yrs.map(y=>`<option ${(+R.an||y0)===y?"selected":""}>${y}</option>`).join("")}</select></div>`
+    :`<div><label for="gr_d1">Date (ou début)</label><input id="gr_d1" type="date" data-gr="d1" value="${esc(R.d1||now.toISOString().slice(0,10))}"></div><div><label for="gr_d2">Fin (facultatif)</label><input id="gr_d2" type="date" data-gr="d2" value="${esc(R.d2||"")}"></div>`;
+  let res='<div class="card gempty"><b>Choisissez la période et les filtres, puis « Afficher ».</b><div class="mu">Le rapport PDF reprend les mêmes réglages.</div></div>';
+  if(R.busy)res='<p class="mu">Préparation du rapport…</p>';
+  else if(R.data){const C=gRepCalc(),JA=G.R.data.jr,nd=JA.filter(j=>j.action==="depot").length,nc=JA.filter(j=>GCONS.includes(j.action)).length,nm=JA.filter(j=>!GCONS.includes(j.action)&&j.action!=="depot").length,ja=R.act?(GACTF.find(o=>o[0]===R.act)||["",""])[1]:"";
+    res=`<h3 style="margin:14px 0 6px">${esc(C.per.label)}</h3><div class="kpis"><div class="kpi"><b>${C.docs.length}</b><span class="mu">Documents</span></div><div class="kpi"><b>${nd}</b><span class="mu">Dépôts</span></div><div class="kpi"><b>${nm}</b><span class="mu">Modifications</span></div><div class="kpi"><b>${nc}</b><span class="mu">Consultations</span></div></div>
+    ${R.act?"":`<div class="card" style="overflow:auto"><b>Synthèse par direction et service</b><table class="gtb"><tr><th>Direction › Service</th><th>Documents</th><th>Déposés</th><th>Modifiés</th><th>Volume</th></tr>${C.syn.filter(x=>x.n||x.dep||x.mod||C.sc.length<=12).map(x=>`<tr><td>${esc((x.s.direction||"–")+" › "+x.s.nom)}</td><td>${x.n}</td><td>${x.dep}</td><td>${x.mod}</td><td>${gsz(x.sz)}</td></tr>`).join("")||'<tr><td colspan="5" class="mu">Aucun espace.</td></tr>'}</table></div>
+    <div class="card" style="overflow:auto"><b>Documents ${R.tous?"":"déposés ou modifiés pendant la période "}(${C.list.length})</b><table class="gtb"><tr><th>Document</th><th>Service</th><th>Déposé</th><th>Dernière modification</th></tr>${C.list.slice(0,200).map(x=>`<tr><td>${esc(x.f.nom)}${x.f.version>1?" · v"+x.f.version:""}</td><td>${esc(gsrv(x.f.service_id).nom)}</td><td>${gdt(x.i.dep.t)}<br><span class="mu">${esc(x.i.dep.nom||"")}</span></td><td>${esc(gModTxt(x))}</td></tr>`).join("")||'<tr><td colspan="4" class="mu">Aucun document sur cette période.</td></tr>'}</table>${C.list.length>200?'<div class="mu">Les 200 premiers sont affichés ; le PDF contient la liste complète.</div>':""}</div>`}
+    <div class="card" style="overflow:auto"><b>Journal de la période${ja?" – "+esc(ja.toLowerCase()):""} (${C.jr.length} action(s))</b><table class="gtb"><tr><th>Date</th><th>Utilisateur</th><th>Action</th><th>Document</th></tr>${C.jr.slice(0,200).map(j=>`<tr><td style="white-space:nowrap">${gdt(j.t)}</td><td>${esc(j.nom||"–")}</td><td>${esc(GACT[j.action]||j.action)}</td><td>${esc(j.detail||"")}<br><span class="mu">${esc(gsrv(j.service_id).nom)}</span></td></tr>`).join("")||'<tr><td colspan="4" class="mu">Aucune action sur cette période.</td></tr>'}</table>${C.jr.length>200?'<div class="mu">Les 200 dernières actions sont affichées ; le PDF contient tout.</div>':""}</div>`}
+  return `<div class="card"><b>Journal et rapports de la GED</b><div class="mu">Rapport des documents par direction et service, avec le déposant, la dernière modification de chaque fichier et son auteur. Le journal ne peut être ni modifié ni effacé.</div>
+  <div class="gflt"><div><label for="gr_dir">Direction</label><select id="gr_dir" data-gr="dir"><option value="">Toutes les directions</option>${dirs.map(d=>`<option ${R.dir===d?"selected":""}>${esc(d)}</option>`).join("")}</select></div>
+  <div><label for="gr_srv">Service</label><select id="gr_srv" data-gr="srv"><option value="">Tous les services</option>${ss.map(s=>`<option value="${esc(s.id)}" ${R.srv===s.id?"selected":""}>${esc(s.nom)}</option>`).join("")}</select></div>
+  <div><label for="gr_per">Période</label><select id="gr_per" data-gr="per">${[["mois","Mensuel"],["trimestre","Trimestriel"],["annee","Annuel"],["dates","Date ou intervalle"]].map(o=>`<option value="${esc(o[0])}" ${R.per===o[0]?"selected":""}>${o[1]}</option>`).join("")}</select></div>${perIn}</div>
+  <div class="gflt" style="margin-top:8px"><div><label for="gr_act">Type d’action dans le journal</label><select id="gr_act" data-gr="act">${GACTF.map(o=>`<option value="${o[0]}" ${R.act===o[0]?"selected":""}>${o[1]}</option>`).join("")}</select></div></div>
+  ${R.act?"":`<label style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" data-gr="cons" style="width:auto" ${R.cons?"checked":""}> Inclure les consultations et téléchargements dans le journal</label>`}
+  <label style="display:flex;gap:8px;align-items:center;margin-top:4px"><input type="checkbox" data-gr="tous" style="width:auto" ${R.tous?"checked":""}> Lister tous les documents, pas seulement ceux déposés ou modifiés pendant la période</label>
+  <div class="acts"><button class="pri" data-g="rep-show">Afficher</button><button data-g="rep-pdf">Télécharger le rapport PDF</button></div></div>${res}`;
+}
+function gedRepPdf(){
+  const C=gRepCalc(),R=G.R,sv=R.srv?gsrv(R.srv).nom:"Tous ("+C.sc.length+")",rows=[];let k="",n=0;
+  C.list.forEach(x=>{const s=gsrv(x.f.service_id),b=(s.direction||"–")+"  ›  "+s.nom;if(b!==k){rows.push({band:b});k=b}n++;
+    rows.push([String(n),x.f.nom+(x.f.version>1?" (v"+x.f.version+")":""),gdt(x.i.dep.t)+(x.i.dep.nom?" · "+x.i.dep.nom:""),gModTxt(x),x.f.gel?"Gelé":x.f.statut==="archive"?"Archive":x.f.confidentiel?"Actif · confidentiel":"Actif"])});
+  const JA=G.R.data.jr,ja=R.act?(GACTF.find(o=>o[0]===R.act)||["",""])[1]:"";
+  const secJ={titre:"Journal de la période ("+C.jr.length+" action(s)"+(ja?", "+ja.toLowerCase():R.cons?"":", hors consultations")+")",cols:[{w:78},{w:105},{w:95},{w:237.28}],head:["Date","Utilisateur","Action","Document · service"],rows:C.jr.map(j=>[gdt(j.t),j.nom||"–",GACT[j.action]||j.action,(j.detail||"")+" · "+gsrv(j.service_id).nom])};
+  if(R.act){   // 4.91 : rapport réduit au journal filtré
+    const bj=pdfBuild({titre:"GED – EXTRAIT DU JOURNAL",ref:"GED-JOURNAL-"+C.per.ref,logo:pdfLogo(),types:[],items:[],recapType:"",
+      meta:[["Période",C.per.label],["Direction",R.dir||"Toutes"],["Service",sv],["Type d’action",ja],["Actions retenues",String(C.jr.length)],["Utilisateurs distincts",String(new Set(C.jr.map(j=>j.nom||"")).size)],["Documents concernés",String(new Set(C.jr.map(j=>j.fichier)).size)],["Établi par",P.name||"–"]],
+      sections:[secJ],note:"Extrait filtré du journal de la GED (« "+ja+" »), tenu par le serveur et non modifiable. Les autres actions de la période ne figurent pas dans ce document.",sign:["Établi par","Chef du Service Archivage"]});
+    return pdfDialog("Journal de la GED","GED_journal_"+R.act+"_"+C.per.ref+".pdf",bj,"GED – journal "+C.per.label,"Journal de la GED ("+ja+") : "+C.per.label+".");
+  }
+  const blob=pdfBuild({titre:"GED – RAPPORT D’ACTIVITÉ",ref:"GED-RAPPORT-"+C.per.ref,logo:pdfLogo(),types:[],items:[],recapType:"",
+    meta:[["Période",C.per.label],["Direction",R.dir||"Toutes"],["Service",sv],["Documents",String(C.docs.length)],["Dépôts sur la période",String(JA.filter(j=>j.action==="depot").length)],["Modifications sur la période",String(JA.filter(j=>!GCONS.includes(j.action)&&j.action!=="depot").length)],["Consultations et téléchargements",String(JA.filter(j=>GCONS.includes(j.action)).length)],["Établi par",P.name||"–"]],
+    sections:[{titre:"Synthèse par direction et service",cols:[{w:235.28},{w:60,al:"r"},{w:70,al:"r"},{w:70,al:"r"},{w:80,al:"r"}],head:["Direction › Service","Documents","Déposés","Modifiés","Volume"],rows:C.syn.map(x=>[(x.s.direction||"–")+" › "+x.s.nom,String(x.n),String(x.dep),String(x.mod),gsz(x.sz)])},
+      {titre:(R.tous?"Tous les documents":"Documents déposés ou modifiés pendant la période")+" ("+C.list.length+")",cols:[{w:22,al:"r"},{w:150},{w:110},{w:150},{w:83.28}],head:["N°","Document","Déposé (date · par)","Dernière modification (date · par · action)","État"],rows},
+      secJ],
+    note:"Rapport établi à partir du journal de la GED, tenu par le serveur et non modifiable. Les consultations et téléchargements sont enregistrés par l’application.",sign:["Établi par","Chef du Service Archivage"]});
+  pdfDialog("Rapport de la GED","GED_rapport_"+C.per.ref+".pdf",blob,"GED – rapport "+C.per.label,"Rapport d’activité de la GED : "+C.per.label+".");
+}
+/* ---- dialogues ---- */
+function gDlg(html,wide){const L=$("#dlg");L.classList.toggle("wide",!!wide);L.innerHTML=html;if(!L.open)L.showModal()}
+/* ---- Protection de l'affichage des documents de la GED ----
+   Une page web ne peut pas interdire la capture d'écran au système (iPhone, Android, Windows, Mac) : l'application
+   1) imprime en filigrane le nom, l'e-mail, la date et l'heure du lecteur sur le document affiché (toute capture désigne son auteur) ;
+   2) masque le document dès que l'application n'est plus au premier plan (sélecteur d'applications, autre fenêtre, outil de capture) ;
+   3) sur ordinateur, détecte les touches de capture (Impr. écran, Windows + Maj + S, Cmd + Maj + 3/4/5), masque le document,
+      vide le presse-papiers et consigne la tentative dans le journal de la GED ; 4) bloque clic droit, glisser, copier et impression. */
+let GPROT=null;
+function gProteger(f){
+  const L=$("#dlg");if(!L||!L.open)return;GPROT=f||null;document.body.classList.add("gprot");
+  const me=(window.SBME&&window.SBME())||{},nom=((me.prenom||"")+" "+(me.nom||"")).trim()||me.email||"",quand=new Date().toLocaleString("fr-FR",{dateStyle:"short",timeStyle:"short"});
+  const txt=esc([nom,me.email||"",quand,"CONFIDENTIEL – NITA SA"].filter(Boolean).join(" · "));
+  L.querySelectorAll("iframe,#gpvw,#cvw,img,pre").forEach(el=>{
+    if(el.closest(".gwrap")||el.closest(".gwm"))return;
+    const w=document.createElement("div");w.className="gwrap";el.parentNode.insertBefore(w,el);w.appendChild(el);
+    const m=document.createElement("div");m.className="gwm";m.setAttribute("aria-hidden","true");m.innerHTML=`<div class="gwmi">${Array(80).fill(`<span>${txt}</span>`).join("")}</div>`;w.appendChild(m);
+    const v=document.createElement("div");v.className="gvoile";v.setAttribute("aria-hidden","true");v.textContent="Document masqué : revenez sur l’application pour continuer la lecture.";w.appendChild(v)});
+  L.addEventListener("close",()=>{document.body.classList.remove("gprot","gcache");GPROT=null},{once:true});
+}
+function gCacher(ms){if(!document.body.classList.contains("gprot"))return;document.body.classList.add("gcache");clearTimeout(gCacher.t);if(ms)gCacher.t=setTimeout(gMontrer,ms)}
+function gMontrer(){if(document.visibilityState==="visible"&&(document.hasFocus()||gDansCadre()))document.body.classList.remove("gcache")}
+const gDansCadre=()=>{const a=document.activeElement;return !!(a&&a.tagName==="IFRAME"&&a.closest("#dlg"))};
+function gCapture(){if(!document.body.classList.contains("gprot"))return;gCacher(4000);
+  try{navigator.clipboard&&navigator.clipboard.writeText("Capture d’écran interdite – Archives NITA").catch(()=>{})}catch(e){}
+  toast("Les captures d’écran des documents de la GED sont interdites. Cette tentative est enregistrée.");
+  if(GPROT&&!gCapture.t){gj("capture",GPROT,"Tentative de capture d’écran : "+(GPROT.nom||""));gCapture.t=setTimeout(()=>{gCapture.t=0},10000)}}
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState!=="visible")gCacher();else setTimeout(gMontrer,250)});
+window.addEventListener("blur",()=>setTimeout(()=>{if(!gDansCadre())gCacher()},0));
+window.addEventListener("focus",()=>setTimeout(gMontrer,250));
+document.addEventListener("keydown",e=>{if(!document.body.classList.contains("gprot"))return;
+  if(e.key==="PrintScreen"||(e.metaKey&&e.shiftKey)||(e.shiftKey&&e.key==="Meta")||(e.metaKey&&e.key==="Shift")){if(e.key==="PrintScreen"||/^[345sS]$/.test(e.key))gCapture();else gCacher(2500)}
+  if((e.ctrlKey||e.metaKey)&&/^[psc]$/i.test(e.key)&&!e.shiftKey){e.preventDefault();toast("Impression, enregistrement et copie des documents de la GED désactivés.")}},true);
+document.addEventListener("keyup",e=>{if(e.key==="PrintScreen")gCapture()},true);
+["contextmenu","dragstart","selectstart","copy"].forEach(ev=>document.addEventListener(ev,e=>{if(document.body.classList.contains("gprot")&&e.target.closest&&e.target.closest("#dlg .gwrap"))e.preventDefault()},true));
+function gClose(){const L=$("#dlg");if(L.open)L.close();L.classList.remove("wide")}
+const gCatSel=v=>`<label for="g_cat">Catégorie de conservation</label><select id="g_cat"><option value="">Non classé</option>${CAL.map(c=>`<option value="${esc(c[0])}" ${c[0]===v?"selected":""}>${esc(c[0]+" – "+c[1])} (${c[2]?c[2]+" ans":"sans limite"})</option>`).join("")}</select>`;
+function gedDepotDlg(prev,dir,drop){
+  G.drop=drop||null;const nd=drop?new Set(drop.map(x=>x.rel.join("/")).filter(Boolean)).size:0;
+  gDlg(`<h2>${prev?"Nouvelle version":dir||drop?"Déposer un dossier entier":"Déposer des documents"}</h2><div class="mu">${prev?"Remplace « "+esc(prev.nom)+" » (v"+prev.version+"). L’ancienne version reste consultable dans l’historique.":"Espace : "+esc(gsrv(G.srv).nom)+(G.dos?" › "+esc(gpath(G.dos).map(d=>d.nom).join(" › ")):"")}</div>
+  ${drop?`<p><b>${drop.length}</b> fichier(s) dans <b>${nd}</b> dossier(s) prêts à être déposés. Les dossiers et sous-dossiers seront recréés à l’identique.</p>`:dir?`<label for="g_files">Dossier à déposer</label><input id="g_files" type="file" webkitdirectory multiple><div class="mu">Choisissez un dossier : tous ses fichiers sont déposés, et ses sous-dossiers sont recréés à l’identique dans la GED.</div>`:`<label for="g_files">${prev?"Fichier":"Fichiers (plusieurs possibles)"}</label><input id="g_files" type="file" ${prev?"":"multiple"} accept=".pdf,.png,.jpg,.jpeg,.webp,.txt,.csv,.doc,.docx,.xls,.xlsx,.ppt,.pptx">`}
+  <div class="mu">PDF, images, Word, Excel, PowerPoint, texte · jusqu’à 1 Go par fichier sur ordinateur (200 Mo sur téléphone), sans limite pour un dossier entier. Le PDF est recommandé pour les documents à conserver longtemps.</div>
+  ${prev?"":`<label for="g_desc">Description (facultatif)</label><input id="g_desc" maxlength="300"><label for="g_an">Année du document (facultatif)</label><input id="g_an" type="number" min="1900" max="2100" value="${esc(new Date().getFullYear())}">${gCatSel("")}
+  <label style="display:flex;gap:8px;align-items:center;margin-top:10px"><input id="g_conf" type="checkbox" style="width:auto"> Confidentiel (visible seulement du déposant, des personnes ayant le niveau « modification » et du Service Archives)</label>`}
+  <div id="g_prog" class="mu" style="margin-top:8px"></div>
+  <div class="acts"><button class="pri" data-g="${esc(prev?"ver-go":"depot-go")}" data-id="${esc(prev?prev.id:"")}">Déposer</button><button data-a="close">Annuler</button></div>`);
+}
+async function gFolder(parent,nom){
+  const sb=gsb(),ex=G.D.find(d=>(d.parent||null)===(parent||null)&&d.nom.toLowerCase()===nom.toLowerCase());if(ex)return ex.id;
+  for(let k=1;k<10;k++){const n=k===1?nom:nom+" ("+k+")",r=await sb.from("ged_dossiers").insert({service_id:G.srv,parent:parent||null,nom:n}).select();
+    if(!r.error){const d=(r.data||[])[0];if(!d||!d.id)throw new Error("dossier non créé");G.D.push(d);return d.id}
+    if(!/duplicate|unique/i.test(r.error.message||""))throw new Error(r.error.message||"dossier refusé")}
+  throw new Error("nom de dossier déjà utilisé");
+}
+/* ---- Contrôle de sécurité des fichiers avant dépôt : le contenu doit correspondre au type annoncé, sans code actif ---- */
+const GBIDI=/[\u0000-\u001f\u007f‎‏‪-‮⁦-⁩]/;
+/* ===== Contrôle des PDF : lecture de la structure =====
+   Le code actif (JavaScript, lancement de programme, fichier caché…) se déclare dans les dictionnaires du PDF.
+   Le contenu des « flux » (images scannées, texte compressé) est sauté : ce sont des données binaires où « /JS » apparaît
+   par pur hasard (environ une fois tous les 20 Mo), ce qui faisait refuser à tort les scans volumineux.
+   Les flux d'objets compressés (/ObjStm, où un dictionnaire peut se cacher) sont décompressés et contrôlés.
+   read(a,b) renvoie les octets de a à b ; la lecture est séquentielle, chaque octet n'est lu qu'une fois. */
+const PDF_RE=/\/(JavaScript|JS|Launch|EmbeddedFiles?|RichMedia|ImportData)(?![A-Za-z0-9])/;
+const pdfNorm=t=>t.replace(/\/[A-Za-z0-9#]+/g,m=>m.indexOf("#")<0?m:m.replace(/#([0-9A-Fa-f]{2})/g,(_,h)=>String.fromCharCode(parseInt(h,16))));
+const pdfLat=u=>{let t="";for(let i=0;i<u.length;i+=65536)t+=String.fromCharCode.apply(null,u.subarray(i,Math.min(u.length,i+65536)));return t};
+async function pdfInflate(t){t=t.replace(/[\r\n]+$/,"");const parts=[];let n=0;
+  try{const u=new Uint8Array(t.length);for(let i=0;i<t.length;i++)u[i]=t.charCodeAt(i);
+    const r=new Blob([u]).stream().pipeThrough(new DecompressionStream("deflate")).getReader();
+    for(;;){const {done,value}=await r.read();if(done)break;parts.push(value);n+=value.length;if(n>256<<20){try{r.cancel()}catch(e){}break}}
+  }catch(e){/* données en trop après la fin du flux compressé : on garde ce qui a été décompressé */}
+  try{return parts.length?pdfLat(parts.length===1?parts[0]:new Uint8Array(await new Blob(parts).arrayBuffer())):""}catch(e){return ""}}
+async function pdfActif(read,size,W){
+  W=W||(8<<20);const RS=/(?<!end)stream(?:\r\n|\r|\n)/g,LIM=32<<20,OSM=64<<20;
+  let pos=0,buf="",off=0,inS=false,osm=false,col=[],colN=0;
+  const feed=async()=>{if(pos>=size)return false;const b=Math.min(size,pos+W),u=await read(pos,b);pos=b;buf=buf.slice(off)+pdfLat(u);off=0;return true};
+  const chk=t=>{const m=pdfNorm(t).match(PDF_RE);return m?m[1]:null};
+  const fin=async()=>{if(osm&&colN){const k=chk(await pdfInflate(col.join("")));if(k)return k}col=[];colN=0;osm=false;return null};
+  for(;;){
+    if(!inS){
+      RS.lastIndex=off;const m=RS.exec(buf);
+      if(m){const seg=buf.slice(off,m.index),k=chk(seg);if(k)return k;
+        const d=seg.slice(-4096);osm=/\/Type\s*\/ObjStm/.test(d)&&/\/FlateDecode/.test(d)&&!/\/DecodeParms/.test(d);
+        off=m.index+m[0].length;inS=true;continue}
+      if(buf.length-off>LIM){const k=chk(buf.slice(off,buf.length-4096));if(k)return k;off=buf.length-4096}
+      if(!(await feed()))return chk(buf.slice(off));
+    }else{
+      const j=buf.indexOf("endstream",off);
+      if(j>=0){if(osm&&colN+(j-off)<=OSM){col.push(buf.slice(off,j));colN+=j-off}else if(osm)osm=false;off=j+9;inS=false;const k=await fin();if(k)return k;continue}
+      const keep=Math.max(off,buf.length-16);if(osm){if(colN+(keep-off)<=OSM){col.push(buf.slice(off,keep));colN+=keep-off}else osm=false}off=keep;
+      if(!(await feed()))return null;
+    }
+  }
+}
+const PDF_MSG=k=>"le PDF contient du code actif ou un fichier caché ("+({JavaScript:"JavaScript",JS:"JavaScript",Launch:"lancement de programme",EmbeddedFile:"fichier joint caché",EmbeddedFiles:"fichiers joints cachés",RichMedia:"contenu multimédia actif",ImportData:"import de données"}[k])+"). Réimprimez-le en PDF ou rescannez le document papier";
+async function gScan(name,buf){
+  const u=new Uint8Array(buf),e=gext(name),hx=(o,a)=>a.every((b,i)=>u[o+i]===b),asc=(o,t)=>[...t].every((c,i)=>u[o+i]===c.charCodeAt(0));
+  if(GBIDI.test(name))return "le nom contient des caractères invisibles ou d’inversion d’écriture (technique utilisée pour déguiser un programme)";
+  if(/\.(exe|dll|scr|bat|cmd|com|ps1|vbs|vbe|js|jse|wsf|hta|msi|lnk|jar|apk|sh|html?|svg|xml|zip|rar|7z|iso)\.[a-z0-9]+$/i.test(name))return "double extension suspecte dans le nom du fichier";
+  if(hx(0,[0x4D,0x5A])||hx(0,[0x7F,0x45,0x4C,0x46])||asc(0,"#!"))return "le fichier est en réalité un programme exécutable";
+  const lat=(a,b)=>{let t="";const n=Math.min(u.length,b);for(let i=a;i<n;i+=65536)t+=String.fromCharCode.apply(null,u.subarray(i,Math.min(n,i+65536)));return t};
+  if(e==="pdf"){
+    if(!lat(0,1024).includes("%PDF-"))return "ce n’est pas un vrai PDF (contenu d’un autre type)";
+    const k=await pdfActif((a,b)=>Promise.resolve(u.subarray(a,b)),u.length);
+    if(k)return PDF_MSG(k);
+    return "";
+  }
+  if(e==="png")return hx(0,[0x89,0x50,0x4E,0x47,0x0D,0x0A,0x1A,0x0A])?"":"ce n’est pas une vraie image PNG";
+  if(e==="jpg"||e==="jpeg")return hx(0,[0xFF,0xD8,0xFF])?"":"ce n’est pas une vraie image JPEG";
+  if(e==="webp")return asc(0,"RIFF")&&asc(8,"WEBP")?"":"ce n’est pas une vraie image WEBP";
+  if(e==="txt"||e==="csv"){
+    const head=u.subarray(0,Math.min(u.length,1048576));if(head.indexOf(0)>=0)return "le fichier texte contient des données binaires";
+    if(hx(0,[0x50,0x4B,0x03,0x04])||asc(0,"%PDF"))return "le contenu ne correspond pas à un fichier texte";
+    if(e==="csv"){const t=new TextDecoder().decode(head);if(/(^|[\n\r,;\t])\s*"?[=+\-@][^\n\r]*?(\||\bcmd\b|dde\s*\(|hyperlink\s*\(|webservice\s*\(|importxml\s*\(|msexcel|powershell)/i.test(t))return "le CSV contient des formules dangereuses (exécution de commandes à l’ouverture dans Excel)"}
+    return "";
+  }
+  if(e==="docx"||e==="xlsx"||e==="pptx"){
+    if(!hx(0,[0x50,0x4B,0x03,0x04]))return "ce n’est pas un vrai fichier "+e.toUpperCase();
+    const names=[];let rels={};
+    try{rels=await gUnzip(buf,n=>{names.push(n);return /\.rels$/i.test(n)&&names.length<5000})}catch(x){return "fichier Office illisible ou endommagé"}
+    const dir={docx:"word/",xlsx:"xl/",pptx:"ppt/"}[e];
+    if(!names.includes("[Content_Types].xml")||!names.some(n=>n.startsWith(dir)))return "le contenu ne correspond pas à un fichier "+e.toUpperCase();
+    if(names.some(n=>/vbaProject\.bin$|vbaData\.xml$/i.test(n)))return "le document contient des macros (code VBA). Enregistrez-le sans macros ou en PDF";
+    if(names.some(n=>/(^|\/)activeX\//i.test(n)))return "le document contient des contrôles ActiveX";
+    if(names.some(n=>/oleObject\d*\.bin$|\.(exe|dll|scr|bat|cmd|com|ps1|vbs|vbe|js|jse|wsf|hta|msi|lnk|jar)$/i.test(n)))return "le document contient un objet ou un programme incorporé. Enregistrez-le en PDF";
+    for(const [n,x] of Object.entries(rels)){if(/TargetMode\s*=\s*"External"/i.test(x)&&/Type\s*=\s*"[^"]*\/(attachedTemplate|oleObject|frame|subDocument|externalLinkPath)"/i.test(x))return "le document charge un modèle ou un objet depuis l’extérieur (technique d’attaque connue)"}
+    return "";
+  }
+  if(e==="doc"||e==="xls"||e==="ppt"){
+    if(!hx(0,[0xD0,0xCF,0x11,0xE0,0xA1,0xB1,0x1A,0xE1]))return "ce n’est pas un vrai fichier "+e.toUpperCase()+" (ancien format Office)";
+    const w=s=>[...s].map(c=>c+"\u0000").join(""),W=8<<20,has=x=>{for(let a=0;a<u.length;a+=W){if(lat(Math.max(0,a-256),a+W).includes(x))return true}return false},t={includes:has,slice:(a,b)=>lat(a,b)};
+    if(t.includes(w("_VBA_PROJECT")))return "le document contient des macros (code VBA). Enregistrez-le au format récent (.docx, .xlsx, .pptx) sans macros, ou en PDF";
+    if(t.includes(w("\u0001Ole10Native")))return "le document contient un objet incorporé (paquet OLE). Enregistrez-le en PDF";
+    if(e==="xls"&&/\x85\x00[\x08-\x3f]\x00[\s\S]{4}[\x00-\x02]\x01/.test(t.slice(0,4e6)))return "le classeur contient une feuille de macros Excel 4.0";
+    return "";
+  }
+  return "type de fichier non accepté";
+}
+async function gedUpload(items,meta,prev){
+  window.__envoi=true;try{return await gedUpload0(items,meta,prev)}finally{window.__envoi=false}}
+async function gedUpload0(items,meta,prev){
+  const sb=gsb(),out=$("#g_prog"),errs=[],dirs={};let ok=0,skip=0,anc=0;
+  items=items.filter(x=>{const n=x.f.name;if(x.rel.length&&(n.startsWith(".")||n.startsWith("~$")||/^(thumbs\.db|desktop\.ini)$/i.test(n))){skip++;return false}return true});
+  for(let i=0;i<items.length;i++){
+    const f=items[i].f,rel=items[i].rel,mime=GEXT[gext(f.name)],lab=(rel.length?rel.join("/")+"/":"")+f.name;
+    if(out)out.textContent=`Dépôt ${i+1} / ${items.length} : ${lab}…`;
+    if(!mime){errs.push(lab+" : type de fichier non accepté");continue}
+    if(f.size>gMaxF()){errs.push(lab+" : "+Math.round(f.size/1048576)+" Mo, au-delà de la limite "+(gTel()?"sur téléphone (200 Mo) : déposez-le depuis un ordinateur (jusqu’à 1 Go)":"de 1 Go : compressez le PDF ou découpez-le en plusieurs parties"));continue}
+    if(!f.size){errs.push(lab+" : fichier vide");continue}
+    if(f.size>gProfilEnvoi().seuil){
+      try{
+        const say=t=>{if(out)out.textContent=`${i+1} / ${items.length} : ${lab} — ${t}`};
+        const {bad,sha}=await gScanGros(f,pc=>say("Contrôle et empreinte ("+pc+" %)"));
+        if(bad){errs.push(lab+" : refusé pour votre sécurité — "+bad+".");gj0("refus_securite",lab+" : "+bad);continue}
+        let dos=prev?prev.dossier:G.dos,key="";
+        for(const seg of rel){const nm=String(seg).replace(GBIDI,"").trim().slice(0,120);if(!nm)continue;key+="/"+nm.toLowerCase();if(!dirs[key])dirs[key]=await gFolder(dos,nm);dos=dirs[key]}
+        const du=G.F.find(x=>x.sha256===sha&&x.statut!=="corbeille"&&x.courant);if(du){errs.push(lab+" : fichier identique déjà présent (« "+du.nom+" »)");continue}
+        const path=await gEnvoiMorceaux(f,mime,G.srv,(pc,mo)=>say(`Envoi (${pc} %, ${mo} / ${Math.round(f.size/1048576)} Mo) — gardez ${gTel()?"l’application ouverte":"cet onglet ouvert"}`),say);
+        say("Contrôle de sécurité par le serveur…");const vr=await gR2("verifier",{chemin:path,mime,taille:f.size,nom:f.name});if(vr&&vr.ancien)anc++;
+        const row={stockage:"r2",service_id:G.srv,dossier:dos||null,nom:f.name,mime,taille:f.size,sha256:sha,chemin:path,description:meta.description||"",annee:meta.annee||null,cat:meta.cat||"",confidentiel:!!meta.confidentiel};
+        if(prev){row.lignee=prev.lignee;row.description=prev.description||"";row.annee=prev.annee||null;row.cat=prev.cat||"";row.confidentiel=!!prev.confidentiel}
+        const ins=await sb.from("ged_fichiers").insert(row);
+        if(ins.error){try{await gR2("annuler",{chemin:path})}catch(e){}throw new Error(ins.error.message||"enregistrement refusé")}
+        G.F.push({sha256:sha,statut:"actif",courant:true,nom:f.name,lignee:"",version:1});ok++;
+      }catch(e){errs.push(lab+" : "+(e.message||e))}
+      continue;
+    }
+    try{
+      const buf=await f.arrayBuffer();
+      if(out)out.textContent=`Contrôle de sécurité ${i+1} / ${items.length} : ${lab}…`;
+      const bad=await gScan(f.name,buf);if(bad){errs.push(lab+" : refusé pour votre sécurité — "+bad+".");gj0("refus_securite",lab+" : "+bad);continue}
+      if(out)out.textContent=`Dépôt ${i+1} / ${items.length} : ${lab}…`;
+      let dos=prev?prev.dossier:G.dos,key="";
+      for(const seg of rel){const nm=String(seg).replace(GBIDI,"").trim().slice(0,120);if(!nm)continue;key+="/"+nm.toLowerCase();if(!dirs[key])dirs[key]=await gFolder(dos,nm);dos=dirs[key]}
+      const sha=await gsha(buf);
+      if(sha){const du=G.F.find(x=>x.sha256===sha&&x.statut!=="corbeille"&&x.courant);if(du){errs.push(lab+" : fichier identique déjà présent (« "+du.nom+" »)");continue}}
+      const dep=await gR2("depot",{service_id:G.srv,mime,taille:buf.byteLength}),path=dep.chemin;
+      const up=await gPut(dep.url,new Blob([buf],{type:mime}),mime,pc=>{if(out)out.textContent=`Envoi ${i+1} / ${items.length} : ${lab} — ${pc} %`+(f.size>8388608?` (${Math.round(f.size/1048576)} Mo, gardez l’application ouverte)`:"")},t=>{if(out)out.textContent=`${i+1} / ${items.length} : ${lab} — ${t||"Connexion perdue : l’envoi reprendra automatiquement dès son retour"}`});
+      if(!up.ok)throw new Error("envoi refusé par le stockage ("+up.status+")");
+      if(out)out.textContent=`Contrôle de sécurité par le serveur ${i+1} / ${items.length} : ${lab}…`;
+      const vr=await gR2("verifier",{chemin:path,mime,taille:f.size,nom:f.name});if(vr&&vr.ancien)anc++;
+      const row={stockage:"r2",service_id:G.srv,dossier:dos||null,nom:f.name,mime,taille:f.size,sha256:sha,chemin:path,description:meta.description||"",annee:meta.annee||null,cat:meta.cat||"",confidentiel:!!meta.confidentiel};
+      if(prev){row.lignee=prev.lignee;row.description=prev.description||"";row.annee=prev.annee||null;row.cat=prev.cat||"";row.confidentiel=!!prev.confidentiel}
+      const ins=await sb.from("ged_fichiers").insert(row);
+      if(ins.error){try{await gR2("annuler",{chemin:path})}catch(e){}throw new Error(ins.error.message||"enregistrement refusé")}
+      if(sha)G.F.push({sha256:sha,statut:"actif",courant:true,nom:f.name,lignee:"",version:1});
+      ok++;
+    }catch(e){errs.push(lab+" : "+(e.message||e))}
+  }
+  return {ok,errs,skip,anc,nd:Object.keys(dirs).length};
+}
+/* lecture d'un dossier glissé sur la page (avec ses sous-dossiers) */
+async function gWalk(en,rel,out){
+  if(out.length>2000)return;
+  if(en.isFile){const f=await new Promise((r,j)=>en.file(r,j));out.push({f,rel});return}
+  if(en.isDirectory){const rd=en.createReader(),sub=[...rel,en.name];for(;;){const b=await new Promise((r,j)=>rd.readEntries(r,j));if(!b.length)break;for(const c of b)await gWalk(c,sub,out)}}
+}
+/* ===== Gros fichiers (ordinateur, jusqu'à 1 Go) ===== */
+/* SHA-256 calculé par tranches : la mémoire utilisée reste faible, quelle que soit la taille du fichier */
+function Sha256(){const H=this.h=new Int32Array([0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19]);this.b=new Uint8Array(64);this.n=0;this.len=0;this.w=new Int32Array(64)}
+Sha256.K=new Int32Array([0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2]);
+Sha256.prototype.blk=function(d,o){const w=this.w,K=Sha256.K,H=this.h;for(let i=0;i<16;i++,o+=4)w[i]=(d[o]<<24)|(d[o+1]<<16)|(d[o+2]<<8)|d[o+3];
+  for(let i=16;i<64;i++){const x=w[i-15],y=w[i-2];w[i]=(((x>>>7)|(x<<25))^((x>>>18)|(x<<14))^(x>>>3))+w[i-7]+(((y>>>17)|(y<<15))^((y>>>19)|(y<<13))^(y>>>10))+w[i-16]|0}
+  let a=H[0],b=H[1],c=H[2],e=H[3],f=H[4],g=H[5],h=H[6],k=H[7];
+  for(let i=0;i<64;i++){const t1=k+(((f>>>6)|(f<<26))^((f>>>11)|(f<<21))^((f>>>25)|(f<<7)))+((f&g)^(~f&h))+K[i]+w[i]|0,t2=(((a>>>2)|(a<<30))^((a>>>13)|(a<<19))^((a>>>22)|(a<<10)))+((a&b)^(a&c)^(b&c))|0;k=h;h=g;g=f;f=e+t1|0;e=c;c=b;b=a;a=t1+t2|0}
+  H[0]=H[0]+a|0;H[1]=H[1]+b|0;H[2]=H[2]+c|0;H[3]=H[3]+e|0;H[4]=H[4]+f|0;H[5]=H[5]+g|0;H[6]=H[6]+h|0;H[7]=H[7]+k|0};
+Sha256.prototype.update=function(d){let i=0;this.len+=d.length;if(this.n){while(this.n<64&&i<d.length)this.b[this.n++]=d[i++];if(this.n<64)return this;this.blk(this.b,0);this.n=0}
+  for(;i+64<=d.length;i+=64)this.blk(d,i);while(i<d.length)this.b[this.n++]=d[i++];return this};
+Sha256.prototype.hex=function(){const L=this.len*8,p=new Uint8Array(((this.n<56)?64:128)-this.n);p[0]=0x80;const hi=Math.floor(L/4294967296),lo=L>>>0,q=p.length;
+  p[q-8]=hi>>>24;p[q-7]=hi>>>16;p[q-6]=hi>>>8;p[q-5]=hi;p[q-4]=lo>>>24;p[q-3]=lo>>>16;p[q-2]=lo>>>8;p[q-1]=lo;this.update(p);
+  return Array.from(this.h,x=>(x>>>0).toString(16).padStart(8,"0")).join("")};
+/* Contrôle de sécurité + empreinte en un seul passage, par tranches de 8 Mo */
+async function gScanGros(f,onp){
+  const e=gext(f.name),T=8<<20,sh=new Sha256(),head=await f.slice(0,1<<20).arrayBuffer();
+  if(e!=="pdf"){const bad=await gScan(f.name,head);if(bad)return {bad};
+    if(/^(docx|xlsx|pptx|doc|xls|ppt)$/.test(e)){const buf=await f.arrayBuffer(),b2=await gScan(f.name,buf);if(b2)return {bad:b2};return {sha:await gsha(buf)||new Sha256().update(new Uint8Array(buf)).hex()}}}
+  else{const bad=await gScan(f.name,head);if(bad)return {bad}}   /* premier Mo : contrôle habituel (en-tête, nom, code actif) ; la suite est lue par tranches ci-dessous */
+  if(e==="pdf"){let last=-1;
+    const k=await pdfActif(async(a,b)=>{const u=new Uint8Array(await f.slice(a,b).arrayBuffer());sh.update(u);const pc=Math.floor(b/f.size*100);if(pc!==last){last=pc;onp&&onp(pc)}await new Promise(r=>setTimeout(r,0));return u},f.size,T);
+    if(k)return {bad:PDF_MSG(k)};
+    return {bad:"",sha:sh.hex()}}
+  let last=-1;
+  for(let a=0;a<f.size;a+=T){sh.update(new Uint8Array(await f.slice(a,Math.min(f.size,a+T)).arrayBuffer()));const pc=Math.floor(Math.min(f.size,a+T)/f.size*100);if(pc!==last){last=pc;onp&&onp(pc)}await new Promise(r=>setTimeout(r,0))}
+  return {bad:"",sha:sh.hex()};
+}
+/* Envoi en morceaux (4.72) : 5 Mo et 2 à la fois sur téléphone ou connexion lente, 16 Mo et 3 à la fois sinon ;
+   un morceau figé 45 s est relancé, chaque morceau est réessayé jusqu'à 6 fois, l'envoi attend le retour du réseau ;
+   seul le morceau en cours est renvoyé après une coupure (les autres sont déjà dans le stockage). */
+async function gEnvoiMorceaux(f,mime,srv,onp,info){
+  const pf=gProfilEnvoi(),wl=await gEveil();
+  const dep=await gR2("depot_mp",{service_id:srv,mime,taille:f.size,part_mo:pf.mo}),P=dep.part,n=dep.urls.length,charge=new Array(n).fill(0);
+  let fini=0,erreur=null,suiv=0,last=-1;
+  const maj=()=>{const t=charge.reduce((a,b)=>a+b,0),pc=Math.min(100,Math.floor(t/f.size*100));if(pc!==last){last=pc;onp&&onp(pc,Math.round(t/1048576))}};
+  const garde=e=>{e.preventDefault();e.returnValue=""};addEventListener("beforeunload",garde);
+  const un=async i=>{const b=f.slice(i*P,Math.min(f.size,(i+1)*P));
+    for(let essai=1;essai<=6;essai++){await gAttendreReseau(info&&(()=>info("Connexion perdue : l’envoi reprendra automatiquement dès son retour")));
+      const r=await gPut1(dep.urls[i],b,"",(pc,lu)=>{charge[i]=lu||0;maj()});
+      if(r.ok){charge[i]=b.size;maj();return}charge[i]=0;maj();
+      if(!r.reseau&&r.status!==500&&r.status!==503)throw new Error("le stockage a refusé le morceau "+(i+1)+" / "+n+" ("+r.status+")");
+      if(essai<6){if(info)info("Connexion instable : nouvel essai du morceau "+(i+1)+" / "+n+"…");await new Promise(z=>setTimeout(z,[0,2000,5000,10000,20000,30000][essai]))}}
+    throw new Error("le morceau "+(i+1)+" / "+n+" n’a pas pu être envoyé après 6 essais (connexion trop instable : réessayez avec une meilleure connexion)")};
+  const ouvrier=async()=>{while(!erreur&&suiv<n){const i=suiv++;try{await un(i);fini++}catch(e){erreur=e}}};
+  try{
+    await Promise.all(Array.from({length:Math.min(pf.par,n)},ouvrier));
+    if(erreur)throw erreur;
+    await gR2("fin_mp",{chemin:dep.chemin,uploadId:dep.uploadId,taille:f.size,part_mo:P/1048576});
+    return dep.chemin;
+  }catch(e){try{await gR2("annuler_mp",{chemin:dep.chemin,uploadId:dep.uploadId})}catch(x){}throw e}
+  finally{removeEventListener("beforeunload",garde);try{wl&&wl.release()}catch(x){}}
+}
+const GLOURD=200*1024*1024,gLourd=f=>(+f.taille||0)>GLOURD;
+/* Ouverture et téléchargement directs pour les gros fichiers (le navigateur lit le fichier lui-même, sans le charger dans la page) */
+async function gLienDirect(f,dl){const {url}=await gR2("lien",dl?{chemin:f.chemin,telecharger:f.nom}:{chemin:f.chemin});return url}
+async function gedOuvrirLourd(f){toast("Préparation…");const url=await gLienDirect(f,false);gj("consultation",f);
+  gDlg(`<h2>${esc(f.nom)}</h2><p>Fichier volumineux (${gsz(+f.taille||0)}) : il s’ouvre dans un nouvel onglet, avec le lecteur de votre navigateur.</p><div class="acts"><button class="pri" id="g_lien_ouvrir">Ouvrir le document</button><button data-a="close">Fermer</button></div><p class="mu" style="font-size:12px">Le lien est valable 5 minutes.</p>`);
+  const b=document.getElementById("g_lien_ouvrir");if(b)b.onclick=()=>{window.open(url,"_blank","noopener");const d=b.closest("dialog");if(d)d.close()}}
+async function gedTelechargerLourd(f){toast("Préparation du téléchargement…");const url=await gLienDirect(f,true);gj("telechargement",f);const a=document.createElement("a");a.href=url;a.rel="noopener";document.body.appendChild(a);a.click();a.remove();toast("Téléchargement lancé ("+gsz(+f.taille||0)+") : suivez-le dans votre navigateur.")}
+async function gedVerifierLourd(f){const url=await gLienDirect(f,false),r=await fetch(url,{cache:"no-store"});if(!r.ok||!r.body)throw new Error("fichier introuvable");
+  const rd=r.body.getReader(),sh=new Sha256(),T=+f.taille||1;let n=0,last=-1;for(;;){const {done,value}=await rd.read();if(done)break;sh.update(value);n+=value.length;const pc=Math.floor(n/T*100);if(pc!==last&&pc%5===0){last=pc;toast("Vérification… "+pc+" %")}}
+  return sh.hex()}
+/* Envoi direct vers le stockage avec suivi de la progression (les gros fichiers prennent plusieurs minutes en 4G) */
+/* 4.72 – réseau : profil d'envoi selon l'appareil et la connexion (téléphone, 2G/3G, économiseur de données : petits morceaux, 2 à la fois) */
+function gProfilEnvoi(){const c=navigator.connection||{},lent=gTel()||!!c.saveData||/(^|-)2g|3g/.test(c.effectiveType||"")||(c.downlink>0&&c.downlink<0.7);
+  return lent?{mo:5,par:2,seuil:16*1048576,lent:true}:{mo:16,par:3,seuil:GBIG,lent:false}}
+/* attente du retour de la connexion (10 minutes au plus) avant de réessayer un envoi */
+function gAttendreReseau(info){if(navigator.onLine!==false)return Promise.resolve();if(info)info();
+  return new Promise(r=>{const f=()=>{removeEventListener("online",f);clearTimeout(t);setTimeout(r,1500)},t=setTimeout(f,600000);addEventListener("online",f)})}
+/* écran maintenu allumé pendant un envoi (un téléphone en veille coupe le réseau de la page) */
+async function gEveil(){try{if(navigator.wakeLock&&document.visibilityState==="visible")return await navigator.wakeLock.request("screen")}catch(e){}return null}
+/* un PUT vers le stockage, interrompu s'il ne progresse plus pendant 45 s (connexion figée) */
+function gPut1(url,blob,mime,onp){return new Promise(res=>{const x=new XMLHttpRequest();let last=-1,vu=Date.now(),fige=false;x.open("PUT",url);if(mime)x.setRequestHeader("content-type",mime);
+  const w=setInterval(()=>{if(Date.now()-vu>45000){fige=true;x.abort()}},5000),fin=v=>{clearInterval(w);res(v)};
+  x.upload.onprogress=e=>{vu=Date.now();if(!e.lengthComputable||!onp)return;const p=Math.floor(e.loaded/e.total*100);if(p!==last){last=p;onp(p,e.loaded)}};
+  x.onload=()=>fin({ok:x.status>=200&&x.status<300,status:x.status,reseau:false});x.onerror=()=>fin({ok:false,status:"réseau interrompu",reseau:true});
+  x.onabort=()=>fin({ok:false,status:fige?"connexion figée":"envoi interrompu",reseau:true});x.ontimeout=()=>fin({ok:false,status:"délai dépassé",reseau:true});x.send(blob)})}
+/* envoi simple avec reprise : jusqu'à 4 essais en cas de coupure réseau (le lien signé reste valable 1 h) */
+async function gPut(url,blob,mime,onp,info){let r;for(let essai=1;essai<=4;essai++){await gAttendreReseau(info);r=await gPut1(url,blob,mime,onp);
+  if(r.ok||!r.reseau)return r;if(essai<4){if(info)info("Connexion instable : nouvel essai ("+(essai+1)+" / 4)…");await new Promise(z=>setTimeout(z,[0,2000,6000,15000][essai]))}}return r}
+async function gR2(action,o){if(action==="lien"&&o&&G.AV&&(G.F||[]).some(x=>x.chemin===o.chemin&&gAvBloque(x)))throw new Error("ce fichier a été bloqué par l’antivirus (virus détecté). Seul un administrateur peut le supprimer.");const {data,error}=await gsb().functions.invoke("ged-r2",{body:Object.assign({action},o)});
+  if(error){let m=error.message||"service indisponible";try{const j=await error.context.json();if(j&&j.erreur)m=j.erreur}catch(e){}throw new Error(m)}
+  if(data&&data.erreur)throw new Error(data.erreur);return data}
+/* lecture d'une réponse avec pourcentage (onp(pc,octets,total)) */
+async function gLire(r,T,onp,mime){if(!onp||!r.body)return await r.blob();T=+r.headers.get("content-length")||T||0;
+  const rd=r.body.getReader(),parts=[];let n=0,last=-1;for(;;){const {done,value}=await rd.read();if(done)break;parts.push(value);n+=value.length;const pc=T?Math.min(99,Math.floor(n/T*100)):-1;if(pc!==last){last=pc;onp(pc,n,T)}}
+  return new Blob(parts,{type:mime||r.headers.get("content-type")||""})}
+async function gblob(f,onp,sig){
+  if(f.stockage!=="supabase"){try{const {url}=await gR2("lien",{chemin:f.chemin});const r=await fetch(url,{cache:"no-store",signal:sig});if(r.ok)return await gLire(r,+f.taille,onp);if(f.stockage==="r2")throw new Error("fichier introuvable ("+r.status+")")}catch(e){if(f.stockage==="r2")throw e}}
+  const {data,error}=await gsb().storage.from("ged").download(f.chemin);if(error||!data)throw new Error((error&&error.message)||"fichier introuvable");return data}
+function gj0(action,detail){try{console.warn("GED – dépôt refusé :",detail)}catch(e){}}
+function gj(action,f,detail){try{gsb().from("ged_journal").insert({action,service_id:f.service_id,fichier:f.id,detail:detail||f.nom}).then(()=>{},()=>{})}catch(e){}}
+/* ---- conversion en PDF ---- */
+async function gUnzip(buf,want){
+  const u=new Uint8Array(buf),dv=new DataView(buf),td=new TextDecoder(),out={};let e=u.length-22;while(e>=0&&dv.getUint32(e,true)!==0x06054b50)e--;if(e<0)throw new Error("fichier illisible");
+  const n=dv.getUint16(e+10,true);let p=dv.getUint32(e+16,true);
+  for(let i=0;i<n&&p+46<=u.length;i++){if(dv.getUint32(p,true)!==0x02014b50)break;
+    const m=dv.getUint16(p+10,true),cs=dv.getUint32(p+20,true),nl=dv.getUint16(p+28,true),xl=dv.getUint16(p+30,true),cl=dv.getUint16(p+32,true),lo=dv.getUint32(p+42,true),name=td.decode(u.subarray(p+46,p+46+nl));p+=46+nl+xl+cl;
+    if(!want(name))continue;const ds=lo+30+dv.getUint16(lo+26,true)+dv.getUint16(lo+28,true),raw=u.subarray(ds,ds+cs);
+    if(m===0)out[name]=td.decode(raw);
+    else if(m===8){if(!window.DecompressionStream)throw new Error("ce navigateur est trop ancien pour convertir ce format");out[name]=await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).text()}}
+  return out;
+}
+const gxml=s=>s.replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&#(\d+);/g,(m,n)=>String.fromCharCode(+n)).replace(/&amp;/g,"&");
+const gParas=(x,p,t)=>(x.match(new RegExp("<"+p+"[ >][\\s\\S]*?</"+p+">","g"))||[]).map(s=>{let o="";s.replace(new RegExp("<"+t+"(?: [^>]*)?>([\\s\\S]*?)</"+t+">|<w:tab/>|<(?:w|a):br[^>]*/>","g"),(m,c)=>{o+=c!==undefined?gxml(c):m.indexOf("tab")>0?"    ":"\n";return ""});return o}).filter(s=>s.trim());
+async function gImgPdf(b){
+  const u=URL.createObjectURL(b),im=new Image();await new Promise((r,j)=>{im.onload=r;im.onerror=()=>j(new Error("image illisible"));im.src=u});
+  const k=Math.min(1,2200/Math.max(im.naturalWidth,im.naturalHeight)),w=Math.max(1,Math.round(im.naturalWidth*k)),h=Math.max(1,Math.round(im.naturalHeight*k)),c=document.createElement("canvas");c.width=w;c.height=h;const x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,w,h);x.drawImage(im,0,0,w,h);URL.revokeObjectURL(u);
+  const d=atob(c.toDataURL("image/jpeg",0.9).split(",")[1]),land=w>h,PW=land?841.89:595.28,PH=land?595.28:841.89,M=28,s=Math.min((PW-2*M)/w,(PH-2*M)/h),dw=w*s,dh=h*s,cs=`q ${dw.toFixed(2)} 0 0 ${dh.toFixed(2)} ${((PW-dw)/2).toFixed(2)} ${((PH-dh)/2).toFixed(2)} cm /Im1 Do Q`;
+  const out=[],off=[];let len=0;const push=t=>{out.push(t);len+=t.length},obj=(i,t)=>{off[i]=len;push(i+" 0 obj\n"+t+"\nendobj\n")};
+  push("%PDF-1.4\n%\xE2\xE3\xCF\xD3\n");obj(1,"<< /Type /Catalog /Pages 2 0 R >>");obj(2,"<< /Type /Pages /Kids [3 0 R] /Count 1 >>");
+  obj(3,`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PW} ${PH}] /Resources << /XObject << /Im1 4 0 R >> >> /Contents 5 0 R >>`);
+  obj(4,`<< /Type /XObject /Subtype /Image /Width ${w} /Height ${h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${d.length} >>\nstream\n${d}\nendstream`);
+  obj(5,`<< /Length ${cs.length} >>\nstream\n${cs}\nendstream`);
+  const xr=len;push("xref\n0 6\n0000000000 65535 f \n");for(let i=1;i<6;i++)push(String(off[i]).padStart(10,"0")+" 00000 n \n");push(`trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${xr}\n%%EOF`);
+  const s3=out.join(""),u8=new Uint8Array(s3.length);for(let i=0;i<s3.length;i++)u8[i]=s3.charCodeAt(i)&255;return new Blob([u8],{type:"application/pdf"});
+}
+async function gPdfOf(f,b){
+  b=b||await gblob(f);const k=gkind(f),e=gext(f.nom),fn=f.nom.replace(/\.[a-z0-9]+$/i,"")+".pdf";
+  if(k==="PDF")return {blob:new Blob([b],{type:"application/pdf"}),fn:f.nom,same:true};
+  if(k==="IMG")return {blob:await gImgPdf(b),fn};
+  let note="";const sections=[];
+  if(e==="txt"||e==="csv")note=(await b.text()).slice(0,400000);
+  else if(e==="xlsx"||e==="xls"){
+    if(!await libX()||!window.XLSX)throw new Error("le module Excel n’a pas pu être chargé : vérifiez la connexion");
+    const wb=await xlsxSafe(await b.arrayBuffer(),false);
+    wb.SheetNames.forEach(nm=>{const rows=wb.Sheets[nm].filter(r=>r.some(c=>String(c).trim())),nc=Math.min(8,Math.max(0,...rows.map(r=>r.length)));
+      if(!nc)return sections.push({titre:"Feuille « "+nm+" »",cols:[],head:[],rows:[]});
+      const line=r=>{const o=[];for(let i=0;i<nc;i++)o.push(String(r[i]==null?"":r[i]).slice(0,300));return o};
+      sections.push({titre:"Feuille « "+nm+" »"+(rows.some(r=>r.length>8)?" (8 premières colonnes)":""),cols:Array.from({length:nc},()=>({w:515.28/nc})),head:line(rows[0]),rows:rows.slice(1,3000).map(line)})});
+  }
+  else if(e==="docx"){const z=await gUnzip(await b.arrayBuffer(),n=>n==="word/document.xml");if(!z["word/document.xml"])throw new Error("document Word illisible");note=gParas(z["word/document.xml"],"w:p","w:t").join("\n")}
+  else if(e==="pptx"){const z=await gUnzip(await b.arrayBuffer(),n=>/^ppt\/slides\/slide\d+\.xml$/.test(n)),ks=Object.keys(z).sort((p,q)=>+p.match(/\d+/)[0]-+q.match(/\d+/)[0]);if(!ks.length)throw new Error("présentation illisible");note=ks.map((n,i)=>"— Diapositive "+(i+1)+" —\n"+gParas(z[n],"a:p","a:t").join("\n")).join("\n\n")}
+  else throw new Error("l’ancien format ."+e+" ne peut pas être converti. Téléchargez l’original, ou déposez-le en ."+e+"x ou en PDF");
+  const i=ginfo(f),blob=pdfBuild({titre:f.nom,ref:"Copie PDF générée par la GED",logo:pdfLogo(),types:[],items:[],recapType:"",
+    meta:[["Espace",gsrv(f.service_id).nom],["Version","v"+f.version],["Déposé",gdt(i.dep.t)+(i.dep.nom?" par "+i.dep.nom:"")],["Dernière modification",i.mod?gdt(i.mod.t)+(i.mod.nom?" par "+i.mod.nom:""):"Aucune"]],
+    sections,note:(note?note+"\n\n":"")+"Copie de consultation : contenu du fichier d’origine sans sa mise en page. L’original reste dans la GED"+(f.sha256?" (SHA-256 "+f.sha256+").":"."),sign:[]});
+  return {blob,fn};
+}
+const gTel=()=>/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)||(navigator.maxTouchPoints>1&&/Mac/.test(navigator.platform));
+async function gSave(blob,fn){
+  if(gTel()&&navigator.canShare){const fl=new File([blob],fn,{type:blob.type||"application/octet-stream"});
+    if(navigator.canShare({files:[fl]})){try{await navigator.share({files:[fl]});toast("Choisissez « Enregistrer dans Fichiers » / « Enregistrer sur l’appareil ».");return}catch(e){if(e&&e.name==="AbortError")return}}}
+  const u=URL.createObjectURL(blob),a=document.createElement("a");a.href=u;a.download=fn;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);
+}
+/* 4.91 : préparation d'un téléchargement avec barre de progression (étapes et pourcentage) ; « Annuler » interrompt la lecture */
+async function gPrepDl(f){
+  const ac=new AbortController();
+  gDlg(`<h2>${esc(f.nom)}</h2><div id="g_ld" style="padding:14px 4px" role="status" aria-live="polite"><div class="mu" id="g_ldt">Préparation du téléchargement…</div><progress id="g_ldp" max="100" style="width:100%;margin-top:8px"></progress><p class="mu" style="font-size:12px;margin-top:8px">${f.taille?"Taille : "+gsz(+f.taille)+". ":""}Le fichier est d’abord récupéré en entier, puis vous choisirez où l’enregistrer.</p></div><div class="acts"><button data-a="close">Annuler</button></div>`);
+  const dl=$("#dlg"),onC=()=>{if(dl.open)return;ac.abort();dl.removeEventListener("close",onC)};dl.addEventListener("close",onC);
+  try{const b=await gblob(f,(pc,n,T)=>{const t=$("#g_ldt"),p=$("#g_ldp");if(t)t.textContent=pc>=0?`Téléchargement… ${pc} % (${gsz(n)} / ${gsz(T)})`:`Téléchargement… ${gsz(n)}`;if(p&&pc>=0)p.value=pc},ac.signal);
+    if(ac.signal.aborted||!dl.open||!$("#g_ld"))return null;const p=$("#g_ldp");if(p)p.value=100;return b}
+  catch(x){if(ac.signal.aborted)return null;const t=$("#g_ldt");if(t){t.textContent="Téléchargement impossible : "+(x.message||x);t.classList.remove("mu")}const p=$("#g_ldp");if(p)p.remove();return null}
+}
+/* 4.92 : vérification d'intégrité dans une fenêtre : lecture en continu (aucune limite de taille), empreinte SHA-256 calculée au fil de la lecture, progression, annulation, résultat affiché */
+async function gVerifDlg(f){
+  if(!f.sha256)return toast("Aucune empreinte enregistrée pour ce fichier.");
+  const ac=new AbortController();
+  gDlg(`<h2>Vérifier l’intégrité</h2><p class="mu" style="margin:0 0 6px">${esc(f.nom)}${f.taille?" · "+gsz(+f.taille):""}</p><div id="g_vf" role="status" aria-live="polite" style="padding:8px 4px"><div class="mu" id="g_vft">Préparation…</div><progress id="g_vfp" max="100" style="width:100%;margin-top:8px"></progress><p class="mu" style="font-size:12px;margin-top:8px">Le fichier est relu en entier et comparé à l’empreinte enregistrée au dépôt. En 4G, comptez environ une minute pour 20 Mo.</p></div><div class="acts"><button data-a="close" id="g_vfx">Annuler</button></div>`);
+  const dl=$("#dlg"),onC=()=>{if(dl.open)return;ac.abort();dl.removeEventListener("close",onC)};dl.addEventListener("close",onC);
+  const maj=(pc,n,T)=>{const t=$("#g_vft"),p=$("#g_vfp");if(t)t.textContent=pc>=0?`Lecture… ${pc} % (${gsz(n)} / ${gsz(T)})`:`Lecture… ${gsz(n)}`;if(p&&pc>=0)p.value=pc};
+  let h="";
+  try{
+    if(f.stockage!=="supabase"){const {url}=await gR2("lien",{chemin:f.chemin}),r=await fetch(url,{cache:"no-store",signal:ac.signal});if(!r.ok||!r.body)throw new Error("fichier introuvable ("+r.status+")");
+      const rd=r.body.getReader(),sh=new Sha256(),T=+f.taille||0;let n=0;for(;;){const {done,value}=await rd.read();if(done)break;sh.update(value);n+=value.length;maj(T?Math.min(99,Math.floor(n/T*100)):-1,n,T)}h=sh.hex()}
+    else{const b=await gblob(f,maj,ac.signal);h=await gsha(await b.arrayBuffer())}
+  }catch(x){if(ac.signal.aborted)return;const t=$("#g_vft");if(t){t.textContent="Vérification impossible : "+(x.message||x);t.classList.remove("mu")}const p=$("#g_vfp");if(p)p.remove();const c=$("#g_vfx");if(c)c.textContent="Fermer";return}
+  if(ac.signal.aborted||!dl.open||!$("#g_vf"))return;
+  const ok=h===f.sha256;gj("verification",f,f.nom+" · "+(ok?"conforme":"NON CONFORME"));
+  $("#g_vf").innerHTML=ok?`<p style="font-size:16px;margin:4px 0"><b style="color:var(--ok,#1a7f37)">✓ Fichier intègre</b></p><p>Identique au fichier déposé le ${esc(gdt(f.cree_le))}. La vérification est inscrite au journal.</p>`
+    :`<p style="font-size:16px;margin:4px 0"><b style="color:var(--bad,#b42318)">✗ Empreinte différente</b></p><p>Le fichier ne correspond plus à l’empreinte enregistrée au dépôt. Ne l’utilisez pas et prévenez le Service Archives.</p>`;
+  const c=$("#g_vfx");if(c)c.textContent="Fermer";
+}
+/* sur téléphone, l'enregistrement doit suivre un appui : le fichier est préparé puis proposé */
+function gOffer(blob,fn,titre){
+  if(!gTel())return gSave(blob,fn);
+  G.pend={blob,fn};gDlg(`<h2>${esc(titre)}</h2><p>Le fichier est prêt : <b>${esc(fn)}</b> (${gsz(blob.size)}).</p><div class="acts"><button class="pri" data-g="save-go">Enregistrer ou partager</button><button data-a="close">Fermer</button></div><p class="mu" style="font-size:12px">Un menu s’ouvre : choisissez « Enregistrer dans Fichiers », ou une application (WhatsApp, e-mail…).</p>`);
+}
+/* ---- Lecteur PDF intégré (téléphones et tablettes) : pdf.js vérifié par empreinte, rendu page par page ----
+   4.79 : pdf.js 4.10.38 (version « legacy », compatible avec les anciens téléphones) ; faille CVE-2024-4367 corrigée
+   à la source, en plus de l'option isEvalSupported:false conservée. */
+const PJ="https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/",PJS="sha384-z/XbAtvhBXJoK+yvYimnFuTCF6/2wTCDSIFD09/HtIfwFtvDKOMdAe5Z3wOChkmW",PJW="sha384-vbNBYP03jHFPlgtK4qSXtazEmGfmpTWlSsfq9OiU20MroW/Q9TbaEXiM7PpeWg+6";let _pj=null;
+const gMob=()=>matchMedia("(pointer:coarse)").matches||/iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
+function gPdfLib(){
+  return _pj=_pj||new Promise((ok,ko)=>{if(window.pdfjsLib)return ok(window.pdfjsLib);const s=document.createElement("script");s.type="module";s.src=PJ+"legacy/build/pdf.min.mjs";s.integrity=PJS;s.crossOrigin="anonymous";s.referrerPolicy="no-referrer";s.onload=()=>window.pdfjsLib?ok(window.pdfjsLib):ko(new Error("lecteur PDF indisponible"));s.onerror=()=>ko(new Error("lecteur PDF indisponible : vérifiez la connexion"));document.head.appendChild(s)})
+  .then(async L=>{if(!L.GlobalWorkerOptions.workerSrc){const r=await fetch(PJ+"legacy/build/pdf.worker.min.mjs",{integrity:PJW,mode:"cors",credentials:"omit",referrerPolicy:"no-referrer"});if(!r.ok)throw new Error("lecteur PDF indisponible");L.GlobalWorkerOptions.workerSrc=URL.createObjectURL(new Blob([await r.text()],{type:"text/javascript"}))}return L})
+  .catch(e=>{_pj=null;throw e});
+}
+/* Lecture page par page : seuls les morceaux nécessaires à la page affichée sont téléchargés (Range HTTP).
+   La première page s'affiche sans attendre le fichier entier, même pour plusieurs centaines de Mo. */
+async function gRangeDoc(L,f,url,onp){
+  const T=+f.taille,C=65536,NC=Math.ceil(T/C),M=new Map();let lu=0,neuf=false,act=0;const fileQ=[];
+  // un seul téléchargement à la fois par morceau, 6 lectures simultanées au plus
+  const slot=()=>act<6?(act++,Promise.resolve()):new Promise(z=>fileQ.push(z)),libre=()=>{const z=fileQ.shift();z?z():act--};
+  const fetchR=async(a,b)=>{await slot();try{if(mort)throw new Error("fermé");for(let i=0;;i++){try{const r=await fetch(url,{headers:{Range:`bytes=${a}-${b-1}`},cache:"no-store"});
+      if(r.status===206)return new Uint8Array(await r.arrayBuffer());
+      if(r.status===200)return new Uint8Array(await r.arrayBuffer()).subarray(a,b);
+      if((r.status===403||r.status===400)&&!neuf){neuf=true;url=(await gR2("lien",{chemin:f.chemin,lecture:true})).url;continue}
+      throw new Error("lecture refusée ("+r.status+")")}catch(e){if(i>=3)throw e;await new Promise(z=>setTimeout(z,600*(i+1)))}}}finally{libre()}};
+  const tr=new L.PDFDataRangeTransport(T,null);
+  // morceaux c0..c1-1 lus en une requête et transmis au lecteur
+  const run=(c0,c1)=>{const pr=fetchR(c0*C,Math.min(T,c1*C)).then(d=>{lu+=d.length;if(onp)onp(Math.min(100,Math.floor(lu/T*100)),lu,T);return d});
+    for(let c=c0;c<c1;c++){const k=c;M.set(k,pr.then(d=>d.subarray((k-c0)*C,(k-c0+1)*C)))}pr.catch(e=>{for(let c=c0;c<c1;c++)M.delete(c);if(onp)onp(-1,0,T,e)});return pr};
+  const want=(a,b)=>{const c0=Math.floor(a/C),c1=Math.min(NC,Math.ceil(b/C));let s=-1;for(let c=c0;c<=c1;c++){if(c<c1&&!M.has(c)){if(s<0)s=c}else if(s>=0){run(s,c);s=-1}}
+    const ps=[];for(let c=c0;c<c1;c++)ps.push(M.get(c));return Promise.all(ps)};
+  // chaque demande du lecteur reçoit ses morceaux (même déjà lus par anticipation)
+  const bytes=async(a,b)=>{a=Math.max(0,a);b=Math.min(T,b);const d=await want(a,b),c0=Math.floor(a/C),u=new Uint8Array(d.reduce((n,x)=>n+x.length,0));let o=0;for(const x of d){u.set(x,o);o+=x.length}return u.subarray(a-c0*C,b-c0*C)};
+  let mort=false;tr.abort=()=>{mort=true};
+  tr.requestDataRange=(a,b)=>{if(mort)return;bytes(a,b).then(d=>{if(!mort)try{tr.onDataRange(a,d)}catch(e){}},()=>{})};
+  // anticipation : les pages d'un PDF « à plat » sont lues une par une par le lecteur (une attente réseau par page).
+  // On lit la table des objets et l'arbre des pages, puis on demande en parallèle les morceaux qui contiennent les pages.
+  (async()=>{try{
+    const lat=u=>pdfLat(u);
+    const tail=lat(await bytes(T-2048,T)),sx=tail.match(/startxref\s+(\d+)\s*%%EOF\s*$/);if(!sx)return;
+    const off={};let xo=+sx[1],root=0,n=0;
+    while(xo>=0&&xo<T&&n++<6){let t=lat(await bytes(xo,xo+C));if(!/^\s*xref/.test(t))return; // table compressée : pas d'anticipation
+      let e=t.indexOf("trailer");for(let k=0;e<0&&k<16;k++){t+=lat(await bytes(xo+t.length,xo+t.length+C));e=t.indexOf("trailer")}if(e<0)return;
+      const re=/(\d+)\s+(\d+)\s*[\r\n]+((?:\d{10} \d{5} [nf]\s*[\r\n]*)+)/g;let m;while(m=re.exec(t.slice(0,e))){const b0=+m[1];(m[3].match(/\d{10} \d{5} [nf]/g)||[]).forEach((l,i)=>{const id=b0+i;if(!(id in off)&&l.endsWith("n"))off[id]=+l.slice(0,10)})}
+      const tr2=t.slice(e,e+4096);if(!root){const r=tr2.match(/\/Root\s+(\d+)\s+\d+\s+R/);if(r)root=+r[1]}const pv=tr2.match(/\/Prev\s+(\d+)/);xo=pv?+pv[1]:-1}
+    const obj=async id=>{const o=off[id];if(o===undefined)return "";const t=lat(await bytes(o,o+4096));const k=t.indexOf("endobj");return k>0?t.slice(0,k):t};
+    const pg=(await obj(root)).match(/\/Pages\s+(\d+)\s+\d+\s+R/);if(!pg)return;
+    let kids=[],po=off[+pg[1]];if(po===undefined)return;let t=lat(await bytes(po,po+C)),km=t.match(/\/Kids\s*\[([^\]]*)\]/);if(!km)return;
+    kids=[...km[1].matchAll(/(\d+)\s+\d+\s+R/g)].map(x=>off[+x[1]]).filter(x=>x!==undefined).slice(0,5000);
+    for(const o of kids)want(o,Math.min(T,o+2048)).catch(()=>{});
+  }catch(e){}})();
+  return L.getDocument({range:tr,length:T,rangeChunkSize:C,disableAutoFetch:true,disableStream:true,isEvalSupported:false,enableXfa:false,standardFontDataUrl:PJ+"standard_fonts/",cMapUrl:PJ+"cmaps/",cMapPacked:true}).promise;
+}
+async function gPdfView(el,src){
+  if(!el)return;el.innerHTML='<div class="gpv"><div class="mu" id="gpv_ld" style="padding:14px">Chargement du document…</div></div>';
+  try{
+    const L=await gPdfLib(),en=!(src instanceof Blob);let info=null;
+    const onp=(pc,n,T,e)=>{if(e){const m=el.querySelector("#gpv_net");if(m)m.textContent="Connexion interrompue : faites défiler pour réessayer";return}
+      const t=`${gsz(n)} lus sur ${gsz(T)}`,m=el.querySelector("#gpv_net")||el.querySelector("#gpv_ld");if(m)m.textContent=info?t:"Chargement… "+t};
+    const doc=en?await gRangeDoc(L,src.f,src.url,onp):await L.getDocument({data:new Uint8Array(await src.arrayBuffer()),isEvalSupported:false,enableXfa:false,standardFontDataUrl:PJ+"standard_fonts/",cMapUrl:PJ+"cmaps/",cMapPacked:true}).promise;
+    info=1;const dl=el.closest("dialog");if(dl)dl.addEventListener("close",()=>{try{doc.destroy()}catch(e){}},{once:true});
+    el.innerHTML=`<div class="gpvb"><span class="mu">${doc.numPages} page${doc.numPages>1?"s":""}</span>${en?'<span class="mu" id="gpv_net" style="font-size:12px;margin-left:6px"></span>':""}<span style="flex:1"></span><button class="sm" type="button" data-z="-" aria-label="Réduire">−</button><button class="sm" type="button" data-z="+" aria-label="Agrandir">+</button></div><div class="gpv" tabindex="0"></div>`;
+    const box=el.querySelector(".gpv");let z=1,io=null;
+    const draw=async()=>{if(io)io.disconnect();box.innerHTML="";const W=Math.max(240,box.clientWidth-12),dpr=Math.min(devicePixelRatio||1,2);
+      const p1=await doc.getPage(1),r1=p1.getViewport({scale:1});
+      io=new IntersectionObserver(es=>es.forEach(async en=>{const d=en.target;if(!en.isIntersecting||d.dataset.ok)return;d.dataset.ok=1;io.unobserve(d);
+        try{const pg=await doc.getPage(+d.dataset.p),v0=pg.getViewport({scale:1}),v=pg.getViewport({scale:W*z/v0.width*dpr}),c=document.createElement("canvas");
+          c.width=Math.floor(v.width);c.height=Math.floor(v.height);c.style.width=Math.floor(v.width/dpr)+"px";c.style.height=Math.floor(v.height/dpr)+"px";d.style.height="";d.style.width="";d.appendChild(c);
+          await pg.render({canvasContext:c.getContext("2d",{alpha:false}),viewport:v}).promise}catch(x){d.textContent="Page "+d.dataset.p+" illisible"}}),{root:box,rootMargin:"800px 0px"});
+      for(let i=1;i<=doc.numPages;i++){const d=document.createElement("div");d.className="gpp";d.dataset.p=i;d.style.width=Math.floor(W*z)+"px";d.style.height=Math.floor(W*z*r1.height/r1.width)+"px";box.appendChild(d);io.observe(d)}};
+    el.querySelectorAll("[data-z]").forEach(b=>b.onclick=e=>{e.stopPropagation();const nz=Math.max(1,Math.min(3,z+(b.dataset.z==="+"?.5:-.5)));if(nz!==z){z=nz;draw()}});
+    await draw();
+  }catch(x){el.innerHTML=`<p class="mu">Aperçu impossible sur cet appareil (${esc(x.message||x)}). Utilisez « Télécharger ».</p>`}
+}
+/* ---- Copie de conservation PDF/A-2b (ISO 19005-2) : rendu fidèle de chaque page, profil sRGB, métadonnées XMP ---- */
+const PLU="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js",PLSRI="sha384-weMABwrltA6jWR8DDe9Jp5blk+tZQh7ugpCsF3JwSA53WZM9/14PjS5LAJNHNjAI";let _pl=null;
+const GICC="AAAMxGFyZ2wCIAAAbW50clJHQiBYWVogB+AACQAJAAcAEQAbYWNzcE1TRlQAAAAASUVDIHNSR0IAAAAAAAAAAAAAAAAAAPbWAAEAAAAA0y1hcmdsAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAASZGVzYwAAAVwAAACZY3BydAAAAfgAAABnZG1uZAAAAmAAAABwZG1kZAAAAtAAAACIdGVjaAAAA1gAAAAMdnVlZAAAA2QAAABndmlldwAAA8wAAAAkbHVtaQAAA/AAAAAUbWVhcwAABAQAAAAkd3RwdAAABCgAAAAUYmtwdAAABDwAAAAUclhZWgAABFAAAAAUZ1hZWgAABGQAAAAUYlhZWgAABHgAAAAUclRSQwAABIwAAAgMZ1RSQwAABIwAAAgMYlRSQwAABIwAAAgMYXJ0cwAADJgAAAAsZGVzYwAAAAAAAAA/c1JHQiBJRUM2MTk2Ni0yLjEgKEVxdWl2YWxlbnQgdG8gd3d3LnNyZ2IuY29tIDE5OTggSFAgcHJvZmlsZSkAAAAAAAAAAAAAAD9zUkdCIElFQzYxOTY2LTIuMSAoRXF1aXZhbGVudCB0byB3d3cuc3JnYi5jb20gMTk5OCBIUCBwcm9maWxlKQAAAAAAAAAAdGV4dAAAAABDcmVhdGVkIGJ5IEdyYWVtZSBXLiBHaWxsLiBSZWxlYXNlZCBpbnRvIHRoZSBwdWJsaWMgZG9tYWluLiBObyBXYXJyYW50eSwgVXNlIGF0IHlvdXIgb3duIHJpc2suAABkZXNjAAAAAAAAABZJRUMgaHR0cDovL3d3dy5pZWMuY2gAAAAAAAAAAAAAABZJRUMgaHR0cDovL3d3dy5pZWMuY2gAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAZGVzYwAAAAAAAAAuSUVDIDYxOTY2LTIuMSBEZWZhdWx0IFJHQiBjb2xvdXIgc3BhY2UgLSBzUkdCAAAAAAAAAAAAAAAuSUVDIDYxOTY2LTIuMSBEZWZhdWx0IFJHQiBjb2xvdXIgc3BhY2UgLSBzUkdCAAAAAAAAAAAAAAAAAAAAAAAAAAAAAHNpZyAAAAAAQ1JUIGRlc2MAAAAAAAAADUlFQzYxOTY2LTIuMQAAAAAAAAAAAAAADUlFQzYxOTY2LTIuMQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAdmlldwAAAAAAE6SAABRfMAAQzgoAA+2zAAQTCgADXGgAAAABWFlaIAAAAAAATApAAFAAAABXHtBtZWFzAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAACjwAAAAJYWVogAAAAAAAA81EAAQAAAAEWzFhZWiAAAAAAAAAAAAAAAAAAAAAAWFlaIAAAAAAAAG+gAAA49QAAA5BYWVogAAAAAAAAYpcAALeHAAAY2VhZWiAAAAAAAAAknwAAD4QAALbEY3VydgAAAAAAAAQAAAAABQAKAA8AFAAZAB4AIwAoAC0AMgA3ADsAQABFAEoATwBUAFkAXgBjAGgAbQByAHcAfACBAIYAiwCQAJUAmgCfAKQAqQCuALIAtwC8AMEAxgDLANAA1QDbAOAA5QDrAPAA9gD7AQEBBwENARMBGQEfASUBKwEyATgBPgFFAUwBUgFZAWABZwFuAXUBfAGDAYsBkgGaAaEBqQGxAbkBwQHJAdEB2QHhAekB8gH6AgMCDAIUAh0CJgIvAjgCQQJLAlQCXQJnAnECegKEAo4CmAKiAqwCtgLBAssC1QLgAusC9QMAAwsDFgMhAy0DOANDA08DWgNmA3IDfgOKA5YDogOuA7oDxwPTA+AD7AP5BAYEEwQgBC0EOwRIBFUEYwRxBH4EjASaBKgEtgTEBNME4QTwBP4FDQUcBSsFOgVJBVgFZwV3BYYFlgWmBbUFxQXVBeUF9gYGBhYGJwY3BkgGWQZqBnsGjAadBq8GwAbRBuMG9QcHBxkHKwc9B08HYQd0B4YHmQesB78H0gflB/gICwgfCDIIRghaCG4IggiWCKoIvgjSCOcI+wkQCSUJOglPCWQJeQmPCaQJugnPCeUJ+woRCicKPQpUCmoKgQqYCq4KxQrcCvMLCwsiCzkLUQtpC4ALmAuwC8gL4Qv5DBIMKgxDDFwMdQyODKcMwAzZDPMNDQ0mDUANWg10DY4NqQ3DDd4N+A4TDi4OSQ5kDn8Omw62DtIO7g8JDyUPQQ9eD3oPlg+zD88P7BAJECYQQxBhEH4QmxC5ENcQ9RETETERTxFtEYwRqhHJEegSBxImEkUSZBKEEqMSwxLjEwMTIxNDE2MTgxOkE8UT5RQGFCcUSRRqFIsUrRTOFPAVEhU0FVYVeBWbFb0V4BYDFiYWSRZsFo8WshbWFvoXHRdBF2UXiReuF9IX9xgbGEAYZRiKGK8Y1Rj6GSAZRRlrGZEZtxndGgQaKhpRGncanhrFGuwbFBs7G2MbihuyG9ocAhwqHFIcexyjHMwc9R0eHUcdcB2ZHcMd7B4WHkAeah6UHr4e6R8THz4faR+UH78f6iAVIEEgbCCYIMQg8CEcIUghdSGhIc4h+yInIlUigiKvIt0jCiM4I2YjlCPCI/AkHyRNJHwkqyTaJQklOCVoJZclxyX3JicmVyaHJrcm6CcYJ0kneierJ9woDSg/KHEooijUKQYpOClrKZ0p0CoCKjUqaCqbKs8rAis2K2krnSvRLAUsOSxuLKIs1y0MLUEtdi2rLeEuFi5MLoIuty7uLyQvWi+RL8cv/jA1MGwwpDDbMRIxSjGCMbox8jIqMmMymzLUMw0zRjN/M7gz8TQrNGU0njTYNRM1TTWHNcI1/TY3NnI2rjbpNyQ3YDecN9c4FDhQOIw4yDkFOUI5fzm8Ofk6Njp0OrI67zstO2s7qjvoPCc8ZTykPOM9Ij1hPaE94D4gPmA+oD7gPyE/YT+iP+JAI0BkQKZA50EpQWpBrEHuQjBCckK1QvdDOkN9Q8BEA0RHRIpEzkUSRVVFmkXeRiJGZ0arRvBHNUd7R8BIBUhLSJFI10kdSWNJqUnwSjdKfUrESwxLU0uaS+JMKkxyTLpNAk1KTZNN3E4lTm5Ot08AT0lPk0/dUCdQcVC7UQZRUFGbUeZSMVJ8UsdTE1NfU6pT9lRCVI9U21UoVXVVwlYPVlxWqVb3V0RXklfgWC9YfVjLWRpZaVm4WgdaVlqmWvVbRVuVW+VcNVyGXNZdJ114XcleGl5sXr1fD19hX7NgBWBXYKpg/GFPYaJh9WJJYpxi8GNDY5dj62RAZJRk6WU9ZZJl52Y9ZpJm6Gc9Z5Nn6Wg/aJZo7GlDaZpp8WpIap9q92tPa6dr/2xXbK9tCG1gbbluEm5rbsRvHm94b9FwK3CGcOBxOnGVcfByS3KmcwFzXXO4dBR0cHTMdSh1hXXhdj52m3b4d1Z3s3gReG54zHkqeYl553pGeqV7BHtje8J8IXyBfOF9QX2hfgF+Yn7CfyN/hH/lgEeAqIEKgWuBzYIwgpKC9INXg7qEHYSAhOOFR4Wrhg6GcobXhzuHn4gEiGmIzokziZmJ/opkisqLMIuWi/yMY4zKjTGNmI3/jmaOzo82j56QBpBukNaRP5GokhGSepLjk02TtpQglIqU9JVflcmWNJaflwqXdZfgmEyYuJkkmZCZ/JpomtWbQpuvnByciZz3nWSd0p5Anq6fHZ+Ln/qgaaDYoUehtqImopajBqN2o+akVqTHpTilqaYapoum/adup+CoUqjEqTepqaocqo+rAqt1q+msXKzQrUStuK4trqGvFq+LsACwdbDqsWCx1rJLssKzOLOutCW0nLUTtYq2AbZ5tvC3aLfguFm40blKucK6O7q1uy67p7whvJu9Fb2Pvgq+hL7/v3q/9cBwwOzBZ8Hjwl/C28NYw9TEUcTOxUvFyMZGxsPHQce/yD3IvMk6ybnKOMq3yzbLtsw1zLXNNc21zjbOts83z7jQOdC60TzRvtI/0sHTRNPG1EnUy9VO1dHWVdbY11zX4Nhk2OjZbNnx2nba+9uA3AXcit0Q3ZbeHN6i3ynfr+A24L3hROHM4lPi2+Nj4+vkc+T85YTmDeaW5x/nqegy6LzpRunQ6lvq5etw6/vshu0R7ZzuKO6070DvzPBY8OXxcvH/8ozzGfOn9DT0wvVQ9d72bfb794r4Gfio+Tj5x/pX+uf7d/wH/Jj9Kf26/kv+3P9t//9zZjMyAAAAAAAA5SUAAEQz///Wr///P/QAAbaoAAAJZQAACfX//+54AAEHlA==";
+function gPdfLibW(){return _pl=_pl||new Promise((ok,ko)=>{if(window.PDFLib)return ok(window.PDFLib);const s=document.createElement("script");s.src=PLU;s.integrity=PLSRI;s.crossOrigin="anonymous";s.referrerPolicy="no-referrer";s.onload=()=>window.PDFLib?ok(window.PDFLib):ko(new Error("module PDF/A indisponible"));s.onerror=()=>{_pl=null;ko(new Error("module PDF/A indisponible : vérifiez la connexion"))};document.head.appendChild(s)})}
+const gxA=t=>String(t||"").replace(/[<>&"']/g,c=>({"<":"&lt;",">":"&gt;","&":"&amp;",'"':"&quot;","'":"&apos;"}[c]));
+const gcv2jpg=c=>new Promise((ok,ko)=>c.toBlob(b=>b?b.arrayBuffer().then(x=>ok(new Uint8Array(x))):ko(new Error("rendu impossible")),"image/jpeg",.88));
+async function gPdfABuild(f,prog){
+  if(gLourd(f))throw new Error("copie PDF/A non créée au-delà de 200 Mo : l’original est conservé tel quel");
+  const k=gkind(f);if(k!=="PDF"&&k!=="IMG")throw new Error("Copie PDF/A possible pour les PDF et les images. Pour un fichier Word, Excel ou PowerPoint, déposez-en une version PDF.");
+  const blob=await gblob(f),PL=await gPdfLibW(),{PDFDocument,PDFName,PDFString,PDFHexString,PDFArray,PDFNumber}=PL;
+  const out=await PDFDocument.create({updateMetadata:false});
+  const add=async(jpg,w,h)=>{const im=await out.embedJpg(jpg);const pg=out.addPage([w,h]);pg.drawImage(im,{x:0,y:0,width:w,height:h})};
+  if(k==="IMG"){
+    const bm=await createImageBitmap(blob),c=document.createElement("canvas");c.width=bm.width;c.height=bm.height;const x=c.getContext("2d",{alpha:false});x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);x.drawImage(bm,0,0);
+    const sc=Math.min(595.28/c.width,841.89/c.height,72/150);await add(await gcv2jpg(c),c.width*sc,c.height*sc);
+  }else{
+    const L=await gPdfLib(),doc=await L.getDocument({data:new Uint8Array(await blob.arrayBuffer()),isEvalSupported:false,enableXfa:false,standardFontDataUrl:PJ+"standard_fonts/",cMapUrl:PJ+"cmaps/",cMapPacked:true}).promise;
+    if(doc.numPages>500)throw new Error("Document trop long pour une conversion sur l’appareil (500 pages maximum).");
+    for(let i=1;i<=doc.numPages;i++){if(prog)prog(i,doc.numPages);const pg=await doc.getPage(i),v0=pg.getViewport({scale:1}),v=pg.getViewport({scale:200/72}),c=document.createElement("canvas");
+      c.width=Math.ceil(v.width);c.height=Math.ceil(v.height);const x=c.getContext("2d",{alpha:false});x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);
+      await pg.render({canvasContext:x,viewport:v,intent:"print"}).promise;await add(await gcv2jpg(c),v0.width,v0.height);c.width=c.height=0;pg.cleanup()}
+    try{await doc.destroy()}catch(e){}
+  }
+  const now=new Date(),iso=now.toISOString().replace(/\.\d+Z$/,"Z"),titre=f.nom.replace(/\.[^.]+$/,""),auteur="NITA SA – "+((gsrv(f.service_id)||{}).nom||"GED");
+  out.setTitle(titre);out.setAuthor(auteur);out.setSubject("Copie de conservation PDF/A-2b");out.setCreator("Archives – NITA SA");out.setProducer("Archives – NITA SA (pdf-lib)");out.setCreationDate(now);out.setModificationDate(now);out.setKeywords(["PDF/A-2b","SHA-256 original "+(f.sha256||"")]);
+  const xmp=`<?xpacket begin="﻿" id="W5M0MpCehiHzreSzNTczkc9d"?><x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><rdf:Description rdf:about="" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:xmp="http://ns.adobe.com/xap/1.0/" xmlns:pdf="http://ns.adobe.com/pdf/1.3/" xmlns:pdfaid="http://www.aiim.org/pdfa/ns/id/"><dc:format>application/pdf</dc:format><dc:title><rdf:Alt><rdf:li xml:lang="x-default">${gxA(titre)}</rdf:li></rdf:Alt></dc:title><dc:creator><rdf:Seq><rdf:li>${gxA(auteur)}</rdf:li></rdf:Seq></dc:creator><dc:description><rdf:Alt><rdf:li xml:lang="x-default">Copie de conservation PDF/A-2b</rdf:li></rdf:Alt></dc:description><xmp:CreateDate>${iso}</xmp:CreateDate><xmp:ModifyDate>${iso}</xmp:ModifyDate><xmp:MetadataDate>${iso}</xmp:MetadataDate><xmp:CreatorTool>Archives – NITA SA</xmp:CreatorTool><pdf:Producer>Archives – NITA SA (pdf-lib)</pdf:Producer><pdf:Keywords>${gxA("PDF/A-2b, SHA-256 original "+(f.sha256||""))}</pdf:Keywords><pdfaid:part>2</pdfaid:part><pdfaid:conformance>B</pdfaid:conformance></rdf:Description></rdf:RDF></x:xmpmeta><?xpacket end="w"?>`;
+  const ctx=out.context,meta=ctx.stream(new TextEncoder().encode(xmp),{Type:"Metadata",Subtype:"XML"}),cat=out.catalog;cat.set(PDFName.of("Metadata"),ctx.register(meta));
+  const iccB=Uint8Array.from(atob(GICC),c=>c.charCodeAt(0)),icc=ctx.register(ctx.stream(iccB,{N:3}));
+  const oi=ctx.obj({Type:"OutputIntent",S:"GTS_PDFA1",OutputConditionIdentifier:PDFString.of("sRGB IEC61966-2.1"),Info:PDFString.of("sRGB IEC61966-2.1"),DestOutputProfile:icc});cat.set(PDFName.of("OutputIntents"),ctx.obj([oi]));
+  const id=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,"0")).join("");ctx.trailerInfo.ID=ctx.obj([PDFHexString.of(id),PDFHexString.of(id)]);
+  return await out.save({useObjectStreams:false,addDefaultPage:false});
+}
+async function gPdfAMake(f,silencieux){
+  try{
+    if(!silencieux)toast("Création de la copie PDF/A…");
+    const bytes=await gPdfABuild(f,(i,n)=>{if(!silencieux&&(i===1||i%5===0))toast("Copie PDF/A : page "+i+" / "+n+"…")}),sha=await gsha(bytes.buffer);
+    const dep=await gR2("depot_pdfa",{fichier_id:f.id,taille:bytes.byteLength});
+    const up=await fetch(dep.url,{method:"PUT",body:new Blob([bytes],{type:"application/pdf"}),headers:{"content-type":"application/pdf"}});if(!up.ok)throw new Error("envoi refusé par le stockage ("+up.status+")");
+    await gR2("valider_pdfa",{fichier_id:f.id,chemin:dep.chemin,sha256:sha});
+    toast("Copie de conservation PDF/A créée et vérifiée.");return true;
+  }catch(e){if(!silencieux)toast("Copie PDF/A : "+(e.message||e));else console.warn("PDF/A",e);return false}
+}
+async function gPdfAInfo(f){
+  const el=document.getElementById("g_pdfa");if(!el)return;
+  try{const {data}=await gsb().from("ged_pdfa").select("cree_le,cree_nom,taille,sha256").eq("fichier_id",f.id).maybeSingle();
+    const peut=gM()&&f.courant&&f.statut!=="corbeille",k=gkind(f);
+    el.innerHTML=data?`<div class="card top" style="margin:8px 0"><div><b>Copie de conservation PDF/A-2b</b><div class="mu">Créée ${gdt(data.cree_le)}${data.cree_nom?" par "+esc(data.cree_nom):""} · ${gsz(data.taille)}</div></div><div><button class="sm" data-g="pdfa_dl" data-id="${esc(f.id)}">Télécharger</button>${peut?`<button class="sm" data-g="pdfa_mk" data-id="${esc(f.id)}">Recréer</button>`:""}</div></div>`
+      :(peut&&(k==="PDF"||k==="IMG")?`<div class="card top" style="margin:8px 0"><div><b>Copie de conservation PDF/A</b><div class="mu">Pas encore créée. Recommandée pour les documents à conserver longtemps.</div></div><div><button class="sm" data-g="pdfa_mk" data-id="${esc(f.id)}">Créer</button></div></div>`:"");
+  }catch(e){el.innerHTML=""}
+}
+const GVUE=24*1048576;
+async function gedOpen(f){
+  const k=gkind(f),e=gext(f.nom),acts=`<div class="acts"><button class="pri" data-g="dl" data-id="${esc(f.id)}">Télécharger</button>${k==="PDF"?"":`<button data-g="pdf" data-id="${esc(f.id)}">Télécharger en PDF</button>`}<button data-g="det" data-id="${esc(f.id)}">Détails</button><button data-a="close">Fermer</button></div>`;
+  if(k==="PDF"&&f.stockage==="r2"&&+f.taille>0){
+    // PDF du stockage : affichage progressif (le navigateur ou la visionneuse ne lit que les pages consultées)
+    const {url}=await gR2("lien",{chemin:f.chemin,lecture:true});gj("consultation",f);
+    // ordinateur, fichier moyen : lecteur du navigateur (recherche, impression) ; gros fichier ou téléphone : visionneuse page par page
+    if(!gMob()&&+f.taille<=GVUE){gDlg(`<h2>${esc(f.nom)}</h2><iframe title="Aperçu" src="${esc(url)}#toolbar=0&navpanes=0" referrerpolicy="no-referrer" style="width:100%;height:68vh;border:0;border-radius:10px;background:#fff"></iframe>${acts}`,true);gProteger(f);return}
+    gDlg(`<h2>${esc(f.nom)}</h2><div id="gpvw"></div>${acts.replace('<button data-a="close">',gMob()?'<button data-a="close">':'<button id="g_nav">Lecteur du navigateur</button><button data-a="close">')}`,true);
+    const nb=document.getElementById("g_nav");if(nb)nb.onclick=()=>window.open(url,"_blank","noopener");
+    gProteger(f);return gPdfView(document.getElementById("gpvw"),{f,url});
+  }
+  const ac=new AbortController(),T=+f.taille||0;
+  gDlg(`<h2>${esc(f.nom)}</h2><div id="g_ld" style="padding:18px 4px"><div class="mu" id="g_ldt">Ouverture…</div><progress id="g_ldp" max="100" style="width:100%;margin-top:8px"></progress></div>${acts}`,true);
+  const dl=$("#dlg"),onC=()=>{if(dl.open)return;ac.abort();dl.removeEventListener("close",onC)};dl.addEventListener("close",onC);
+  let b;try{b=await gblob(f,(pc,n,TT)=>{const t=$("#g_ldt"),p=$("#g_ldp");if(t)t.textContent=pc>=0?`Ouverture… ${pc} % (${gsz(n)} / ${gsz(TT)})`:`Ouverture… ${gsz(n)}`;if(p&&pc>=0)p.value=pc},ac.signal)}
+  catch(x){if(ac.signal.aborted)return;const t=$("#g_ldt");if(t){t.textContent="Ouverture impossible : "+(x.message||x);t.classList.remove("mu")}const p=$("#g_ldp");if(p)p.remove();throw x}
+  if(ac.signal.aborted||!dl.open||!$("#g_ld"))return;
+  gj("consultation",f);let body;
+  let pv=null;const fr=bl=>{if(gMob()){pv=bl;return '<div id="gpvw"></div>'}return `<iframe title="Aperçu" src="${URL.createObjectURL(bl)}#toolbar=0&navpanes=0" style="width:100%;height:68vh;border:0;border-radius:10px;background:#fff"></iframe>`};
+  if(k==="PDF")body=fr(new Blob([b],{type:"application/pdf"}));
+  else if(k==="IMG")body=`<img alt="" src="${URL.createObjectURL(b)}" style="max-width:100%;border-radius:10px">`;
+  else if(e==="txt"||e==="csv")body=`<pre style="white-space:pre-wrap;max-height:60vh;overflow:auto;background:var(--cd);padding:10px;border-radius:10px">${esc((await b.text()).slice(0,200000))}</pre>`;
+  else{try{const r=await gPdfOf(f,b);body='<div class="mu" style="margin-bottom:6px">Aperçu du contenu, sans la mise en page d’origine. Téléchargez le fichier pour l’ouvrir dans Word, Excel ou PowerPoint.</div>'+fr(r.blob)}catch(x){body=`<p class="mu">Aperçu non disponible (${esc(x.message||x)}). Téléchargez le fichier pour l’ouvrir.</p>`}}
+  gDlg(`<h2>${esc(f.nom)}</h2>${body}${acts}`,true);gProteger(f);
+  if(pv)gPdfView(document.getElementById("gpvw"),pv);
+}
+function gedDet(f){
+  const vs=G.F.filter(x=>x.lignee===f.lignee).sort((a,b)=>b.version-a.version),c=cal(f.cat),fn=gfin(f),lock=gLock(f),ed=gM()&&!lock&&f.courant&&f.statut!=="corbeille",i=ginfo(f);
+  const r=(k,v)=>v?`<tr><td class="mu" style="padding:3px 8px 3px 0;vertical-align:top;white-space:nowrap">${k}</td><td style="word-break:break-word">${v}</td></tr>`:"";
+  gDlg(`<h2>${esc(f.nom)}</h2><div>${f.statut==="archive"?'<span class="b ok">Archive</span>':'<span class="b">Document actif</span>'}${f.confidentiel?'<span class="b er">Confidentiel</span>':""}${f.ancien_format?'<span class="b wa">Ancien format Office</span>':""}${gAvB(f)}${f.gel?'<span class="b wa">Gelé (litige ou audit)</span>':""}</div>
+  ${f.ancien_format?'<div class="mu" style="margin-top:8px;padding:8px 10px;border-radius:8px;background:color-mix(in srgb,#c2410c 10%,transparent)"><b>Ancien format Office (.doc, .xls, .ppt).</b> Ce type de fichier peut cacher des macros : à l’ouverture dans Word, Excel ou PowerPoint, <b>n’activez jamais les macros ni le « contenu »</b>. Si possible, enregistrez-le au format récent (.docx, .xlsx, .pptx) ou en PDF.</div>':""}<table style="margin-top:8px;width:100%">${r("Espace",esc(gsrv(f.service_id).nom))}${r("Dossier",esc(gpath(f.dossier).map(d=>d.nom).join(" › ")||"Racine"))}${r("Description",esc(f.description))}${r("Année",f.annee||"")}
+  ${r("Conservation",c?esc(c[0]+" – "+c[1])+" · "+(c[2]?c[2]+" ans":"sans limite")+" · "+esc(SORT[c[3]]||"")+(fn?" · fin "+fn:""):"Non classé")}
+  ${r("Déposé",gdt(i.dep.t)+(i.dep.nom?" par <b>"+esc(i.dep.nom)+"</b>":""))}${r("Dernière modification",i.mod?gdt(i.mod.t)+(i.mod.nom?" par <b>"+esc(i.mod.nom)+"</b>":"")+(i.mod.a==="nouvelle_version"?" (nouvelle version)":""):"Aucune depuis le dépôt")}
+  ${r("Version","v"+f.version+(f.courant?" (en cours)":" (ancienne)"))}${r("Taille",gsz(f.taille))}
+  ${r("Empreinte SHA-256",f.sha256?`<code style="font-size:11px">${esc(f.sha256)}</code>`:"Non calculée")}</table>
+  ${vs.length>1?`<h3 style="margin-top:10px">Versions (${vs.length})</h3>${vs.map(v=>`<div class="card top" style="margin:4px 0"><div><b>v${v.version}</b> <span class="mu">${gdt(v.cree_le)}${v.cree_nom?" · "+esc(v.cree_nom):""} · ${gsz(v.taille)}</span></div><div><button class="sm" data-g="open" data-id="${esc(v.id)}">Ouvrir</button></div></div>`).join("")}`:""}
+  <div id="g_pdfa"></div><div id="g_hist"></div>
+  <div class="acts"><button class="pri" data-g="open" data-id="${esc(f.id)}">Ouvrir</button><button data-g="dl" data-id="${esc(f.id)}">Télécharger</button>${gkind(f)==="PDF"?"":`<button data-g="pdf" data-id="${esc(f.id)}">Télécharger en PDF</button>`}<button data-g="verif" data-id="${esc(f.id)}">Vérifier l’intégrité</button>
+  ${ed?`<button data-g="ver" data-id="${esc(f.id)}">Nouvelle version</button><button data-g="edit" data-id="${esc(f.id)}">Modifier la fiche</button><button data-g="trash" data-id="${esc(f.id)}">Corbeille</button>`:""}
+  ${gA()&&f.courant&&f.statut!=="corbeille"?`<button data-g="${esc(f.statut==="archive"?"unarch":"arch")}" data-id="${esc(f.id)}">${f.statut==="archive"?"Retirer des archives":"Classer comme archive"}</button><button data-g="gel" data-id="${esc(f.id)}">${f.gel?"Lever le gel":"Geler (litige, audit)"}</button>`:""}
+  ${gM()?`<button data-g="hist" data-id="${esc(f.id)}">Historique</button>`:""}<button data-a="close">Fermer</button></div>
+  ${lock?'<div class="mu">Document archivé ou gelé : seule l’équipe des archives peut le modifier.</div>':""}`);
+  gPdfAInfo(f);
+}
+function gedEditDlg(f){
+  const opts=[["","Racine de l’espace"],...G.D.map(d=>[d.id,gpath(d.id).map(x=>x.nom).join(" › ")]).sort((a,b)=>NCOL.compare(a[1],b[1]))];
+  gDlg(`<h2>Modifier la fiche</h2><label for="g_nom">Nom du document</label><input id="g_nom" maxlength="200" value="${esc(f.nom)}"><label for="g_desc">Description</label><input id="g_desc" maxlength="300" value="${esc(f.description)}">
+  <label for="g_an">Année du document</label><input id="g_an" type="number" min="1900" max="2100" value="${esc(f.annee||"")}">${gCatSel(f.cat)}
+  <label for="g_dos">Dossier</label><select id="g_dos">${opts.map(o=>`<option value="${esc(o[0])}" ${(f.dossier||"")===o[0]?"selected":""}>${esc(o[1])}</option>`).join("")}</select>
+  <label style="display:flex;gap:8px;align-items:center;margin-top:10px"><input id="g_conf" type="checkbox" style="width:auto" ${f.confidentiel?"checked":""}> Confidentiel</label>
+  <div class="acts"><button class="pri" data-g="edit-go" data-id="${esc(f.id)}">Enregistrer</button><button data-a="close">Annuler</button></div>`);
+}
+async function gedHist(fid){
+  const z=$("#g_hist");if(z){z.innerHTML='<p class="mu" style="margin-top:10px">Chargement de l’historique…</p>';z.scrollIntoView({behavior:"smooth",block:"start"})}
+  const f=gfile(fid),rows=await gq(gsb().from("ged_journal").select("*").eq("service_id",G.srv).in("fichier",G.F.filter(x=>f&&x.lignee===f.lignee).map(x=>x.id)).order("t",{ascending:false}).range(0,299));
+  const h=rows.map(j=>`<tr><td class="mu" style="white-space:nowrap;padding:3px 8px 3px 0;vertical-align:top">${gdt(j.t)}</td><td style="padding:3px 8px 3px 0;vertical-align:top"><b>${esc(GACT[j.action]||j.action)}</b><br><span class="mu">${esc(j.nom||"–")}</span></td><td class="mu" style="word-break:break-word">${esc(j.detail)}</td></tr>`).join("")||'<tr><td class="mu">Aucune action enregistrée.</td></tr>';
+  if($("#g_hist")){$("#g_hist").innerHTML=`<h3 style="margin-top:10px">Historique du document</h3><table style="width:100%">${h}</table>`;$("#g_hist").scrollIntoView({behavior:"smooth",block:"start"})}
+}
+async function gedAct(g,id){
+  const sb=gsb(),f=id?gfile(id):null,upd=async(p,msg)=>{await gq(sb.from("ged_fichiers").update(p).eq("id",id));gClose();toast(msg);await gAfter()};
+  if(g==="view"){G.view=id;if(id==="recent"){G.RC=null;G.FV=null}const ae=document.activeElement;if(ae&&ae.blur&&/^(INPUT|SELECT|TEXTAREA)$/.test(ae.tagName))ae.blur();return render()}
+  if(g==="goto"){const f=gfile(id);if(!f)return;G.view="docs";await gedAct("srv",f.service_id);G.dos=f.dossier||null;return render()}
+  if(g==="zip")return gedZip();
+  if(g==="fav")return gedFav(id);
+  if(g==="srv"){if(id===G.srv&&G.view==="docs")return;{const ae=document.activeElement;if(ae&&ae.id==="gq")ae.blur()}G.srv=id;G.dos=null;G.q="";G.typ="";G.vue="actif";G.lim=150;G.view="docs";const c=G.cache[id];
+    if(c){gUse();render();if(Date.now()-c.t>60000)gedSrvLoad(id).then(()=>{if(G.srv===id&&tab==="ged"&&!$("#dlg").open){gUse();render()}},()=>{});return}
+    G.sload=true;render();try{await gedSrvLoad(id)}finally{G.sload=false}gUse();return render()}
+  if(g==="dos"){G.dos=id||null;G.q="";G.typ="";G.lim=150;return render()}
+  if(g==="more"){G.lim+=300;return render()}
+  if(g==="vue"){G.vue=G.vue==="corbeille"?"actif":"corbeille";G.lim=150;return render()}
+  if(g==="refresh"){G.ready=false;G.cache={};G.an=null;G.R.data=null;return render()}
+  if(g==="newdos"){const n=(await askText("Nom du nouveau dossier","")||"").trim();if(!n)return;await gq(sb.from("ged_dossiers").insert({service_id:G.srv,parent:G.dos,nom:n}));toast("Dossier créé.");return gAfter()}
+  if(g==="rendos"){const d=G.D.find(x=>x.id===G.dos);if(!d)return;const n=(await askText("Nouveau nom du dossier",d.nom)||"").trim();if(!n||n===d.nom)return;await gq(sb.from("ged_dossiers").update({nom:n}).eq("id",d.id));toast("Dossier renommé.");return gAfter()}
+  if(g==="deldos"){const d=G.D.find(x=>x.id===G.dos);if(!d)return;if(G.D.some(x=>x.parent===d.id)||G.F.some(x=>x.dossier===d.id))return toast("Suppression impossible : le dossier contient encore des documents (y compris en corbeille ou en anciennes versions) ou des sous-dossiers.");
+    if(!await ask("Supprimer le dossier « "+d.nom+" » ?","Supprimer"))return;await gq(sb.from("ged_dossiers").delete().eq("id",d.id));G.dos=d.parent||null;toast("Dossier supprimé.");return gAfter()}
+  if(g==="depot")return gedDepotDlg(null);
+  if(g==="depotdir")return gedDepotDlg(null,true);
+  if(g==="ver"&&f)return gedDepotDlg(f);
+  if(g==="depot-go"||g==="ver-go"){
+    const inp=$("#g_files"),files=G.drop&&g==="depot-go"?G.drop:[...((inp&&inp.files)||[])].map(x=>({f:x,rel:(x.webkitRelativePath||"").split("/").slice(0,-1)}));if(!files.length)return toast("Choisissez au moins un fichier.");
+    if(files.length>1000)return toast("Trop de fichiers à la fois ("+files.length+") : déposez le dossier en plusieurs fois (1 000 fichiers maximum).");
+    const an=$("#g_an")?+$("#g_an").value||null:null;if(an&&(an<1900||an>2100))return toast("Année invalide.");
+    const r=await gedUpload(files,{description:($("#g_desc")||{}).value||"",annee:an,cat:($("#g_cat")||{}).value||"",confidentiel:!!($("#g_conf")&&$("#g_conf").checked)},g==="ver-go"?f:null);
+    G.drop=null;await gAfter();if(r.ok&&!gTel())setTimeout(()=>ixLancer(true),1500);const plus=(r.nd?" · "+r.nd+" dossier(s) créé(s)":"")+(r.skip?" · "+r.skip+" fichier(s) système ignoré(s)":"")+(r.anc?" · "+r.anc+" fichier(s) en ancien format Office : n’activez jamais les macros à l’ouverture":"");
+    if(r.errs.length)gDlg(`<h2>Dépôt terminé</h2><p><b>${r.ok}</b> document(s) déposé(s), <b>${r.errs.length}</b> refusé(s)${esc(plus)}.</p>${r.errs.map(x=>`<div class="mu">• ${esc(x)}</div>`).join("")}<div class="acts"><button class="pri" data-a="close">Fermer</button></div>`);
+    else{gClose();toast(r.ok+" document(s) déposé(s)"+plus+".")}
+    return;
+  }
+  if(g==="save-go"){if(G.pend)await gSave(G.pend.blob,G.pend.fn);return}
+  if(g==="ixgo"){ixLancer(false);return}
+  if(g==="sydir"){syChoisir();return}
+  if(g==="sygo"||g==="syok"){sySync(true);return}
+  if(g==="sydel"){syRetirer();return}
+  if(g==="ixstop"){IX.stop=true;IX.msg="Mise en pause après la page en cours…";ixPaint();return}
+  if(g==="au"){G.au=id;const y=window.scrollY;render();return window.scrollTo(0,y)}
+  if(g==="acc-clear"){if(!await ask("Retirer tous les accès de cet utilisateur à la GED ?","Retirer"))return;await gq(sb.from("ged_acces").delete().eq("user_id",id));await gq(sb.from("ged_acces_dir").delete().eq("user_id",id));G.acc=G.acc.filter(a=>a.user_id!==id);G.accd=G.accd.filter(a=>a.user_id!==id);toast("Accès retirés.");return render()}
+  if(g==="acc-pdf")return gedAccPdf();
+  if(g==="rep-show"||g==="rep-pdf"){G.R.busy=true;if(g==="rep-show")render();try{await gRepLoad()}finally{G.R.busy=false}if(g==="rep-pdf"){render();return gedRepPdf()}return render()}
+  if(!f)return toast("Document introuvable : actualisez la page.");
+  if((g==="open"||g==="dl")&&f.ancien_format)toast("Ancien format Office : à l’ouverture, n’activez jamais les macros ni le « contenu ».");
+  if(g==="open")return gLourd(f)&&!(gkind(f)==="PDF"&&f.stockage==="r2")?gedOuvrirLourd(f).catch(x=>toast("Ouverture impossible : "+(x.message||x))):gedOpen(f);
+  if(g==="dl"&&gLourd(f))return gedTelechargerLourd(f).catch(x=>toast("Téléchargement impossible : "+(x.message||x)));
+  if(g==="pdf"&&gLourd(f))return toast("Copie PDF non proposée au-delà de 200 Mo : utilisez « Télécharger ».");
+  
+  if(g==="dl"){const b=await gPrepDl(f);if(!b)return;gj("telechargement",f);if(!gTel()){const d=$("#dlg");if(d&&d.open)d.close()}return gOffer(new Blob([b],{type:f.mime||b.type}),f.nom,"Télécharger le document")}
+  if(g==="pdf"){toast("Préparation du PDF…");let r;try{r=await gPdfOf(f)}catch(x){return toast("PDF impossible : "+(x.message||x))}gj("telechargement",f,f.nom+" (copie PDF)");return pdfDialog("PDF du document",r.fn,r.blob,f.nom,"Document issu de la GED : "+f.nom)}
+  if(g==="det")return gedDet(f);
+  if(g==="hist")return gedHist(id);
+  if(g==="edit")return gedEditDlg(f);
+  if(g==="edit-go"){const nom=$("#g_nom").value.replace(GBIDI,"").replace(/[\/\\]+/g,"-").trim(),an=+$("#g_an").value||null;if(!nom)return toast("Le nom est obligatoire.");if(an&&(an<1900||an>2100))return toast("Année invalide.");
+    if(gext(nom)!==gext(f.nom))return toast("L’extension du fichier ne peut pas changer (."+gext(f.nom)+").");
+    return upd({nom,description:$("#g_desc").value.trim(),annee:an,cat:$("#g_cat").value,dossier:$("#g_dos").value||null,confidentiel:$("#g_conf").checked},"Fiche enregistrée.")}
+  if(g==="trash"){if(!await ask("Mettre « "+f.nom+" » à la corbeille ? Il pourra être restauré.","Corbeille"))return;return upd({statut:"corbeille"},"Document mis à la corbeille.")}
+  if(g==="restore")return upd({statut:"actif"},"Document restauré.");
+  if(g==="arch"){if(!f.cat)return toast("Indiquez d’abord la catégorie de conservation (Modifier la fiche).");if(!await ask("Classer « "+f.nom+" » comme archive ? Le service ne pourra plus le modifier ni le supprimer.","Archiver"))return;await upd({statut:"archive"},"Document classé comme archive.");const k=gkind(f);if(k==="PDF"||k==="IMG")gPdfAMake(f,true).then(ok=>{if(ok)toast("Copie de conservation PDF/A créée.")});return}
+  if(g==="unarch"){if(!await ask("Retirer « "+f.nom+" » des archives ?","Confirmer"))return;return upd({statut:"actif"},"Document retiré des archives.")}
+  if(g==="gel")return upd({gel:!f.gel},f.gel?"Gel levé.":"Document gelé : aucune suppression possible.");
+  if(g==="purge"){if(!await ask("Supprimer définitivement « "+f.nom+" » (v"+f.version+") ? Cette action est irréversible et reste inscrite au journal.","Supprimer définitivement"))return;
+    await gq(sb.from("ged_fichiers").delete().eq("id",id));try{if(f.stockage==="r2")await gR2("supprimer",{chemin:f.chemin});else await sb.storage.from("ged").remove([f.chemin])}catch(e){}toast("Document supprimé définitivement.");return gAfter()}
+  if(g==="pdfa_mk"){if(!f)return;const ok=await gPdfAMake(f);if(ok)gPdfAInfo(f);return}
+  if(g==="pdfa_dl"){if(!f)return;try{toast("Préparation…");const {url}=await gR2("lien_pdfa",{fichier_id:f.id});const r=await fetch(url,{cache:"no-store"});if(!r.ok)throw new Error("copie introuvable");return gOffer(new Blob([await r.blob()],{type:"application/pdf"}),f.nom.replace(/\.[^.]+$/,"")+" (PDF-A).pdf")}catch(e){return toast(e.message||String(e))}}
+  if(g==="verif")return gVerifDlg(f);
+}
+document.addEventListener("click",async e=>{const b=e.target.closest&&e.target.closest("[data-g]");if(!b)return;const lg=b.dataset.g==="verif"||b.dataset.g==="dl";if(G.act&&!lg)return;if(!lg)G.act=true;try{await gedAct(b.dataset.g,b.dataset.id||"")}catch(x){toast("Erreur : "+((x&&x.message)||x))}if(!lg)G.act=false});
+document.addEventListener("input",e=>{const t=e.target;
+  if(t.id==="gq"){G.q=t.value;G.lim=150;const l=$("#glist");if(l)l.innerHTML=gedList();clearTimeout(G.otT);G.otT=setTimeout(()=>{gedOther();gedContenu()},350)}
+  if(t.id==="gaq"){G.aq=t.value;const l=$("#gul");if(l&&G.an){const ws=norm(G.aq).split(" ").filter(Boolean),us=G.an.filter(u=>u.role&&u.actif!==false).sort((a,b)=>ocmp(gun(a),gun(b))).filter(u=>{const k=norm(gun(u)+" "+(u.email||""));return ws.every(w=>k.includes(w))});
+    l.innerHTML=gedUsers(us,u=>G.acc.filter(a=>a.user_id===u.user_id).length+G.accd.filter(a=>a.user_id===u.user_id).length,u=>u.role==="admin"||u.role==="archiviste")}}});
+document.addEventListener("change",async e=>{const t=e.target;if(tab!=="ged")return;
+  if(t.id==="gsel"){G.act=true;try{await gedAct("srv",t.value)}catch(x){toast("Erreur : "+(x.message||x))}G.act=false;return}
+  if(t.id==="gtyp"||t.id==="gtri"){if(t.id==="gtyp")G.typ=t.value;else G.tri=t.value;G.lim=150;const l=$("#glist");if(l)l.innerHTML=gedList();return}
+  if(t.dataset&&t.dataset.gc){t.disabled=true;try{await gedAccSet(t.dataset.gc,t.dataset.id,t.value)}catch(x){toast("Erreur : "+(x.message||x));render()}return}
+  if(t.dataset&&t.dataset.gr){const k=t.dataset.gr;G.R[k]=t.type==="checkbox"?t.checked:t.value;if(k==="dir")G.R.srv="";if(k==="cons"||k==="tous"||k==="act"){render();return}G.R.data=null;render()}});
+document.addEventListener("toggle",e=>{const t=e.target;if(t&&t.dataset&&t.dataset.gd!==undefined)G.open[t.dataset.gd]=t.open},true);
+["dragover","drop"].forEach(ev=>document.addEventListener(ev,e=>{if(tab!=="ged"||G.view!=="docs"||!gsb()||!G.srv||!gW()||!e.dataTransfer||![...(e.dataTransfer.types||[])].includes("Files"))return;e.preventDefault();
+  if(ev!=="drop"||G.vue==="corbeille")return;
+  const ens=[...(e.dataTransfer.items||[])].map(i=>i.webkitGetAsEntry?i.webkitGetAsEntry():null).filter(Boolean);
+  if(ens.some(x=>x.isDirectory)){const out=[];toast("Lecture du dossier…");(async()=>{for(const en of ens)await gWalk(en,[],out)})().then(()=>{if(out.length)gedDepotDlg(null,true,out);else toast("Le dossier est vide.")},x=>toast("Lecture du dossier impossible : "+((x&&x.message)||x)));return}
+  if(e.dataTransfer.files.length){gedDepotDlg(null);try{$("#g_files").files=e.dataTransfer.files}catch(x){}}}));
+document.addEventListener("change",e=>{const t=e.target;if(t.id==="g_files"&&t.webkitdirectory&&$("#g_prog")){const fs=[...t.files],nd=new Set(fs.map(x=>(x.webkitRelativePath||"").split("/").slice(0,-1).join("/")).filter(Boolean)).size;$("#g_prog").textContent=fs.length?fs.length+" fichier(s) dans "+nd+" dossier(s) seront déposés.":"Ce dossier ne contient aucun fichier."}});
+if(window.PLATFORM_SB){const n=document.getElementById("nged");if(n)n.style.display="";setTimeout(()=>{if(P.id)gedNews()},4000)}
+
+document.addEventListener("click",async e=>{
+  const b=e.target.closest("[data-a]");if(!b)return;
+  const a=b.dataset.a,v=b.dataset.v;
+  if(a==="tab"){const ch=tab!==v;tab=v;renderNow();if(ch){window.scrollTo(0,0);if(!matchMedia("(prefers-reduced-motion: reduce)").matches){const ap=$("#app");ap.classList.remove("fade");void ap.offsetWidth;ap.classList.add("fade")}}}
+  else if(a==="more")listMore()
+  else if(a==="cmdk"){if(window.cmdOpen)cmdOpen()}
+  else if(a==="ivue"){IVUE=v==="cartes"?"cartes":"tab";try{localStorage.setItem("arch_ivue",IVUE)}catch(e){}lim=LIM0;render()}
+  else if(a==="freset"){Object.assign(f,{q:"",dir:"",an:"",typ:"",st:""});if("srv" in f)f.srv="";lim=LIM0;render()}
+  else if(a==="cpcote"){try{navigator.clipboard.writeText(v).then(()=>toast("Cote copiée : "+v),()=>toast("Copie impossible"))}catch(e){toast("Copie impossible")}}
+  else if(a==="ffil"){const d=docs.find(x=>x.id===b.dataset.d);if(d){const k=b.dataset.k;Object.assign(f,{q:"",dir:d.direction,an:k==="an"?String(d.annee):"",typ:"",st:""});f.srv=k==="dir"?"":d.service;lim=LIM0;$("#dlg").close();if(tab==="inv")render();else{const nb=document.querySelector('nav button[data-v="inv"]');if(nb)nb.click()}}}
+  else if(a==="new")openDoc();
+  else if(a==="cxexp")cxExp();
+  else if(a==="edit")openDoc(v);
+  else if(a==="lend")openLend(v);
+  else if(a==="close")$("#dlg").close();
+  else if(a==="savedoc")saveDoc(v);
+  else if(a==="savelend")saveLend();else if(a==="bon")bonSortie(v);else if(a==="vpdf")versPdf(v);else if(a==="actrap")actRapport();else if(a==="ddet")demDetail(v);else if(a==="dpdf")demPdf(v);else if(a==="dcan")demCancel(v);else if(a==="canpret")cancelPret(v);else if(a==="undo")undoBack(v);else if(a==="undoent")undoEntree(v);else if(a==="psrep")psRapport();else if(a==="psgrp")psRegrouper();else if(a==="psnone"){PS.clear();document.querySelectorAll(".psel").forEach(c=>c.checked=false);psBar()}else if(a==="psall"){prets.filter(p=>p.statut==="en_cours"&&!p.grp).forEach(p=>PS.add(p.id));document.querySelectorAll(".psel").forEach(c=>c.checked=PS.has(c.value));psBar()}else if(a==="entree")openEntree(v);else if(a==="saveentree")saveEntree(v);else if(a==="bone"){if(ENT&&ENT.ref===v)bonEntree(v,ENT.list);else bonEntree(v)}else if(a==="pdfdl")pdfSave();else if(a==="pdfmail")pdfMail();else if(a==="enall"){document.querySelectorAll(".enc").forEach(c=>c.checked=true);enCount()}else if(a==="ennone"){document.querySelectorAll(".enc").forEach(c=>c.checked=false);enCount()}else if(a==="lsall"){(b.dataset.ids||"").split(",").filter(Boolean).forEach(i=>LS.add(i));lsList();lsCount()}else if(a==="lsnone"){LS.clear();lsList();lsCount()}
+  else if(a==="back")back(v).then(ok=>{if(ok)toastAct("Retour enregistré.","Annuler",()=>undoBack(v,1))});
+  else if(a==="imp")openImp();
+  else if(a==="doimp")doImp();
+  else if(a==="lot")loadLot(v);
+  else if(a==="nvers")openVers();else if(a==="savevers")saveVers();else if(a==="vdet")vdet(v);else if(a==="vacc")accVers(v);else if(a==="vprop")vpropOpen();else if(a==="vpsend")vpropSend();else if(a==="vpris")vprisOpen(v);else if(a==="vprisok")vprisOk(v);else if(a==="vrenv")vrenv(v);else if(a==="vpann")vpann(v);else if(a==="vsre"){VS.err="";VS.d=null;vsLoad();render()}else if(a==="cmpregl")cmpOpen();else if(a==="cmpsave")cmpSave(true);else if(a==="cmpclose")cmpSave(false);else if(a==="prepel")prepEl();else if(a==="pelgo")pelGo();else if(a==="pelall"||a==="pelnone")$("#dlg").querySelectorAll(".pelx").forEach(x=>{x.checked=a==="pelall"});else if(a==="rpdf")repPdf();else if(a==="vexp")expVers(v);else if(a==="bulkcat")openBulk();else if(a==="dobulk")doBulk();else if(a==="rgen"){if(rp.t==="audit")genAudit();else{rp.rep=RMAKE[rp.t]();render()}}else if(a==="rtype"){if(rp.t!==v){rp.t=v;rp.rep=null;renderNow()}}else if(a==="rexp")expRep();
+  else if(a==="nctl")openCtl();else if(a==="savectl")saveCtl();else if(a==="octl"){ctlId=v;ctlFilt="todo";render()}else if(a==="bctl"){ctlId=null;render()}else if(a==="cset")setCtl(v,b.dataset.k,b.dataset.s);else if(a==="cctl")closeCtl(v);else if(a==="xctl")expCtl(v);
+  else if(a==="fiche")openFiche(v);else if(a==="flend"){$("#dlg").close();openLend(v)}else if(a==="fedit"){$("#dlg").close();openDoc(v)}else if(a==="lab1"){const d=docs.find(x=>x.id===v);if(d)genLabels([d])}else if(a==="labs")openLabs();else if(a==="dolabs")genLabels(labSel());else if(a==="xpv")expPV(v);else if(a==="xall")expAll();else if(a==="rall")openRest();else if(a==="dorest")doRest();
+  else if(a==="invpdf")invPdf();else if(a==="backup")backupXls();else if(a==="exp")exportXls();else if(a==="bag")bagExport();else if(a==="saveagain"){const vals=Object.fromEntries(["direction","service","annee","mois","type","cat","empl","mots"].map(k=>[k,($("#f_"+k)||{}).value]));await saveDoc("");if(!$("#dlg").open){openDoc();for(const k in vals){const e=$("#f_"+k);if(e&&vals[k]!==undefined)e.value=vals[k]}toast("Enregistré. Saisissez l’entrée suivante.")}}
+  else if(a==="dup"){const d=docs.find(x=>x.id===v);if(d){openDoc();for(const k of["direction","service","annee","mois","type","cat","empl","mots"]){const e=$("#f_"+k);if(e&&d[k]!==undefined&&d[k]!==null)e.value=d[k]}toast("Entrée copiée : modifiez l’intitulé puis enregistrez.")}}
+  else if(a==="fopen"){fcur=v||"";fq="";render()}else if(a==="fnew")ficNewFolder();else if(a==="fren")ficRename(v,b.dataset.k);else if(a==="fdeld")ficDelFolder(v);else if(a==="fdelf")ficDelFile(v);else if(a==="fdl")ficDl(v);else if(a==="fmove")ficMove(v);else if(a==="fmovedo")ficMoveDo(v);
+  else if(a==="rexph")expRepHtml();else if(a==="odir")orgAddDir();else if(a==="osrv")orgAddSrv(v);else if(a==="pvgo"){tab="pret";pv="cours";renderNow();window.scrollTo(0,0)}else if(a==="oloclist")expRepHtml(repEmpl(v));else if(a==="mloc")openMoveLoc(v);else if(a==="mlocsave")moveLocSave(v);else if(a==="oloc")openCompLoc(v);
+  else if(a==="pvw"){pv=v||"";render()}else if(a==="pvprint")expRepHtml(repPrets());else if(a==="oren")orgRename(v,b.dataset.s);else if(a==="otr")orgTransfer(v,b.dataset.s);else if(a==="otrgo")orgTransferGo(v,b.dataset.s);else if(a==="osdel")orgDel("services",v);else if(a==="oddel")orgDel("directions",v);else if(a==="qdir")qDir();else if(a==="qsrv")qSrv();
+  else if(a==="cotes")assignCotes();else if(a==="comp")openComp();else if(a==="compdo")compDo();
+  else if(a==="cview")copieView(v);else if(a==="copie")openCopie(v);else if(a==="csshare")csShare();else if(a==="csdl")csDl();else if(a==="cslien")csLien();else if(a==="cvdl")cvDl();else if(a==="cjx")cjExport();else if(a==="cjr")cjLoad(true);else if(a==="cdl")copieDl(v);else if(a==="creuse")copieReuseSet(v);else if(a==="csave")saveCopie();else if(a==="ccopy")copyMsg();
+  else if(a==="iask")iaAsk();else if(a==="istop"){if(iaCtl)iaCtl.abort()}else if(a==="iclr"){iaTurns=[];iaCur="";iaPaint()}else if(a==="isug")iaSuggest();else if(a==="iapply")iaApply();
+  else if(a==="fprint")ficheDoc(v);
+  else if(a==="found"){const d=docs.find(x=>x.id===v);if(d&&await ask("Marquer cette entrée comme retrouvée ou en bon état ?"))db.doc("docs/"+v).update({ctl:"",ctlLe:today()}).then(()=>{jr("Entrée marquée retrouvée",d.intitule+" ("+(d.cote||"sans cote")+")");$("#dlg").close()}).catch(fail)}
+  else if(a==="rcnew")rcNew();else if(a==="rcvdem"){$("#dlg").close();openDem();setTimeout(()=>{const q=$("#f_dq");if(q)q.focus()},60)}else if(a==="rcdepuis"){const q=(v||(($("#f_dq")||{}).value)||"").trim(),o=(($("#f_objet")||{}).value||"").trim();if($("#dlg").open)$("#dlg").close();rcNew();setTimeout(()=>{const t=$("#rc_t");if(t&&q){t.value=q;t.dispatchEvent(new Event("input"))}const m=$("#rc_m");if(m&&o)m.value=o.slice(0,300)},80)}else if(a==="rcpub")rcPub();else if(a==="rcopen")rcOpen(v);else if(a==="rclist")rcListe();else if(a==="rcrep")rcRep();else if(a==="rcclos")rcClos(v,b.dataset.k);else if(a==="rcaussi")rcAussi(v);
+  else if(a==="rcged")rcGed(v,1);else if(a==="rcdl")rcDl(v);else if(a==="rcacc")rcAcc(b.dataset.k,v);else if(a==="accok")accTraiter(v,true);else if(a==="accko")accTraiter(v,false);else if(a==="accret")accRetirer(v);else if(a==="acfil"){AC.fil=v;const o=$("#acbox");if(o)o.innerHTML=acCorps()}else if(a==="rcfiche")rcFiche(v,1);else if(a==="rcdem")rcDem(v);else if(a==="rcpick")rcPick(b.dataset.k,v,b.dataset.n);else if(a==="rclier")rcLier(v);else if(a==="rcunpick"){RC.pick=null;const o=$("#rc_pk");if(o)o.textContent="Aucun document joint."}else if(a==="rcfil"){RC.fil=v;const o=$("#rclist");if(o)o.innerHTML=rcListeCorps()}
+  else if(a==="sgopen")openSugg();else if(a==="sgsend")sgSend();else if(a==="sgset")sgSet(v,b.dataset.k);else if(a==="sgfil"){SG.fil=v;const o=$("#sgbox");if(o)o.innerHTML=sgCorps()}
+  else if(a==="aide")openAide();else if(a==="mainton")maintRegler(true);else if(a==="maintoff")maintRegler(false);else if(a==="install")instDirect();else if(a==="diag"){if(window.diagOpen)window.diagOpen()}else if(a==="tour"){if(window.tourOpen)window.tourOpen()}else if(a==="chk")chkList(v);else if(a==="yr"){Object.assign(f,{q:"",dir:"",an:String(v),typ:"",s:"",st:""});if("srv" in f)f.srv="";lim=LIM0;tab="inv";render();window.scrollTo(0,0)}else if(a==="bkdl")bkDl(v);else if(a==="bkrs")bkRestore(v);
+  else if(a==="cltog")clToggle();else if(a==="cptdel")cptDel(v);else if(a==="insok")inscAccepter(v);else if(a==="pushon")pushOn(b);else if(a==="pushoff")pushOff(b);else if(a==="pushtest")pushTest(b);else if(a==="insno")inscRefuser(v);else if(a==="insgo")inscGo(v,b);else if(a==="insnogo")inscNoGo(v,b);else if(a==="sactrl")saCtrl();else if(a==="saveille")saVeille();else if(a==="sarest")saRest();else if(a==="cptgo")cptGo(v,b);else if(a==="pvverif")pvVerif();else if(a==="dem")openDem();else if(a==="ctlscan")ctlScan(v);else if(a==="ctlabs")ctlAbsents(v);else if(a==="rmsave")rmSave();else if(a==="rmapercu")rmApercu();else if(a==="prmore"){if(v==="o")PRO+=80;else PRL+=60;const l=$("#plst");if(l){const y=scrollY;l.innerHTML=pbody();scrollTo(0,y)}}else if(a==="demcopie")openDemCopie();else if(a==="savedemcopie")saveDemCopie();else if(a==="fdem"){const d=docs.find(x=>x.id===v);openDem();if(d){DS.set(d.id,d.intitule+" ("+d.annee+")");dsSel();fillDocs()}}else if(a==="savedem")saveDem();else if(a==="dtr")treatDem(v);else if(a==="dcs")demCancelSortie(v);
+  else if(a==="dval"){const x=demandes.find(y=>y.id===v);if(!demCanVal(x))return toast("Cette demande relève d’un autre valideur : "+(DATT[demCirc(x||{})]||"responsable")+".");
+    if(demExcReq(x)){const m=((await askText("Validation exceptionnelle par le Service Archivage. Motif obligatoire (ex. responsable absent, demande d’un directeur) :"))||"").trim();if(!m)return;if(m.length<5)return toast("Motif trop court : 5 caractères au moins.");
+      db.doc("demandes/"+v).update({statut:"validee",motifException:m}).then(()=>jr("Demande validée par exception",(x&&x.docLabel)+" · motif : "+m)).catch(fail)}
+    else db.doc("demandes/"+v).update({statut:"validee"}).then(()=>jr("Demande validée",x&&x.docLabel)).catch(fail)}
+  else if(a==="dref"){if(!demCanVal(demandes.find(y=>y.id===v)))return toast("Cette demande relève d’un autre valideur.");const m=await askText("Motif du refus ?");if(m){const x=demandes.find(y=>y.id===v);db.doc("demandes/"+v).update({statut:"refusee",motifRefus:m}).then(()=>jr("Demande refusée",(x&&x.docLabel)+" · "+m)).catch(fail)}}
+  else if(a==="newlist")newList();else if(a==="cxl")cancelList(v);else if(a==="apv")approve(v,b.dataset.k);else if(a==="sens")toggleSens(v);else if(a==="exec")openExec(v);else if(a==="doexec")doExec(v);
+  else if(a==="addm")addMember(v);
+  else if(a==="delm"&&await ask("Retirer cette personne de l’équipe ?"))db.doc("membres/"+v).delete().catch(fail);
+  else if(a==="cutm"){const m=membres.find(x=>x.uid===v),moi=v===P.id,nm=clNom(m||{uid:v});
+    if(!(await ask(moi?"Fermer toutes vos autres sessions (autres téléphones et ordinateurs) ? Cet appareil reste connecté.":"Couper toutes les sessions de « "+nm+" » ? La personne est déconnectée immédiatement sur tous ses appareils et devra se reconnecter. Elle est prévenue par e-mail.",moi?"Fermer":"Couper")))return;
+    try{const sb=gsb();if(!sb)return toast("Service indisponible pour le moment.");const {data,error}=await sb.rpc("couper_sessions",{p_uid:v});if(error)throw error;const n=(data&&data.sessions)||0;
+      toast(n?n+" session(s) fermée(s)"+(moi?" sur vos autres appareils.":" : "+nm+" est déconnecté(e) partout."):"Aucune autre session ouverte.")}catch(e){fail(e)}}
+  else if(a==="actm"){const on=b.dataset.on==="1",m=membres.find(x=>x.uid===v);
+    if(on){if(!(await ask("Réactiver ce compte ? La personne pourra de nouveau se connecter et recevra un e-mail pour choisir un nouveau mot de passe.","Réactiver")))return;
+      try{const {data,error}=await gsb().rpc("compte_reactiver",{p_uid:v});if(error)throw error;if(m)m.actif=true;jr("Compte réactivé",clNom(m||{uid:v}));
+        if(data&&data.email){try{await gsb().auth.resetPasswordForEmail(data.email,{redirectTo:location.origin+location.pathname})}catch(e){}}
+        toast("Compte réactivé. Un e-mail a été envoyé à la personne pour choisir un nouveau mot de passe.");render()}
+      catch(e){try{await db.doc("membres/"+v).update({actif:true});if(m)m.actif=true;jr("Compte réactivé",clNom(m||{uid:v}));toast("Compte réactivé.");render()}catch(e2){fail(e)}}return}
+    if(!(await ask("Désactiver ce compte ? La personne ne pourra plus se connecter (son historique est conservé).","Désactiver")))return;
+    db.doc("membres/"+v).update({actif:on}).then(()=>{if(m)m.actif=on;jr(on?"Compte réactivé":"Compte désactivé",clNom(m||{uid:v}));toast(on?"Compte réactivé.":"Compte désactivé.");render()}).catch(fail)}
+  else if(a==="deldoc"){if(!(P.admin||P.owner))return toast("Seul l’administrateur peut supprimer une entrée.");const d0=docs.find(x=>x.id===v);if(d0&&(d0.statut==="en_pret"||d0.statut==="detruit"||d0.liste))return toast("Suppression impossible : l’entrée est en sortie, dans une liste de destruction ou déjà détruite.");if(!await ask("Supprimer définitivement « "+(d0?d0.intitule:"cette entrée")+" » ? Cette action est irréversible."))return;try{if(d0&&(d0.statut==="en_pret"||d0.statut==="detruit"||d0.liste))return toast("Suppression impossible : l’entrée est en sortie, dans une liste de destruction ou déjà détruite.");await db.doc("docs/"+v).delete();jr("Suppression d’une entrée",d0?d0.intitule+" ("+(d0.cote||"sans cote")+")":v);$("#dlg").close()}catch(x){fail(x)}}
+});
+document.addEventListener("click",e=>{const b=e.target.closest("button[data-a]");if(!b)return;const n=Date.now();if(b.dataset.t&&n-b.dataset.t<800){e.stopImmediatePropagation();e.preventDefault();return}b.dataset.t=n},true);
+document.addEventListener("input",e=>{if(e.target.id==="iq")iaDraft=e.target.value});
+document.addEventListener("change",e=>{if(e.target.id==="ffile"&&e.target.files&&e.target.files.length)ficUpload([...e.target.files]);if(/^f_(cs|cy|cx|ce2|cl)$/.test(e.target.id))compPrev();if(e.target.id==="f_cdoc")copiePrev()});
+document.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.id==="qs"){f={q:e.target.value,dir:"",an:"",typ:"",s:""};lim=LIM0;tab="inv";renderNow();window.scrollTo(0,0)}});
+document.addEventListener("click",e=>{const t=e.target.closest&&e.target;if(!t)return;const u=t.closest("[data-cuser]");if(u){cDemPick(u.dataset.cuser);return}const c=t.closest("[data-cdoc]");if(c){cDocPick(c.dataset.cdoc);const p=$("#f_cpiece");if(p&&!p.value)p.focus();return}if(t.closest("[data-cdocx]")){$("#f_cdoc").value="";$("#c_dsel").innerHTML="";const q=$("#f_cq");q.style.display="";q.value="";q.focus();$("#cprev").innerHTML=""}});
+document.addEventListener("change",e=>{const t=e.target;if(!t)return;if(t.id==="f_ccan"||t.id==="f_csens")csCheck();if(t.id==="f_ccam"||t.id==="f_cfile"){csAjout(t.files,t.id==="f_ccam");t.value=""}});
+document.addEventListener("click",e=>{const t=e.target.closest&&e.target;if(!t)return;const r=t.closest("[data-csr]");if(r){const p=CSC.pages[+r.dataset.csr];if(p){p.rot=(p.rot+90)%360;csPaint()}return}const x=t.closest("[data-csd]");if(x){CSC.pages.splice(+x.dataset.csd,1);csPaint();return}if(t.closest("[data-csx]")){CSC.file=null;csPaint()}});
+document.addEventListener("input",e=>{if(e.target.id==="f_direction")srvList(e.target.value);if(e.target.id==="fq"){fq=e.target.value;$("#flist").innerHTML=ficList();return}if(/^f_(cs|cy|cx|ce2|cl)$/.test(e.target.id))return compPrev();if(e.target.id==="f_cq")return fillCopieDocs(e.target.value);if(e.target.id==="f_cdem"){delete e.target.dataset.uid;delete e.target.dataset.mail;CSC.u=null;csCheck();return cDemList(e.target.value)}if(e.target.id==="f_cmot"){CSC.mot=e.target.value;return}if(e.target.id==="f_dq")return fillDocs();if(e.target.id==="ps")return searchPeople(e.target.value);if(e.target.id==="pq"){pq=e.target.value;PRL=40;PRO=60;$("#plst").innerHTML=pbody();fillNames();return}if(e.target.id==="q"){f.q=e.target.value;lim=LIM0;clearTimeout(qT);qT=setTimeout(()=>{const l=$("#lst");if(l)l.innerHTML=listHTML()},docs.length>20000?220:70)}});
+document.addEventListener("click",e=>{const t=e.target.closest&&e.target.closest("[data-fsec]");if(!t)return;const x=document.getElementById("fsec");if(!x)return;x.hidden=!x.hidden;t.setAttribute("aria-expanded",String(!x.hidden));t.textContent=x.hidden?"Autres actions":"Moins d’actions";if(!x.hidden)try{x.scrollIntoView({block:"nearest",behavior:"smooth"})}catch(err){}});
+document.addEventListener("change",e=>{if(e.target.id==="f_ddir"){dsSrv();return fillDocs()}if(e.target.id==="f_dsrv"||e.target.id==="f_dan")return fillDocs();if(e.target.dataset&&e.target.dataset.dd){const id=e.target.dataset.dd,d=docs.find(z=>z.id===id);if(e.target.checked&&d)DS.set(id,d.intitule+" ("+d.annee+")");else DS.delete(id);return dsSel()}if(e.target.id==="xf")return readXls(e.target.files[0]);if(e.target.id==="rf")return readRest(e.target.files[0]);if(rptChange(e))return;const m={fs:"s",fd:"dir",fv:"srv",fa:"an",ft:"typ",fe:"st"}[e.target.id];if(m){f[m]=e.target.value;lim=LIM0;if(m==="dir"){f.srv="";render()}else $("#lst").innerHTML=listHTML()}});
+init();
+

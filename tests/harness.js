@@ -33,7 +33,7 @@ async function launch(opts = {}) {
   const srv = http.createServer((q, r) => {
     let p = decodeURIComponent(q.url.split('?')[0]); if (p === '/') p = '/index.html';
     const f = path.join(root, p); if (!f.startsWith(root) || !fs.existsSync(f)) { r.writeHead(404); return r.end() }
-    const ct = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.json': 'application/json', '.png': 'image/png' }[path.extname(f)] || 'application/octet-stream';
+    const ct = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png' }[path.extname(f)] || 'application/octet-stream';
     const body = fs.readFileSync(f), st = fs.statSync(f), et = '"' + require('crypto').createHash('sha1').update(body).digest('hex').slice(0, 16) + '"';
     (srvLog = srvLog || []).push(q.method + ' ' + q.url);
     r.writeHead(200, { 'content-type': ct, 'cache-control': 'no-store', 'etag': et, 'last-modified': st.mtime.toUTCString(), 'content-length': body.length }); r.end(q.method === 'HEAD' ? undefined : body);
@@ -42,7 +42,7 @@ async function launch(opts = {}) {
   const origin = 'http://127.0.0.1:' + srv.address().port;
   const browser = await chromium.launch({ ...(process.env.PW_CHANNEL ? { channel: process.env.PW_CHANNEL } : {}), headless: true, args: ['--no-sandbox', ...(opts.args || [])] });
   const mobile = opts.mobile !== false;
-  const ctx = await browser.newContext({ viewport: opts.viewport || (mobile ? { width: 430, height: 873 } : { width: 1440, height: 900 }), deviceScaleFactor: opts.dpr || (mobile ? 3 : 1), ...(opts.ua ? { userAgent: opts.ua } : {}), isMobile: mobile, hasTouch: mobile, serviceWorkers: 'block', colorScheme: opts.scheme || 'dark', locale: 'fr-FR', timezoneId: 'Africa/Niamey' });
+  const ctx = await browser.newContext({ viewport: opts.viewport || (mobile ? { width: 430, height: 873 } : { width: 1440, height: 900 }), deviceScaleFactor: opts.dpr || (mobile ? 3 : 1), ...(opts.ua ? { userAgent: opts.ua } : {}), isMobile: mobile, hasTouch: mobile, serviceWorkers: opts.sw ? 'allow' : 'block', colorScheme: opts.scheme || 'dark', locale: 'fr-FR', timezoneId: 'Africa/Niamey' });
   const now = Math.floor(Date.now() / 1000);
   // double vérification simulée : opts.mfa = 'aal2' (défaut : facteur vérifié, session vérifiée), 'verified' (facteur vérifié, session simple), 'none' (aucun facteur)
   const MF = { mode: opts.mfa || 'aal2', factors: [], log: [] };

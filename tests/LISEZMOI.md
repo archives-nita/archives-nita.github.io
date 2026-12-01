@@ -4,11 +4,12 @@ Ce dossier n'est **pas** publié sur le site : il sert uniquement à GitHub.
 
 À chaque dépôt sur la branche principale, GitHub lance `controles.js` :
 
-1. fichiers présents et complets (index.html, sw.js, manifest.json) ;
-2. code JavaScript sans erreur de syntaxe ;
-3. empreintes de la protection du navigateur (CSP) à jour ;
+1. fichiers présents et complets (index.html, css/app.css, les 7 fichiers de js/, sw.js, manifest.json) ;
+2. code JavaScript sans erreur de syntaxe, aucun nom déclaré dans deux fichiers ;
+3. protection du navigateur (CSP) stricte et empreintes SRI des fichiers css/ et js/ à jour
+   (après toute modification d'un fichier css/ ou js/ : `node tests/csp.js index.html`) ;
 4. essais dans un vrai navigateur avec des données fictives : interface ordinateur et téléphone (36 contrôles),
-   rôle Observateur en lecture seule (10 contrôles).
+   rôle Observateur en lecture seule (10 contrôles), page découpée et cache (v493.js), essai d'injection (securite.js).
 
 Tout est vert → l'application est publiée. Un seul échec → **rien n'est publié**, la version en ligne reste inchangée.
 Résultat visible dans l'onglet **Actions** du dépôt.

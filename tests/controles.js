@@ -6,30 +6,40 @@ let echecs = 0;
 const ok = (c, m) => { console.log((c ? '  ok  ' : 'ECHEC ') + m); if (!c) echecs++; };
 const lire = f => { try { return fs.readFileSync(path.join(RACINE, f), 'utf8'); } catch (e) { return null; } };
 
+// 4.93 : la page est découpée en fichiers ; liste des fichiers obligatoires (avec une taille minimale, contre les fichiers tronqués)
+const FICHIERS = { 'index.html': 15000, 'css/app.css': 60000, 'js/demarrage.js': 8000, 'js/ecran.js': 2000, 'js/noyau.js': 100000,
+  'js/archives.js': 150000, 'js/admin.js': 90000, 'js/ged.js': 120000, 'js/complements.js': 40000, 'sw.js': 2000, 'manifest.json': 100 };
+
 console.log('== 1. Fichiers de l\'application');
 const html = lire('index.html');
 ok(!!html, 'index.html présent');
 if (!html) process.exit(1);
-const ver = (html.match(/const APP_VER="([^"]*)"/) || [])[1];
+for (const [f, min] of Object.entries(FICHIERS)) { const c = lire(f); ok(c !== null && c.length >= min, f + (c === null ? ' ABSENT' : ' présent et complet (' + Math.round(c.length / 1024) + ' Ko)')); }
+const noyau = lire('js/noyau.js') || '';
+const ver = (noyau.match(/const APP_VER="([^"]*)"/) || [])[1], repere = (html.match(/const APP_VER="([^"]*)"/) || [])[1];
 ok(!!ver, 'numéro de version présent : ' + (ver || 'ABSENT'));
-ok(html.length > 300000, 'index.html complet (' + Math.round(html.length / 1024) + ' Ko)');
+ok(!!ver && ver === repere, 'repère de version de index.html identique à js/noyau.js (sinon les appareils ne verraient pas la mise à jour)');
 ok(/<\/html>\s*$/.test(html), 'index.html se termine correctement (pas de fichier tronqué)');
-for (const f of ['sw.js', 'manifest.json']) ok(lire(f) !== null, f + ' présent');
+ok(/\/\* ---- ancien script intégré n°7 \(4\/4\) ---- \*\//.test(lire('js/ged.js') || '') && /\n\s*$/.test(lire('js/ged.js') || ''), 'js/ged.js complet');
 try { JSON.parse(lire('manifest.json')); ok(true, 'manifest.json valide'); } catch (e) { ok(false, 'manifest.json invalide : ' + e.message); }
+const swv = ((lire('sw.js') || '').match(/const V = "([^"]+)"/) || [])[1];
+ok(!!swv, 'numéro de cache du service worker : ' + (swv || 'ABSENT'));
 
 console.log('== 2. Code JavaScript');
-const re = /<script>([\s\S]*?)<\/script>/g; let m, n = 0, bad = 0;
-while ((m = re.exec(html))) { n++; try { new Function(m[1]); } catch (e) { bad++; console.log('   script n°' + n + ' : ' + e.message); } }
-ok(n > 0 && bad === 0, n + ' scripts intégrés, ' + bad + ' en erreur de syntaxe');
-try { new Function(lire('sw.js')); ok(true, 'sw.js sans erreur de syntaxe'); } catch (e) { ok(false, 'sw.js : ' + e.message); }
+const JS = Object.keys(FICHIERS).filter(f => f.endsWith('.js'));
+for (const f of JS) { const c = lire(f); if (c === null) continue; try { new Function(c); ok(true, f + ' sans erreur de syntaxe'); } catch (e) { ok(false, f + ' : ' + e.message); } }
+// les fichiers sont chargés l'un après l'autre et partagent leurs déclarations : un même nom déclaré deux fois bloquerait la page
+{ const noms = {}, dbl = []; for (const f of JS.filter(f => f.startsWith('js/'))) { const c = lire(f) || '';
+    for (const m of c.matchAll(/^(?:const|let|class|function)\s+([A-Za-z_$][\w$]*)/gm)) { if (noms[m[1]] && noms[m[1]] !== f) dbl.push(m[1] + ' (' + noms[m[1]] + ' et ' + f + ')'); noms[m[1]] = f; } }
+  ok(!dbl.length, 'aucun nom global déclaré dans deux fichiers' + (dbl.length ? ' : ' + dbl.slice(0, 5).join(', ') : '')); }
 
-console.log('== 3. Protection du navigateur (CSP)');
+console.log('== 3. Protection du navigateur (CSP) et empreintes des fichiers');
 const csp = spawnSync(process.execPath, [path.join(__dirname, 'csp.js'), path.join(RACINE, 'index.html'), 'check'], { encoding: 'utf8' });
-const lc = (csp.stdout || '').trim(); console.log('   ' + lc);
-ok(/manquantes: 0 \| en trop: 0/.test(lc), 'empreintes de la CSP à jour (sinon la page serait bloquée par le navigateur)');
+(csp.stdout || '').trim().split('\n').forEach(l => console.log('   ' + l));
+ok(csp.status === 0, 'CSP stricte et empreintes des fichiers à jour (sinon le navigateur refuserait les fichiers)');
 
 console.log('== 4. Essais dans un vrai navigateur (données fictives)');
-for (const [f, nom] of [['interface.js', 'interface (ordinateur et téléphone)'], ['observateur.js', 'rôle Observateur (lecture seule)']]) {
+for (const [f, nom] of [['interface.js', 'interface (ordinateur et téléphone)'], ['observateur.js', 'rôle Observateur (lecture seule)'], ['v493.js', 'page découpée : fichiers, CSP, empreintes SRI, cache par version'], ['securite.js', 'essai d’injection : données piégées affichées comme du texte']]) {
   const r = spawnSync(process.execPath, [path.join(__dirname, f), RACINE], { encoding: 'utf8', timeout: 600000 });
   const out = (r.stdout || '') + (r.stderr || '');
   out.split('\n').filter(l => /ECHEC|Error|réussis/.test(l)).forEach(l => console.log('   ' + l));
