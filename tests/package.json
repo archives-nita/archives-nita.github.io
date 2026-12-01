@@ -5,6 +5,6 @@
   "scripts": { "test": "node controles.js" },
   "devDependencies": {
     "playwright": "1.63.0",
-    "@supabase/supabase-js": "2.117.3"
+    "@supabase/supabase-js": "2.119.2"
   }
 }
