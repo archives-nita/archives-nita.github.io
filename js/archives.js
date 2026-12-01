@@ -843,7 +843,7 @@ function openFiche(id){
   $("#dlg").innerHTML=`<h2>${esc(d.intitule)}</h2>
   <div class="fil" role="navigation" aria-label="Classement"><button type="button" class="lnk" data-a="ffil" data-k="dir" data-d="${esc(d.id)}">${esc(d.direction)}</button> › <button type="button" class="lnk" data-a="ffil" data-k="srv" data-d="${esc(d.id)}">${esc(d.service)}</button> › <button type="button" class="lnk" data-a="ffil" data-k="an" data-d="${esc(d.id)}">${esc(d.annee)}</button>${d.mois?" › "+esc(d.mois):""}</div>
   <div style="margin:8px 0"><span class="b ${d.statut==="detruit"?"er":d.statut==="en_pret"?"wa":"ok"}">${d.statut==="detruit"?"Détruit":d.statut==="en_pret"?"En sortie":"Disponible"}</span> ${cb(d)}</div>
-  <dl class="kv"><dt>Cote</dt><dd>${d.cote?`<b>${esc(d.cote)}</b> <button type="button" class="lnk cpc" data-a="cpcote" data-v="${esc(d.cote)}" aria-label="Copier la cote">Copier</button>`:"–"}</dd><dt>Support</dt><dd>${esc(d.type)} · ${esc(d.nb)} unité(s)</dd><dt>Emplacement</dt><dd>${esc(d.empl||"–")}</dd><dt>Période</dt><dd>${d.mois?esc(d.mois)+" ":""}${esc(d.annee)}</dd>${(c=>c?`<dt>Conservation</dt><dd>${esc(c[0])} – ${esc(c[1])} (${c[2]?esc(c[2])+" ans":"conservation définitive"})</dd>`:"")(cal(d.cat))}</dl>
+  <dl class="kv"><dt>Cote</dt><dd>${d.cote?`<b>${esc(d.cote)}</b> <button type="button" class="lnk cpc" data-a="cpcote" data-v="${esc(d.cote)}" aria-label="Copier la cote">Copier</button>`:"–"}</dd><dt>Support</dt><dd>${esc(d.type)} · ${esc(d.nb)} unité(s)</dd><dt>Emplacement</dt><dd>${esc(d.empl||"–")}</dd><dt>Période</dt><dd>${d.mois?esc(d.mois)+" ":""}${esc(d.annee)}</dd>${d.ddoc?`<dt>Date du document</dt><dd>${fmt(d.ddoc)}</dd>`:""}${(c=>c?`<dt>Conservation</dt><dd>${esc(c[0])} – ${esc(c[1])} (${c[2]?esc(c[2])+" ans":"conservation définitive"})</dd>`:"")(cal(d.cat))}</dl>
   ${d.mots?`<div class="mu">Mots-clés : ${esc(d.mots)}</div>`:""}${d.obs?`<div class="mu">${esc(d.obs)}</div>`:""}
   ${(d.moves&&d.moves.length)?`<h4>Historique des emplacements (${d.moves.length})</h4>`+[...d.moves].reverse().slice(0,10).map(m=>`<div class="mu">${fmt((m.t||"").slice(0,10))} · ${esc(m.de||"—")} → ${esc(m.vers)}${m.nom?" · "+esc(m.nom):""}</div>`).join(""):""}
   ${(()=>{const h=prets.filter(p=>p.docId===d.id).sort((a,b)=>cmp(b.sortie||"",a.sortie||""));return h.length?`<h4>Historique des sorties (${h.length})</h4>`+h.slice(0,10).map(p=>`<div class="mu">${fmt(p.sortie)} → ${p.statut==="annule"?"annulée":p.retour?fmt(p.retour):"en cours"} · ${esc(p.demandeur)} (${esc(p.service)}) · ${esc(p.mode)}</div>`).join(""):""})()}
@@ -1400,7 +1400,21 @@ function repPrets(){
 function locHTML(){
   const m={};docs.filter(d=>d.statut!=="detruit").forEach(d=>{const k=d.empl||"";m[k]=m[k]||{e:0,u:0};m[k].e++;m[k].u+=+d.nb||0});
   const l=Object.entries(m).sort((a,b)=>cmp(a[0]||"￿",b[0]||"￿"));
-  return `<div class="adm"><h2 style="margin-top:16px">Emplacements</h2><p class="mu">Où sont rangées vos archives. « Déplacer » change l’emplacement de toutes les entrées d’un emplacement.</p>`+(l.map(([k,g])=>`<div class="card"><div class="top"><b>${esc(k||"Non renseigné")}</b><span class="mu">${g.e} entrée(s) · ${g.u} unité(s)</span></div>${k?`<div class="acts"><button class="sm" data-a="oloc" data-v="${esc(k)}">Déplacer</button><button class="sm" data-a="oloclist" data-v="${esc(k)}">Liste à imprimer</button></div>`:""}</div>`).join("")||'<div class="vide"><span class="vdi" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg></span><div><div>Aucune entrée.</div></div></div>')+`</div>`;
+  return `<div class="adm"><h2 style="margin-top:16px">Emplacements</h2><p class="mu">Où sont rangées vos archives. « Renommer » corrige le nom d’un emplacement sans déplacer les documents ; « Déplacer » range ailleurs tout ou partie de ses entrées.</p>`+(l.map(([k,g])=>`<div class="card"><div class="top"><b>${esc(k||"Non renseigné")}</b><span class="mu">${g.e} entrée(s) · ${g.u} unité(s)</span></div>${k?`<div class="acts"><button class="sm" data-a="olocren" data-v="${esc(k)}">Renommer</button><button class="sm" data-a="oloc" data-v="${esc(k)}">Déplacer</button><button class="sm" data-a="oloclist" data-v="${esc(k)}">Liste à imprimer</button></div>`:""}</div>`).join("")||'<div class="vide"><span class="vdi" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg></span><div><div>Aucune entrée.</div></div></div>')+`</div>`;
+}
+/* 4.98 : renommer un emplacement = corriger son nom sur toutes ses entrées (pas un déplacement physique : l’historique des déplacements n’est pas modifié) */
+async function locRename(old){
+  const a=docs.filter(d=>d.statut!=="detruit"&&(d.empl||"")===old);if(!old||!a.length)return toast("Aucune entrée à cet emplacement.");
+  const v=await askText("Nouveau nom de l’emplacement « "+old+" » ("+a.length+" entrée(s)) :",old);if(v==null)return;
+  const n=String(v).replace(/\s+/g," ").trim().slice(0,120);
+  if(!n)return toast("Indiquez le nouveau nom.");if(n===old)return;
+  const ex=[...new Set(docs.filter(d=>d.statut!=="detruit"&&d.empl&&d.empl!==old).map(d=>d.empl))].find(x=>norm(x)===norm(n));
+  if(ex&&!await ask("L’emplacement « "+ex+" » existe déjà. Réunir les "+a.length+" entrée(s) de « "+old+" » sous ce nom ?","Réunir"))return;
+  const nom=ex||n;let k=0;toast("Renommage en cours…");
+  try{for(let i=0;i<a.length;i+=200){await db.lot(a.slice(i,i+200).map(d=>({k:"u",p:"docs/"+d.id,o:{empl:nom}})));k=Math.min(a.length,i+200)}
+    jr("Emplacement renommé","« "+old+" » → « "+nom+" » ("+a.length+" entrée(s))");toast("Emplacement renommé : "+nom+" ("+a.length+" entrée(s)).")}
+  catch(e){toast("Renommage interrompu après "+k+" entrée(s) – "+(e&&e.message||e))}
+  render();
 }
 function openCompLoc(loc){openComp();const s=$("#f_cl");if(s){s.value=loc;compPrev();const n=$("#f_ne");if(n)n.focus()}}
 function repEmpl(loc){
