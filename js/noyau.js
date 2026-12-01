@@ -440,7 +440,24 @@ try{
   function makeDB(){
     return {
       collection:c=>c==="membres"?membersCollection():docsCollection(c),
-      doc(path){const p=String(path).split("/");if(p.length!==2)throw new Error("chemin non pris en charge : "+path);return p[0]==="membres"?memberRef(p[1]):docRef(p[0],p[1])}
+      doc(path){const p=String(path).split("/");if(p.length!==2)throw new Error("chemin non pris en charge : "+path);return p[0]==="membres"?memberRef(p[1]):docRef(p[0],p[1])},
+      /* 4.96 : écritures groupées « tout ou rien » (fonction serveur lot_ecrire, droits de l'utilisateur appliqués).
+         ops : {k:"u"|"s"|"i"|"d",p:"collection/id",o} · {k:"cle",p,a,b,v} (une seule clé d'un objet) · {k:"m",p:"membres/uid",o} · {k:"gsrv"|"gdir",de,vers} */
+      async lot(ops){
+        if(!ops||!ops.length)return 0;
+        const out=ops.map(x=>{const q=String(x.p||"/").split("/"),r={k:x.k==="m"?"m":x.k,c:q[0],id:q[1]};
+          if(x.o!==undefined)r.o=JSON.parse(JSON.stringify(x.o));if(x.k==="cle"){r.a=x.a;r.b=x.b;r.v=x.v===undefined?null:x.v}if(x.de!==undefined){r.de=x.de;r.vers=x.vers}return r});
+        const {data,error}=await sb.rpc("lot_ecrire",{p_ops:out});if(error)throw mkErr(error);
+        let mb=false;
+        out.forEach(x=>{if(x.k==="m"){mb=true;return}if(x.k==="gsrv"||x.k==="gdir")return;
+          if(x.k==="d")applyLocal(x.c,x.id,null);
+          else if(x.k==="s"||x.k==="i")applyLocal(x.c,x.id,x.o);
+          else{const prev=localOf(x.c,x.id);if(prev===undefined)return;
+            if(x.k==="u")applyLocal(x.c,x.id,Object.assign(prev,x.o));
+            else{const sub=prev[x.a]&&typeof prev[x.a]==="object"?prev[x.a]:{};sub[x.b]=x.v;prev[x.a]=sub;applyLocal(x.c,x.id,prev)}}});
+        if(mb)(regs.membres||[]).forEach(r=>r.apply());
+        return data;
+      }
     };
   }
 
@@ -710,7 +727,7 @@ const nextNum=(p,a)=>{const y=new Date().getFullYear(),re=new RegExp("^"+p+"-"+y
 async function freeNum(c,p,a){let n=nextNum(p,a);for(let i=0;i<50;i++){const s=await db.doc(c+"/"+hid(n)).get();if(!s||!s.exists)return n;n=n.replace(/\d+$/,k=>String(+k+1).padStart(3,"0"))}return n}
 const fmt=d=>d?esc(String(d).split("-").reverse().join("/")):"–";
 const TYPES=["Chrono","Carton","Chemise","Volume relié"],MODES=["Consultation sur place","Prêt interne","Remise au service"];
-const APP_VER="1 déc. 2026 – Bibliothèque Supabase 2.119.2 et contrôles GitHub sous Node 24 4.95";
+const APP_VER="1 déc. 2026 – Revue du code : écritures groupées, gel et destruction, journal et empreintes de la GED 4.96";
 document.addEventListener("wheel",e=>{const n=e.target.closest&&e.target.closest(".secnav,.gtabs");if(!n||n.scrollWidth<=n.clientWidth+1||Math.abs(e.deltaX)>Math.abs(e.deltaY))return;n.scrollLeft+=e.deltaY;e.preventDefault()},{passive:false});
 let db=null,docs=[],prets=[],membres=[],destr=[],demandes=[],lots=[],versements=[],controles=[],user=null,P={id:null,name:"",email:"",owner:false,admin:false,write:true},tab="dash",f={q:"",dir:"",an:"",typ:"",s:"",st:""};
 try{const o=new URLSearchParams(location.search).get("ouvrir");if(["dash","team","adm","pret","inv"].includes(o)){tab=o;history.replaceState(null,"",location.pathname+location.hash)}}catch(e){}
@@ -739,7 +756,6 @@ async function init(){
   if(window.PLATFORM_SB)connSub();
   else if(!(P.admin||P.owner))await visitorGate();
   else connSub();
-  if(P.admin){db.collection('dossiers').onSnapshot(s=>{dossiers=s.docs.map(d=>({id:d.id,...d.data()}));if(tab==='fic')render()},fail);db.collection('fichiers').onSnapshot(s=>{fichiers=s.docs.map(d=>({id:d.id,...d.data()}));if(tab==='fic')render()},fail)}
 db.collection('directions').onSnapshot(s=>{refDir=s.docs.map(d=>({id:d.id,...d.data()}));if(tab==='team')render()},fail);db.collection('services').onSnapshot(s=>{refSrv=s.docs.map(d=>({id:d.id,...d.data()}));if(tab==='team')render()},fail);
 ADM("copies").onSnapshot(s=>{copies=s.docs.map(d=>({id:d.id,...d.data()}));if(tab==="pret"||tab==="dash")render()},fail);ADM("journal").onSnapshot(s=>{journal=s.docs.map(d=>({id:d.id,...d.data()}));if(tab==="adm")render()},fail);ADM("membres").onSnapshot(s=>{membres=s.docs.map(d=>({id:d.id,...d.data()}));render()},fail);
   ADM("destructions").onSnapshot(s=>{GOT.add("destructions");destr=s.docs.map(d=>fixDestr({id:d.id,...d.data()}));render()},fail);
@@ -972,7 +988,6 @@ async function maintRegler(on){try{let msg="",fin=null,prev=true;const dl=d=>new
 function render0(){
   if(ready&&docs.length>5000)skPrepare();
   if(tab==="inv"&&document.activeElement&&document.activeElement.id==="q"&&$("#lst")){$("#lst").innerHTML=listHTML();return}
-  if(tab==="fic"&&document.activeElement&&document.activeElement.id==="fq"&&$("#flist")){$("#flist").innerHTML=ficList();return}
   if(tab==="ged"&&G.view==="docs"&&!G.vchg&&document.activeElement&&document.activeElement.id==="gq"&&$("#glist")){$("#glist").innerHTML=gedList();return}
   if(tab==="pret"&&document.activeElement&&document.activeElement.id==="pq"&&$("#plst")){$("#plst").innerHTML=pbody();fillNames();return}
   if(render0.dk!==docs||render0.ok!==orgDirs().length+"|"+orgSrvs().length){render0.dk=docs;render0.ok=orgDirs().length+"|"+orgSrvs().length;
@@ -981,7 +996,7 @@ function render0(){
   $("#dl_emp").innerHTML=[...new Set(docs.map(d=>d.empl).filter(Boolean))].sort((a,b)=>cmp(a,b)).map(x=>`<option value="${esc(x)}">`).join("")}
   if(!db)return;
   applyRole();
-  $("#app").innerHTML=(PH[tab]?phd(tab):"")+(tab==="dash"?dash():tab==="inv"?inv():tab==="pret"?pret():tab==="cons"?cons():tab==="vers"?vers():tab==="rap"?rapports():tab==="isad"?isadView():tab==="ia"?iaView():tab==="fic"?ficView():tab==="ged"?gedView():tab==="adm"?adminView():team());
+  $("#app").innerHTML=(PH[tab]?phd(tab):"")+(tab==="dash"?dash():tab==="inv"?inv():tab==="pret"?pret():tab==="cons"?cons():tab==="vers"?vers():tab==="rap"?rapports():tab==="isad"?isadView():tab==="ia"?iaView():tab==="fic"?(tab="dash",dash()):tab==="ged"?gedView():tab==="adm"?adminView():team());
   {const fb=$("#fab");if(fb)fb.style.visibility=tab==="dash"||tab==="inv"?"":"hidden"}
   const badge=v=>{let n=0;if(v==="ged")n+=window.GNEW||0;if(v==="pret"){if(P.arch)n+=prets.filter(p=>p.statut==="en_cours"&&late(p)).length+demandes.filter(x=>x.statut==="validee").length;if(P.val)n+=demandes.filter(demCanVal).length}else if(P.arch&&v==="cons")n=0;else if(P.arch&&v==="vers")n=versements.filter(x=>x.statut==="a_controler"||x.statut==="propose").length;return n};
   let nTot=0;document.querySelectorAll("nav button[data-v]").forEach(b=>{b.classList.toggle("on",b.dataset.v===tab);if(!b.dataset.l)b.dataset.l=b.textContent;const n=badge(b.dataset.v);nTot+=n;const h=navH(b,n);if(b._h!==h){b.innerHTML=h;b._h=h}});navMore();navSync();requestAnimationFrame(toolsFade);

@@ -27,10 +27,14 @@ function calHTML(){
 }
 async function mkList(el){
   if(!el.length)return;const p0=el[0];
-  const num=await freeNum("destructions","PV",destr);
-  await db.doc("destructions/"+hid(num)).set({num,statut:"a_valider",motif:"Expiration de la durée de conservation (calendrier, Annexe 21)",sensible:false,ap:{},par:P.id||"x",creeLe:today(),direction:p0.direction,srv:[...new Set(el.map(d=>d.service))],items:el.map(d=>({id:d.id,label:`${d.intitule} (${d.service}, ${esc(d.annee)})`,nb:d.nb,fin:fin(d)}))});
-  for(let i=0;i<el.length;i+=10)await Promise.all(el.slice(i,i+10).map(d=>db.doc("docs/"+d.id).update({liste:num})));
-  jr("Liste de destruction créée",num+" · "+el.length+" entrée(s)");return num;
+  /* 4.96 : liste et marquage des entrées enregistrés ensemble (tout ou rien) ; numéro repris si un autre poste l’a pris entre-temps */
+  for(let essai=0;;essai++){
+    const num=await freeNum("destructions","PV",destr);
+    const ops=[{k:"i",p:"destructions/"+hid(num),o:{num,statut:"a_valider",motif:"Expiration de la durée de conservation (calendrier, Annexe 21)",sensible:false,ap:{},par:P.id||"x",creeLe:today(),direction:p0.direction,srv:[...new Set(el.map(d=>d.service))],items:el.map(d=>({id:d.id,label:`${d.intitule} (${d.service}, ${d.annee})`,nb:d.nb,fin:fin(d)}))}},
+      ...el.map(d=>({k:"u",p:"docs/"+d.id,o:{liste:num}}))];
+    try{await db.lot(ops)}catch(e){if(essai<2&&/duplicate|23505|unique/i.test((e&&(e.message||e.code))||""))continue;throw e}
+    jr("Liste de destruction créée",num+" · "+el.length+" entrée(s)");return num;
+  }
 }
 function prepEl(){
   const G={};docs.filter(echu).forEach(d=>{const k=d.direction+"\u0001"+d.service;(G[k]=G[k]||[]).push(d)});
@@ -46,7 +50,7 @@ async function pelGo(){
   const Z=window.__PEL;if(!Z)return;const sel=[...$("#dlg").querySelectorAll(".pelx:checked")].map(x=>Z.ks[+x.dataset.k]);
   if(!sel.length)return toast("Cochez au moins un service.");
   const b=$('#dlg [data-a="pelgo"]');if(b)b.disabled=true;let n=0,e0=0;
-  for(const k of sel){const L=Z.G[k].filter(echu);for(let i=0;i<L.length;i+=150){if(b)b.textContent="Création de la liste "+(n+1)+"…";try{await mkList(L.slice(i,i+150));n++}catch(e){e0++}}}
+  for(const k of sel){const L=Z.G[k].map(d=>docs.find(x=>x.id===d.id)).filter(d=>d&&echu(d));for(let i=0;i<L.length;i+=150){if(b)b.textContent="Création de la liste "+(n+1)+"…";try{await mkList(L.slice(i,i+150));n++}catch(e){e0++}}}
   if($("#dlg").open)$("#dlg").close();window.__PEL=null;
   toast(n+" liste(s) d’élimination créée(s)"+(e0?", "+e0+" échec(s)":"")+" : elles attendent maintenant les visas.");
 }
@@ -110,9 +114,9 @@ async function cancelPret(id){
   const p=prets.find(x=>x.id===id);if(!p||p.statut!=="en_cours")return;const dm=demOf(p);
   if(!await ask("Annuler cette sortie ? Le document redevient disponible"+(dm?" et la demande associée est annulée":"")+".","Annuler la sortie"))return;
   try{
-    await db.doc("prets/"+id).update({statut:"annule",annuleLe:today(),annulePar:P.id||""});
-    await db.doc("docs/"+p.docId).update({statut:"disponible"});
-    if(dm&&dm.statut==="traitee"&&!prets.some(q=>q.demId===dm.id&&q.id!==id&&q.statut!=="annule"))await db.doc("demandes/"+dm.id).update({statut:"annulee",annuleLe:today(),annulePar:P.id||""});
+    const ops=[{k:"u",p:"prets/"+id,o:{statut:"annule",annuleLe:today(),annulePar:P.id||""}},{k:"u",p:"docs/"+p.docId,o:{statut:"disponible"}}];
+    if(dm&&dm.statut==="traitee"&&!prets.some(q=>q.demId===dm.id&&q.id!==id&&q.statut!=="annule"))ops.push({k:"u",p:"demandes/"+dm.id,o:{statut:"annulee",annuleLe:today(),annulePar:P.id||""}});
+    await db.lot(ops);   /* 4.96 : les trois écritures ensemble (tout ou rien) */
     jr("Sortie annulée",(p.ref||"")+" · "+(p.titre||p.docLabel));const L2=$("#dlg");if(L2.open)L2.close()
   }catch(e){fail(e)}
 }
@@ -175,7 +179,7 @@ function openDem(){
 async function saveDem(){
   const g=k=>$("#f_"+k).value.trim(),sel=[...DS.keys()].map(id=>docs.find(x=>x.id===id)).filter(Boolean);
   if(!sel.length||!g("nom")||!g("srv")||!g("poste")||!g("objet"))return toast("Au moins un document, le nom et prénom, le service, le poste et l’objet sont obligatoires.");
-  const items=sel.map(d=>({id:d.id,label:`${d.intitule} (${esc(d.annee)}, ${d.service})`})),label=items.length>1?`${items[0].label} + ${items.length-1} autre(s)`:items[0].label;
+  const items=sel.map(d=>({id:d.id,label:`${d.intitule} (${d.annee}, ${d.service})`})),label=items.length>1?`${items[0].label} + ${items.length-1} autre(s)`:items[0].label;
   try{await db.collection("demandes").doc().set({docId:items[0].id,docLabel:label,items,nom:g("nom"),srv:g("srv"),poste:g("poste"),mode:g("mode"),objet:g("objet"),sou:g("sou"),statut:"a_valider",par:P.id||"x",creeLe:today()});jr("Demande créée",items.length+" document(s) · "+items[0].label+" · "+g("nom")+" ("+g("srv")+")");$("#dlg").close()}catch(e){fail(e)}
 }
 async function treatDem(id){
@@ -187,26 +191,27 @@ async function treatDem(id){
   let nom=x.nom||"Demandeur";if(!x.nom)try{const ps=await user.profiles([x.par]);nom=(ps[x.par]&&ps[x.par].name)||nom}catch(e){}
   const sp=x.mode==="Consultation sur place",in7=plus(7),ref=lsRef(),grp=ref;
   try{
-    await Promise.all(ok.flatMap(d=>[
-      db.collection("prets").doc().set({demId:id,docId:d.id,docLabel:`${d.intitule} (${esc(d.annee)}, ${d.service})`,titre:d.intitule||"",type:d.type||"",cote:d.cote||"",annee:d.annee||"",direction:d.direction||"",dservice:d.service||"",ref,grp,demandeur:nom,service:x.srv,mode:x.mode,valide:"",valideUid:x.valPar||"",sortie:today(),prevu:sp?today():in7,retour:"",statut:"en_cours",par:P.id||""}),
-      db.doc("docs/"+d.id).update({statut:"en_pret"})]));
-    await db.doc("demandes/"+id).update({statut:"traitee"});jr(ok.length>1?"Sortie groupée (demande traitée)":"Demande traitée : sortie enregistrée",ref+" · "+ok.length+" document(s) · "+nom);
+    /* 4.96 : sorties, documents et demande enregistrés ensemble (tout ou rien) */
+    await db.lot([...ok.flatMap(d=>[
+      {k:"i",p:"prets/"+db.collection("prets").doc().id,o:{demId:id,docId:d.id,docLabel:`${d.intitule} (${d.annee}, ${d.service})`,titre:d.intitule||"",type:d.type||"",cote:d.cote||"",annee:d.annee||"",direction:d.direction||"",dservice:d.service||"",ref,grp,demandeur:nom,service:x.srv,mode:x.mode,valide:"",valideUid:x.valPar||"",sortie:today(),prevu:sp?today():in7,retour:"",statut:"en_cours",par:P.id||""}},
+      {k:"u",p:"docs/"+d.id,o:{statut:"en_pret"}}]),{k:"u",p:"demandes/"+id,o:{statut:"traitee"}}]);
+    jr(ok.length>1?"Sortie groupée (demande traitée)":"Demande traitée : sortie enregistrée",ref+" · "+ok.length+" document(s) · "+nom);
   }catch(e){fail(e)}
 }
 async function demCancelSortie(id){
   const x=demandes.find(y=>y.id===id),ps=prets.filter(p=>p.demId===id&&p.statut==="en_cours");if(!x||!ps.length)return;
   if(!await ask("Annuler la demande et la sortie de "+ps.length+" document(s) ? Les documents redeviennent disponibles.","Annuler la sortie"))return;
-  try{await Promise.all(ps.flatMap(p=>[db.doc("prets/"+p.id).update({statut:"annule",annuleLe:today(),annulePar:P.id||""}),db.doc("docs/"+p.docId).update({statut:"disponible"})]));
-    await db.doc("demandes/"+id).update({statut:"annulee",annuleLe:today(),annulePar:P.id||""});jr("Demande et sortie annulées",x.docLabel);const L2=$("#dlg");if(L2.open)L2.close()}catch(e){fail(e)}
+  try{await db.lot([...ps.flatMap(p=>[{k:"u",p:"prets/"+p.id,o:{statut:"annule",annuleLe:today(),annulePar:P.id||""}},{k:"u",p:"docs/"+p.docId,o:{statut:"disponible"}}]),{k:"u",p:"demandes/"+id,o:{statut:"annulee",annuleLe:today(),annulePar:P.id||""}}]);
+    jr("Demande et sortie annulées",x.docLabel);const L2=$("#dlg");if(L2.open)L2.close()}catch(e){fail(e)}
 }
 
 function destCard(x){
   const done=x.statut==="detruit",ap=x.ap||{},ok=AP.filter((a,i)=>i<4||x.sensible).every((a,i)=>ap[i]),n=(x.items||[]).reduce((s,i)=>s+(+i.nb||0),0);
   return `<div class="card"><div class="top"><b>${esc(x.num)}</b><span class="b ${done?"ok":"wa"}">${done?"Détruit le "+fmt(x.date):"En préparation"}</span></div>
   <div class="mu">${(x.items||[]).length} entrées · ${n} unités · ${esc((x.srv||[]).join(", "))}</div>
-  ${done?`<div class="mu">${esc(x.methode)} · en présence de ${esc(x.obs)} · motif : ${esc(x.motif)}</div>`:`<details><summary class="mu">Documents concernés</summary>${x.items.map(i=>`<div class="mu">• ${esc(i.label)} (fin ${i.fin})</div>`).join("")}</details>
+  ${done?`<div class="mu">${esc(x.methode)} · en présence de ${esc(x.obs)} · motif : ${esc(x.motif)}</div>`:`${destBloq(x).length?`<div class="mu" style="color:var(--bad,#b42318);margin:6px 0"><b>${destBloq(x).length} entrée(s) gelée(s) ou en sortie</b> : la destruction sera refusée tant qu’elles restent dans la liste. <button class="sm w" type="button" data-a="dxret" data-v="${esc(x.id)}">Retirer ces entrées de la liste</button></div>`:""}<details><summary class="mu">Documents concernés</summary>${(x.items||[]).map(i=>`<div class="mu">• ${esc(i.label)} (fin ${i.fin})</div>`).join("")}</details>
   ${AP.map((a,i)=>i<4||x.sensible?`<div class="top"><span>${ap[i]?"✔":"○"} ${a}${ap[i]?` · <span data-uid="${esc(ap[i])}"></span>`:""}</span>${!ap[i]&&P.val&&visaOk(i,x)?`<button class="sm" data-a="apv" data-v="${esc(x.id)}" data-k="${esc(i)}">Valider</button>`:""}</div>`:"").join("")}
-  <div class="acts"><button class="sm" data-a="sens" data-v="${esc(x.id)}" ${P.val?"":"disabled"}>Document sensible : ${x.sensible?"oui":"non"}</button>${ok?`<button class="sm pri w" data-a="exec" data-v="${esc(x.id)}">Enregistrer la destruction</button>`:""}<button class="sm w" data-a="cxl" data-v="${esc(x.id)}">Annuler la liste</button><button class="sm" data-a="xpv" data-v="${esc(x.id)}">Exporter la liste</button></div>`}${done?`<div class="acts"><button class="sm" data-a="xpv" data-v="${esc(x.id)}">Exporter le PV</button></div>`:""}</div>`;
+  <div class="acts"><button class="sm" data-a="sens" data-v="${esc(x.id)}" ${P.val?"":"disabled"}>Document sensible : ${x.sensible?"oui":"non"}</button>${ok&&!destBloq(x).length?`<button class="sm pri w" data-a="exec" data-v="${esc(x.id)}">Enregistrer la destruction</button>`:""}<button class="sm w" data-a="cxl" data-v="${esc(x.id)}">Annuler la liste</button><button class="sm" data-a="xpv" data-v="${esc(x.id)}">Exporter la liste</button></div>`}${done?`<div class="acts"><button class="sm" data-a="xpv" data-v="${esc(x.id)}">Exporter le PV</button></div>`:""}</div>`;
 }
 function echeancier(){
   const A=docs.filter(d=>d.statut!=="detruit"&&cal(d.cat)),by={},bc={};
@@ -228,25 +233,26 @@ function cons(){
   ${sf.length?`<h2 style="margin-top:16px">Sort final à décider (${sf.length})</h2><div class="mu" style="margin-bottom:6px">Durée écoulée pour des documents à verser aux archives historiques, à trier ou à évaluer : décidez de leur sort avec le service producteur.</div>${pgRend("sfd",sf,d=>`<div class="card"><b>${esc(d.intitule)}</b><div class="mu">${esc(d.direction)} › ${esc(d.service)} › ${esc(d.annee)} · ${esc(cal(d.cat)[1])} · <b>${esc(SORT[cal(d.cat)[3]]||"")}</b> · fin ${fin(d)}</div></div>`,25)}`:""}
   <h2 style="margin-top:16px">Registre des destructions</h2>${done.map(destCard).join("")||'<div class="vide"><span class="vdi" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg></span><div><div>Aucune destruction enregistrée.</div></div></div>'}${ctlList()}`;
 }
-async function newList(){
-  const p0=docs.find(echu);if(!p0)return;
-  const el=docs.filter(d=>echu(d)&&d.direction===p0.direction&&d.service===p0.service).slice(0,150);
-  let num;try{num=await freeNum("destructions","PV",destr)}catch(e){return fail(e)}
-  try{
-    await db.doc("destructions/"+hid(num)).set({num,statut:"a_valider",motif:"Expiration de la durée de conservation (calendrier, Annexe 21)",sensible:false,ap:{},par:P.id||"x",creeLe:today(),direction:p0.direction,srv:[...new Set(el.map(d=>d.service))],items:el.map(d=>({id:d.id,label:`${d.intitule} (${d.service}, ${esc(d.annee)})`,nb:d.nb,fin:fin(d)}))});
-    for(let i=0;i<el.length;i+=10)await Promise.all(el.slice(i,i+10).map(d=>db.doc("docs/"+d.id).update({liste:num})));
-    jr("Liste de destruction créée",num+" · "+el.length+" entrée(s)");
-  }catch(e){fail(e)}
+/* 4.96 : entrées d’une liste qui bloquent la destruction (gel posé après la création de la liste, ou document en sortie) */
+const destBloq=x=>(x.items||[]).map(i=>docs.find(d=>d.id===i.id)).filter(d=>d&&d.statut!=="detruit"&&(d.gel||d.statut==="en_pret"));
+async function destRetirer(id){
+  const x=destr.find(y=>y.id===id),bl=x?destBloq(x):[];if(!bl.length)return;
+  if(!await ask("Retirer de la liste "+x.num+" les "+bl.length+" entrée(s) gelée(s) ou en sortie ? Elles pourront figurer dans une liste ultérieure.","Retirer"))return;
+  const ids=new Set(bl.map(d=>d.id));
+  try{await db.lot([{k:"u",p:"destructions/"+id,o:{items:x.items.filter(i=>!ids.has(i.id))}},...bl.filter(d=>d.liste===x.num).map(d=>({k:"u",p:"docs/"+d.id,o:{liste:""}}))]);
+    jr("Entrées retirées d’une liste de destruction",x.num+" · "+bl.length+" entrée(s) gelée(s) ou en sortie");toast(bl.length+" entrée(s) retirée(s) de la liste.")}catch(e){fail(e)}
 }
 async function cancelList(id){
   const x=destr.find(y=>y.id===id);if(!x||!await ask("Annuler cette liste de destruction ?"))return;
-  try{for(let i=0;i<x.items.length;i+=10)await Promise.all(x.items.slice(i,i+10).map(it=>db.doc("docs/"+it.id).update({liste:""})));await db.doc("destructions/"+id).delete();jr("Liste de destruction annulée",x.num)}catch(e){fail(e)}
+  /* 4.96 : entrées libérées et liste supprimée ensemble (tout ou rien) */
+  try{await db.lot([...(x.items||[]).filter(it=>{const d=docs.find(z=>z.id===it.id);return !d||d.liste===x.num}).map(it=>({k:"u",p:"docs/"+it.id,o:{liste:""}})),{k:"d",p:"destructions/"+id}]);jr("Liste de destruction annulée",x.num)}catch(e){fail(e)}
 }
 async function approve(id,k){
   const x=destr.find(y=>y.id===id);if(!x||!P.val)return;if(!visaOk(k,x))return toast("Ce visa est réservé à une autre fonction.");
   const me=P.id||"x",autre=Object.entries(x.ap||{}).some(([i,u])=>u===me&&String(i)!==String(k));
   if(autre&&!await ask("Vous avez déjà validé une autre étape de cette liste. Les étapes correspondent à des fonctions différentes. Valider quand même ?"))return;
-  db.doc("destructions/"+id).update({ap:{...(x.ap||{}),[k]:me}}).then(()=>jr("Validation de destruction",x.num+" · étape "+(+k+1))).catch(fail)
+  /* 4.96 : seul ce visa est écrit (deux validations simultanées ne s’effacent plus) */
+  db.lot([{k:"cle",p:"destructions/"+id,a:"ap",b:String(k),v:me}]).then(()=>jr("Validation de destruction",x.num+" · étape "+(+k+1))).catch(fail)
 }
 function toggleSens(id){const x=destr.find(y=>y.id===id);if(x&&P.val)db.doc("destructions/"+id).update({sensible:!x.sensible}).catch(fail)}
 function openExec(id){
@@ -261,9 +267,13 @@ async function doExec(id){
   if(!x||!g("obs"))return toast("Indiquez qui a assisté à la destruction.");
   const manq=AP.filter((a,i)=>i<4||x.sensible).filter((a,i)=>!(x.ap||{})[i]);
   if(manq.length)return toast("Destruction impossible : validation manquante ("+manq.join(", ")+").");
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(g("dt"))||g("dt")>today())return toast("Indiquez une date de destruction valide (pas dans le futur).");
+  const bl=destBloq(x);if(bl.length)return toast("Destruction impossible : "+bl.length+" entrée(s) gelée(s) ou en sortie. Retirez-les d’abord de la liste.");
   try{
-    for(let i=0;i<x.items.length;i+=10)await Promise.all(x.items.slice(i,i+10).map(it=>db.doc("docs/"+it.id).update({statut:"detruit",pv:x.num,detruitLe:g("dt")})));
-    await db.doc("destructions/"+id).update({statut:"detruit",methode:g("met"),obs:g("obs"),date:g("dt"),execPar:P.id||"x"});jr("Destruction exécutée",x.num+" · "+x.items.length+" entrée(s)");$("#dlg").close();
+    /* 4.96 : entrées détruites et PV enregistrés ensemble (tout ou rien) ; le serveur refuse aussi toute entrée gelée ou en sortie */
+    await db.lot([...(x.items||[]).filter(it=>{const d=docs.find(z=>z.id===it.id);return !d||d.statut!=="detruit"}).map(it=>({k:"u",p:"docs/"+it.id,o:{statut:"detruit",pv:x.num,detruitLe:g("dt")}})),
+      {k:"u",p:"destructions/"+id,o:{statut:"detruit",methode:g("met"),obs:g("obs"),date:g("dt"),execPar:P.id||"x"}}]);
+    jr("Destruction exécutée",x.num+" · "+x.items.length+" entrée(s)");$("#dlg").close();
   }catch(e){fail(e)}
 }
 
@@ -298,9 +308,9 @@ async function doBulk(){
   if(!await ask(`Appliquer cette catégorie à ${s.length} entrée(s) ?`))return;
   $("#go2").disabled=true;
   try{
-    for(let i=0;i<s.length;i+=10){
-      await Promise.all(s.slice(i,i+10).map(d=>db.doc("docs/"+d.id).update({cat:c})));
-      $("#bcount").textContent=`Application… ${Math.min(s.length,i+10)} / ${s.length}`;
+    for(let i=0;i<s.length;i+=200){
+      await db.lot(s.slice(i,i+200).map(d=>({k:"u",p:"docs/"+d.id,o:{cat:c}})));
+      $("#bcount").textContent=`Application… ${Math.min(s.length,i+200)} / ${s.length}`;
     }
     $("#bcount").textContent=`Terminé : ${s.length} entrée(s) mises à jour.`;
   }catch(e){$("#bcount").textContent="Interrompu : "+(e&&e.message||e);$("#go2").disabled=false}
@@ -356,12 +366,12 @@ function repPdf(){
 const MOIS=["Janv.","Févr.","Mars","Avril","Mai","Juin","Juil.","Août","Sept.","Oct.","Nov.","Déc."];
 const TDOC=["Décisions / Arrêtés","Correspondances","Rapports","Contrats / Marchés","Dossiers du personnel","Documents financiers","Registres","Autres"];
 const VISA=[["Rédacteur","Chef de service Archives","Directeur"],["Nom et prénom :","Nom et prénom :","Nom et prénom :"],["Date :","Date :","Date :"],["Signature et cachet :","Signature et cachet :","Signature et cachet :"]];
-const art=v=>v.lignes.reduce((n,l)=>n+(+l[1]||0),0);
+const art=v=>(v.lignes||[]).reduce((n,l)=>n+(+l[1]||0),0);
 function tdoc(c){if(!c)return"Autres";if(c==="RH2"||c==="A3")return"Registres";if(c==="ADM1")return"Correspondances";if(["ADM4","ADM5","A4"].includes(c))return"Rapports";if(/^RH/.test(c))return"Dossiers du personnel";if(/^(RC|F|M)\d/.test(c))return"Documents financiers";if(/^J/.test(c))return"Contrats / Marchés";return"Autres"}
 function repMens(){
   const ym=rp.ym,y=ym.slice(0,4),vs=versements.filter(v=>(v.date||"").startsWith(ym)),cu=versements.filter(v=>(v.date||"").startsWith(y)&&(v.date||"").slice(0,7)<=ym);
   const S=a=>a.reduce((n,v)=>n+art(v),0),an=[];
-  vs.forEach(v=>v.lignes.filter(l=>l[2]).forEach(l=>an.push([v.num,l[0],l[2]])));
+  vs.forEach(v=>(v.lignes||[]).filter(l=>l[2]).forEach(l=>an.push([v.num,l[0],l[2]])));
   const ob=vs.filter(v=>v.obs).map(v=>[v.num,v.obs]);
   return{titre:"Rapport mensuel des documents reçus aux archives",ref:"RMR-"+ym,
   meta:[["Période",ym.slice(5)+" / "+y],["Service des Archives","NITA SA"],["Rédacteur",P.name||""],["Date d’établissement",fmt(today())]],
@@ -584,7 +594,7 @@ function isAuto(k){
     entree:(V.length?`Versement(s) accepté(s) : ${V.slice(0,30).map(v=>v.num+(v.accepteLe||v.date?" du "+fmt(v.accepteLe||v.date).replace(/&[^;]+;/g,""):"")).join(" ; ")}${V.length>30?" …":""}. `:"")+"Autres entrées : prise en charge et saisie directe à l’inventaire par le Service Archivage.",
     tri:[...cats.values()].sort((a,b)=>cmp(a[0],b[0])).map(c=>`${c[0]} – ${c[1]} : ${c[2]?c[2]+" ans":"durée illimitée"}, sort final : ${SORT[c[3]]}`).join(" ; ")+(sansCat?`${cats.size?" ; ":""}${sansCat} article(s) sans catégorie de conservation`:"")+(det?`. Éliminations réalisées : ${det} article(s) détruit(s) avec procès-verbal`:"")+(cats.size||sansCat||det?". Calendrier de conservation de la politique d’archivage SA-POL-001.":""),
     accr:"Fonds ouvert : accroissements attendus par versements périodiques des services producteurs.",
-    classement:t==="a"?"Articles classés par ordre alphabétique d’intitulé, puis par support.":"Plan de classement de la politique d’archivage SA-POL-001 : direction › service › année › intitulé (ordre alphabétique) › support. Cotes attribuées automatiquement (sigle direction-sigle service-année-numéro).",
+    classement:t==="a"?"Articles classés par ordre alphabétique d’intitulé, puis par support.":"Plan de classement de la politique d’archivage SA-POL-001 : direction › service › année › intitulé (ordre alphabétique) › support. Cotes attribuées automatiquement (sigle du service-année-numéro, par exemple FC-2024-017).",
     acces:"Communicable sur demande de consultation validée par le responsable du service producteur, puis traitée par le Service Archivage (consultation sur place, prêt interne ou remise au service). Documents confidentiels et données personnelles : accès restreint aux personnes habilitées.",
     repro:"Reproduction soumise à l’autorisation du Service Archivage ; copies tracées dans l’application.",
     langue:"Français.",
@@ -626,7 +636,7 @@ function isadView(){
   <p class="mu">Description à plusieurs niveaux selon la norme internationale ISAD(G) : fonds, sous-fonds (direction), série (service), sous-série (année), puis les dossiers de l’inventaire. Les éléments marqués « auto » sont calculés à partir de l’inventaire et se mettent à jour seuls.</p>
   <div class="row iscr">${isCrumb(k).map((c,i)=>`${i?"<span>›</span>":""}<button class="sm${c[0]===k?" pri":""}" data-i="go" data-k="${esc(c[0])}">${esc(c[1])}</button>`).join("")}</div>
   <div class="card"><div class="mu">${esc(o.niveau)} · ${esc(o.ref)}</div><b style="font-size:17px">${esc(o.titre)}</b><div class="mu">${esc(o.dates||"sans date")} · ${esc(o.imp)}</div>
-  <div class="mu" style="margin-top:4px"><span class="b ok">6/6 éléments essentiels</span> <span class="b">${sc}/26 éléments renseignés</span></div>
+  <div class="mu" style="margin-top:4px">${(n=>`<span class="b ${n===IS_ESS.length?"ok":"wa"}">${n}/${IS_ESS.length} éléments essentiels</span>`)(IS_ESS.filter(e=>o[e]).length)} <span class="b">${sc}/26 éléments renseignés</span></div>
   <div class="acts"><button class="sm pri w" data-i="edit" data-k="${esc(k)}">Compléter la description</button><button class="sm" data-i="print" data-k="${esc(k)}">Instrument de recherche</button><button class="sm" data-i="ead" data-k="${esc(k)}">Export EAD (XML)</button></div></div>
   ${IS_Z.map(zone).join("")}
   ${kids.length?`<h2 style="margin-top:14px">${esc({"Sous-fonds":"Sous-fonds","Série":"Séries","Sous-série":"Sous-séries"}[isLvl(kids[0])])} (${kids.length})</h2><div class="isg">${kids.map(kidCard).join("")}</div>`:""}
@@ -754,10 +764,12 @@ async function ctlScan(id){
   const tick=async()=>{if(stop)return;try{if(v.readyState>=2&&v.videoWidth){let txt=null;if(det){const r=await det.detect(v);if(r&&r[0])txt=r[0].rawValue}else{const w=v.videoWidth,h=v.videoHeight,k=Math.min(1,720/Math.max(w,h));cv.width=w*k|0;cv.height=h*k|0;cx.drawImage(v,0,0,cv.width,cv.height);const im=cx.getImageData(0,0,cv.width,cv.height);const r=window.jsQR(im.data,im.width,im.height,{inversionAttempts:"dontInvert"});if(r)txt=r.data}if(txt)lu(txt)}}catch(e){}setTimeout(tick,det?140:200)};
   tick();
 }
-function ctlEcrire(c,ids){if(!ids.length)return;db.doc("controles/"+c.id).update({res:c.res}).catch(fail);jr("Contrôle par lot (étiquettes)",c.num+" · "+ids.length+" présent(s) lu(s)")}
+/* 4.96 : seuls les résultats lus sont écrits (clé par clé) : deux personnes peuvent contrôler en même temps sans s’effacer */
+const ctlRes=(id,r)=>{const L=Object.entries(r),out=[];for(let i=0;i<L.length;i+=500)out.push(db.lot(L.slice(i,i+500).map(([k,v])=>({k:"cle",p:"controles/"+id,a:"res",b:k,v}))));return Promise.all(out)};
+function ctlEcrire(c,ids){if(!ids.length)return;ctlRes(c.id,Object.fromEntries(ids.map(k=>[k,"p"]))).then(()=>jr("Contrôle par lot (étiquettes)",c.num+" · "+ids.length+" présent(s) lu(s)")).catch(fail)}
 async function ctlAbsents(id){const c=controles.find(x=>x.id===id);if(!c||c.statut==="clos")return;const reste=c.items.filter(i=>!(c.res||{})[i[0]]);if(!reste.length)return;
   if(!await ask(`Marquer les ${reste.length} entrée(s) non scannée(s) comme « Absent » ? Vous pourrez encore corriger avant de clôturer.`,"Marquer absents"))return;
-  const r={...(c.res||{})};reste.forEach(i=>r[i[0]]="a");c.res=r;render();try{await db.doc("controles/"+id).update({res:r});jr("Contrôle : non scannés marqués absents",c.num+" · "+reste.length)}catch(e){fail(e)}}
+  const r={...(c.res||{})},nv={};reste.forEach(i=>{r[i[0]]="a";nv[i[0]]="a"});c.res=r;render();try{await ctlRes(id,nv);jr("Contrôle : non scannés marqués absents",c.num+" · "+reste.length)}catch(e){fail(e)}}
 /* ---- Recherche vocale (navigateurs compatibles : Chrome, Edge, Safari récents) ---- */
 const SRC=window.SpeechRecognition||window.webkitSpeechRecognition;
 const micB=id=>SRC?`<button type="button" class="mic" data-mic="${id}" aria-label="Rechercher par la voix" title="Rechercher par la voix"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zM5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>`:"";
@@ -792,15 +804,16 @@ async function saveCtl(){
 function setCtl(id,k,s){
   const c=controles.find(x=>x.id===id);if(!c||c.statut==="clos")return;
   c.res={...(c.res||{}),[k]:s};render();
-  db.doc("controles/"+id).update({res:c.res}).catch(fail);
+  ctlRes(id,{[k]:s}).catch(fail);
 }
 async function closeCtl(id){
   const c=controles.find(x=>x.id===id);if(!c)return;
   const reste=c.items.length-Object.keys(c.res||{}).length;
   if(!await ask(reste?`Il reste ${reste} entrée(s) non contrôlée(s). Clôturer quand même ?`:"Clôturer ce contrôle ?"))return;
-  try{await db.doc("controles/"+id).update({statut:"clos",clos:today(),closPar:P.id||"x"});
-    const ups=(c.items||[]).map(i=>[i[0],(c.res||{})[i[0]]]).filter(([id,r])=>r&&docs.some(d=>d.id===id&&d.statut!=="detruit"));
-    for(let i=0;i<ups.length;i+=10)await Promise.all(ups.slice(i,i+10).map(([id,r])=>db.doc("docs/"+id).update({ctl:r==="a"?"absent":r==="d"?"degrade":"",ctlLe:today()})));
+  /* 4.96 : anomalies reportées par lots, puis clôture avec le dernier lot ; en cas de coupure, le contrôle reste ouvert et peut être clôturé à nouveau */
+  try{const ups=(c.items||[]).map(i=>[i[0],(c.res||{})[i[0]]]).filter(([id,r])=>r&&docs.some(d=>d.id===id&&d.statut!=="detruit"));
+    const ops=ups.map(([did,r])=>({k:"u",p:"docs/"+did,o:{ctl:r==="a"?"absent":r==="d"?"degrade":"",ctlLe:today()}}));ops.push({k:"u",p:"controles/"+id,o:{statut:"clos",clos:today(),closPar:P.id||"x"}});
+    for(let i=0;i<ops.length;i+=300)await db.lot(ops.slice(i,i+300));
     jr("Contrôle clôturé",c.num+" · "+ups.filter(([,r])=>r!=="p").length+" anomalie(s)")}catch(e){fail(e)}
 }
 async function expCtl(id){
@@ -830,7 +843,7 @@ function openFiche(id){
   $("#dlg").innerHTML=`<h2>${esc(d.intitule)}</h2>
   <div class="fil" role="navigation" aria-label="Classement"><button type="button" class="lnk" data-a="ffil" data-k="dir" data-d="${esc(d.id)}">${esc(d.direction)}</button> › <button type="button" class="lnk" data-a="ffil" data-k="srv" data-d="${esc(d.id)}">${esc(d.service)}</button> › <button type="button" class="lnk" data-a="ffil" data-k="an" data-d="${esc(d.id)}">${esc(d.annee)}</button>${d.mois?" › "+esc(d.mois):""}</div>
   <div style="margin:8px 0"><span class="b ${d.statut==="detruit"?"er":d.statut==="en_pret"?"wa":"ok"}">${d.statut==="detruit"?"Détruit":d.statut==="en_pret"?"En sortie":"Disponible"}</span> ${cb(d)}</div>
-  <dl class="kv"><dt>Cote</dt><dd>${d.cote?`<b>${esc(d.cote)}</b> <button type="button" class="lnk cpc" data-a="cpcote" data-v="${esc(d.cote)}" aria-label="Copier la cote">Copier</button>`:"–"}</dd><dt>Support</dt><dd>${esc(d.type)} · ${esc(d.nb)} unité(s)</dd><dt>Emplacement</dt><dd>${esc(d.empl||"–")}</dd><dt>Période</dt><dd>${d.mois?esc(d.mois)+" ":""}${esc(d.annee)}</dd>${(c=>c?`<dt>Conservation</dt><dd>${esc(c[0])} – ${esc(c[1])} (${esc(c[2])} ans)</dd>`:"")(cal(d.cat))}</dl>
+  <dl class="kv"><dt>Cote</dt><dd>${d.cote?`<b>${esc(d.cote)}</b> <button type="button" class="lnk cpc" data-a="cpcote" data-v="${esc(d.cote)}" aria-label="Copier la cote">Copier</button>`:"–"}</dd><dt>Support</dt><dd>${esc(d.type)} · ${esc(d.nb)} unité(s)</dd><dt>Emplacement</dt><dd>${esc(d.empl||"–")}</dd><dt>Période</dt><dd>${d.mois?esc(d.mois)+" ":""}${esc(d.annee)}</dd>${(c=>c?`<dt>Conservation</dt><dd>${esc(c[0])} – ${esc(c[1])} (${c[2]?esc(c[2])+" ans":"conservation définitive"})</dd>`:"")(cal(d.cat))}</dl>
   ${d.mots?`<div class="mu">Mots-clés : ${esc(d.mots)}</div>`:""}${d.obs?`<div class="mu">${esc(d.obs)}</div>`:""}
   ${(d.moves&&d.moves.length)?`<h4>Historique des emplacements (${d.moves.length})</h4>`+[...d.moves].reverse().slice(0,10).map(m=>`<div class="mu">${fmt((m.t||"").slice(0,10))} · ${esc(m.de||"—")} → ${esc(m.vers)}${m.nom?" · "+esc(m.nom):""}</div>`).join(""):""}
   ${(()=>{const h=prets.filter(p=>p.docId===d.id).sort((a,b)=>cmp(b.sortie||"",a.sortie||""));return h.length?`<h4>Historique des sorties (${h.length})</h4>`+h.slice(0,10).map(p=>`<div class="mu">${fmt(p.sortie)} → ${p.statut==="annule"?"annulée":p.retour?fmt(p.retour):"en cours"} · ${esc(p.demandeur)} (${esc(p.service)}) · ${esc(p.mode)}</div>`).join(""):""})()}
@@ -917,7 +930,7 @@ async function iaApply(){
   if(!sel.length)return toast("Cochez au moins une suggestion.");
   if(!await ask("Appliquer la catégorie proposée à "+sel.length+" entrée(s) ?"))return;
   try{
-    for(let i=0;i<sel.length;i+=10)await Promise.all(sel.slice(i,i+10).map(s=>db.doc("docs/"+s.id).update({cat:s.cat})));
+    for(let i=0;i<sel.length;i+=200)await db.lot(sel.slice(i,i+200).map(s=>({k:"u",p:"docs/"+s.id,o:{cat:s.cat}})));
     jr("Catégories suggérées par l’IA appliquées",sel.length+" entrée(s)");
     const done=new Set(sel.map(s=>s.id));iaSug=iaSug.filter(s=>!done.has(s.id));iaSugMsg=sel.length+" entrée(s) classée(s).";iaPaintSug();toast(sel.length+" entrée(s) classée(s).");
   }catch(e){fail(e)}
@@ -954,7 +967,7 @@ async function saveDemCopie(){
   const me=DC.me||{nom:P.name||"",srv:""},srv=me.srv||g("dcsv"),poste=g("dcpo");
   if(!srv)return toast("Indiquez votre service.");
   try{localStorage.setItem("nita_poste",poste)}catch(e){}
-  const item={id:d.id,label:`${d.intitule} (${esc(d.annee)}, ${d.service})`};
+  const item={id:d.id,label:`${d.intitule} (${d.annee}, ${d.service})`};
   try{await db.collection("demandes").doc().set({docId:d.id,docLabel:item.label,items:[item],nom:me.nom,srv,poste:poste||"—",mode:"Copie scannée",objet:g("dcp"),motif:g("dcm"),sou:g("dcs")||today(),statut:"a_valider",par:P.id||"x",creeLe:today()});
     jr("Demande de reproduction",g("dcp")+" · "+d.intitule+" · "+me.nom+" ("+srv+")");$("#dlg").close();toast("Demande de reproduction envoyée. Vous serez prévenu par e-mail dès qu’elle sera prête.")}catch(e){fail(e)}
 }
@@ -1135,8 +1148,9 @@ async function saveCopie(){
     const sb=gsb();const {data:j,error}=await sb.rpc("copie_journaliser",{p:{copie_id:cid,demande_id:CSC.demId||"",demandeur:g("cdem"),dem_uid:u?u.user_id:"",service:g("csrv"),direction:u?u.direction:"",chrono_id:d.id,piece:g("cpiece"),canal:can,contact:g("ccon"),fichier:nomF,fichier_id:up.id,taille:String(bytes.length),sensible:sens,motif:g("cmot")}});
     if(error||!j||j.erreur){try{await ASSETS.delete(up.id)}catch(x){}const E={motif:"le motif est obligatoire (chrono hors périmètre ou demandeur sans compte).",sensible_whatsapp:"document confidentiel : WhatsApp n’est pas autorisé.",sensible_compte:"document confidentiel : choisissez un utilisateur de l’application.",email:"adresse e-mail invalide.",email_compte:"l’e-mail est réservé aux utilisateurs de l’application.",chrono:"chrono introuvable.",compte:"compte du demandeur introuvable ou désactivé.",refuse:"réservé au Service Archivage."};toast("Envoi refusé : "+((j&&E[j.erreur])||(error&&error.message)||"erreur"));return}
     const c={t:new Date().toISOString(),demandeur:g("cdem"),service:g("csrv"),piece:g("cpiece"),docId:d.id,docLabel:cDocLabel(d),canal:can,contact:g("ccon"),demUid:u?u.user_id:"",demId:CSC.demId||"",journalId:j.id,par:P.id||"",fileId:up.id,fileName:nomF,fileSize:bytes.length,fileType:"application/pdf",sensible:!!j.sensible};
-    try{await db.doc("copies/"+cid).set(c)}catch(e){}
-    if(CSC.demId)try{await db.doc("demandes/"+CSC.demId).update({statut:"traitee",copieId:cid,traiteLe:today()})}catch(e){}
+    /* 4.96 : fiche de la copie et demande traitée ensemble ; un échec est signalé (la copie est déjà au registre serveur) */
+    try{await db.lot([{k:"s",p:"copies/"+cid,o:c},...(CSC.demId?[{k:"u",p:"demandes/"+CSC.demId,o:{statut:"traitee",copieId:cid,traiteLe:today()}}]:[])])}
+    catch(e){toast("Copie envoyée et inscrite au registre, mais la demande n’a pas pu être marquée « traitée » : marquez-la à la main ("+((e&&e.message)||e)+").")}
     jr("Reproduction délivrée",c.piece+" · "+c.demandeur+" · "+(can==="E-mail"?"lien sécurisé par e-mail":"WhatsApp")+(j.sensible?" · confidentiel":"")+(j.hors_perimetre?" · hors périmètre : "+g("cmot"):""));
     CSC.res={...j,can,nom:g("cdem"),piece:g("cpiece"),chrono:d.intitule,annee:d.annee,tel:g("ccon")};CSC.pdf=file;csResultat();if(typeof CJ!=="undefined")CJ.t=0;
   }finally{if(bt&&bt.isConnected){bt.disabled=false;bt.textContent=bl}}
@@ -1223,7 +1237,7 @@ async function assignCotes(){
   docs.forEach(d=>{if(d.cote){const p=pref(d);if(d.cote.startsWith(p))used.set(p,Math.max(used.get(p)||0,+d.cote.slice(p.length)||0))}});
   const ups=todo.map(d=>{const p=pref(d),n=(used.get(p)||0)+1;used.set(p,n);return[d.id,p+String(n).padStart(3,"0")]});
   try{
-    for(let i=0;i<ups.length;i+=10){await Promise.all(ups.slice(i,i+10).map(([id,c])=>db.doc("docs/"+id).update({cote:c})));const m=$("#mmsg");if(m)m.textContent="Cotes attribuées : "+Math.min(i+10,ups.length)+" / "+ups.length}
+    for(let i=0;i<ups.length;i+=200){await db.lot(ups.slice(i,i+200).map(([id,c])=>({k:"u",p:"docs/"+id,o:{cote:c}})));const m=$("#mmsg");if(m)m.textContent="Cotes attribuées : "+Math.min(i+200,ups.length)+" / "+ups.length}
     jr("Cotes attribuées",ups.length+" entrée(s)");toast(ups.length+" cote(s) attribuée(s).");
   }catch(e){fail(e)}
 }
@@ -1252,7 +1266,7 @@ async function compDo(){
   const patch={};if(ns)patch.service=ns;if(ne)patch.empl=ne;
   const mk=d=>{const p={...patch};if(ne&&norm(ne)!==norm(d.empl||""))p.moves=[...(d.moves||[]),{t:new Date().toISOString(),de:d.empl||"",vers:ne,nom:P.name||""}].slice(-50);return p};
   try{
-    for(let i=0;i<a.length;i+=10){await Promise.all(a.slice(i,i+10).map(d=>db.doc("docs/"+d.id).update(mk(d))));const o=$("#cpv");if(o)o.textContent="Progression : "+Math.min(i+10,a.length)+" / "+a.length}
+    for(let i=0;i<a.length;i+=200){await db.lot(a.slice(i,i+200).map(d=>({k:"u",p:"docs/"+d.id,o:mk(d)})));const o=$("#cpv");if(o)o.textContent="Progression : "+Math.min(i+200,a.length)+" / "+a.length}
     jr("Complétion en masse",a.length+" entrée(s)"+(ns?" · service : "+ns:"")+(ne?" · emplacement : "+ne:""));
     toast(a.length+" entrée(s) mise(s) à jour.");
   }catch(e){fail(e)}
@@ -1264,98 +1278,7 @@ async function expRepHtml(rr){
   const html=`<!doctype html><html lang="fr"><meta charset="utf-8"><title>${esc(r.titre)}</title><style>body{font:13px Arial,sans-serif;color:#111;max-width:800px;margin:20px auto;padding:0 14px}img{height:46px}h1{font-size:19px;color:#2B3A8C;margin:8px 0 2px}h3{font-size:14px;color:#2B3A8C;margin:16px 0 4px;border-bottom:1px solid #E8561A;padding-bottom:2px}table{border-collapse:collapse;width:100%;margin:6px 0}th,td{border:1px solid #999;padding:4px 6px;text-align:left;vertical-align:top}th{background:#eef}.m{color:#555;font-size:12px}@media print{button{display:none}h3{page-break-after:avoid}tr{page-break-inside:avoid}}</style><body><button onclick="print()">Imprimer / Enregistrer en PDF</button> ${logo?`<img src="${logo}">`:""}<h1>${esc(r.titre)}</h1><div class="m">Réf. ${esc(r.ref)}</div>${(r.meta||[]).map(m=>`<div class="m">${esc(m[0])} : <b>${esc(m[1])}</b></div>`).join("")}${r.sections.map(s=>`<h3>${esc(s.titre)}</h3>${s.text?`<p>${esc(s.text)}</p>`:""}${s.head?tb(s.head,s.rows):""}`).join("")}</body></html>`;
   try{await dl.save({filename:r.ref+".html",data:html})}catch(e){if(!e||e.code!=="declined")toast("Export impossible : "+(e&&e.message||e))}
 }
-let dossiers=[],fichiers=[],fcur='',fq='';
-const CH=150000,CHMAX=5*1048576;
-const EXT_OK=new Set('gif png jpg jpeg webp mp4 webm mov txt json md docx pptx epub csv ttf html svg pdf xlsx zip fig'.split(' '));
-const ASSET_T={pdf:'application/pdf',png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',gif:'image/gif',webp:'image/webp',svg:'image/svg+xml',csv:'text/csv',txt:'text/plain',md:'text/markdown',json:'application/json',mp4:'video/mp4',webm:'video/webm'};
-const FMIME={docx:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',xlsx:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',pptx:'application/vnd.openxmlformats-officedocument.presentationml.presentation',zip:'application/zip',html:'text/html',epub:'application/epub+zip',mov:'video/quicktime',ttf:'font/ttf',fig:'application/octet-stream'};
-const fext=n=>String(n).split('.').pop().toLowerCase();
-const fsize=b=>{b=+b||0;return b<1024?b+' o':b<1048576?Math.round(b/1024)+' Ko':(b/1048576).toFixed(1).replace('.',',')+' Mo'};
-function fpath(id){const p=[];let c=id,g=0;while(c&&g++<20){const d=dossiers.find(x=>x.id===c);if(!d)break;p.unshift(d.nom);c=d.parent||''}return ['Mes fichiers',...p].join(' › ')}
-function ficList(){
-  const q=norm(fq),subs=dossiers.filter(d=>q?norm(d.nom).includes(q):(d.parent||'')===fcur).sort((a,b)=>cmp(a.nom,b.nom)),fl=fichiers.filter(f=>q?norm(f.nom).includes(q):(f.dossier||'')===fcur).sort((a,b)=>cmp(a.nom,b.nom));
-  const nf=id=>fichiers.filter(f=>(f.dossier||'')===id).length,ns=id=>dossiers.filter(d=>(d.parent||'')===id).length;
-  return subs.map(d=>`<div class="card"><b>${esc(d.nom)}</b><div class="mu">Dossier · ${nf(d.id)} fichier(s) · ${ns(d.id)} sous-dossier(s)${q?' · '+esc(fpath(d.parent||'')):''}</div><div class="acts"><button class="sm" data-a="fopen" data-v="${esc(d.id)}">Ouvrir</button><button class="sm" data-a="fren" data-v="${esc(d.id)}" data-k="d">Renommer</button><button class="sm" data-a="fdeld" data-v="${esc(d.id)}">Supprimer</button></div></div>`).join('')
-  +fl.map(f=>`<div class="card"><b>${esc(f.nom)}</b><div class="mu">${fsize(f.taille)} · ${fmt((f.t||'').slice(0,10))}${q?' · '+esc(fpath(f.dossier||'')):''}</div><div class="acts"><button class="sm pri" data-a="fdl" data-v="${esc(f.id)}">Télécharger</button><button class="sm" data-a="fmove" data-v="${esc(f.id)}">Déplacer</button><button class="sm" data-a="fren" data-v="${esc(f.id)}" data-k="f">Renommer</button><button class="sm" data-a="fdelf" data-v="${esc(f.id)}">Supprimer</button></div></div>`).join('')
-  ||`<p class="mu">${q?'Aucun résultat.':'Ce dossier est vide.'}</p>`;
-}
-function ficView(){
-  const path=[];let c=fcur,g=0;while(c&&g++<20){const d=dossiers.find(x=>x.id===c);if(!d)break;path.unshift(d);c=d.parent||''}
-  return `<h2>Mes fichiers</h2><p class="mu">Rangez vos documents Word, Excel, PowerPoint, PDF, images… dans des dossiers. Accès réservé aux administrateurs. Les fichiers ne sont pas inclus dans la sauvegarde JSON.</p>
-  <div class="mu">${fichiers.length} fichier(s) · ${fsize(fichiers.reduce((n,f)=>n+(+f.taille||0),0))} au total</div>
-  <div class="row"><button class="sm" data-a="fopen" data-v="">Mes fichiers</button>${path.map(d=>`<span>›</span><button class="sm" data-a="fopen" data-v="${esc(d.id)}">${esc(d.nom)}</button>`).join('')}</div>
-  <input id="fq" type="search" enterkeyhint="search" placeholder="Rechercher un dossier ou un fichier…" value="${esc(fq)}" style="margin:8px 0">
-  <div class="row"><button class="pri" data-a="fnew">+ Nouveau dossier</button></div>
-  <label for="ffile">Ajouter des fichiers dans ce dossier</label><input id="ffile" type="file" multiple>
-  <div id="fmsg" class="mu"></div><div id="flist">${ficList()}</div>`;
-}
-const b64of=b=>new Promise((ok,ko)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(',')[1]||'');r.onerror=()=>ko(r.error);r.readAsDataURL(b)});
-async function ficNewFolder(){
-  const n=(await askText('Nom du nouveau dossier ?')||'').trim();if(!n)return;
-  if(dossiers.some(d=>(d.parent||'')===fcur&&norm(d.nom)===norm(n)))return toast('Un dossier de ce nom existe déjà ici.');
-  try{await db.collection('dossiers').doc().set({nom:n.slice(0,80),parent:fcur,t:new Date().toISOString(),par:P.id||''})}catch(e){fail(e)}
-}
-async function ficRename(id,k){
-  const o=(k==='d'?dossiers:fichiers).find(x=>x.id===id);if(!o)return;
-  let n=(await askText('Nouveau nom ?',o.nom)||'').trim();if(!n||n===o.nom)return;
-  if(k==='f'&&!EXT_OK.has(fext(n)))n+='.'+fext(o.nom);
-  try{await db.doc((k==='d'?'dossiers/':'fichiers/')+id).update({nom:n.slice(0,120)})}catch(e){fail(e)}
-}
-async function ficDelFolder(id){
-  const d=dossiers.find(x=>x.id===id);if(!d)return;
-  if(fichiers.some(f=>(f.dossier||'')===id)||dossiers.some(x=>(x.parent||'')===id))return toast('Ce dossier n’est pas vide : déplacez ou supprimez son contenu d’abord.');
-  if(!await ask('Supprimer le dossier « '+d.nom+' » ?'))return;
-  try{await db.doc('dossiers/'+id).delete()}catch(e){fail(e)}
-}
-async function ficDelFile(id){
-  const f=fichiers.find(x=>x.id===id);if(!f)return;
-  if(!await ask('Supprimer définitivement « '+f.nom+' » ?'))return;
-  try{
-    if(f.mode==='asset'&&ASSETS&&ASSETS.delete){try{await ASSETS.delete(f.fileId)}catch(e){}}
-    else if(f.mode==='chunks')for(let i=0;i<Math.min(100,+f.n||0);i+=10)await Promise.all([...Array(Math.min(10,f.n-i)).keys()].map(k=>db.doc('fichiers_data/'+id+'_'+(i+k)).delete()));
-    await db.doc('fichiers/'+id).delete();jr('Fichier supprimé',f.nom);
-  }catch(e){fail(e)}
-}
-function ficMove(id){
-  const f=fichiers.find(x=>x.id===id);if(!f)return;
-  const opts=[['','Mes fichiers (racine)'],...dossiers.map(d=>[d.id,fpath(d.id)]).sort((a,b)=>cmp(a[1],b[1]))];
-  $('#dlg').innerHTML=`<h2>Déplacer « ${esc(f.nom)} »</h2><label for="f_mv">Vers le dossier</label><select id="f_mv">${opts.map(o=>`<option value="${esc(o[0])}" ${o[0]===(f.dossier||'')?'selected':''}>${esc(o[1])}</option>`).join('')}</select><div class="acts"><button class="pri" data-a="fmovedo" data-v="${esc(id)}">Déplacer</button><button data-a="close">Annuler</button></div>`;
-  if(!$('#dlg').open)$('#dlg').showModal();
-}
-async function ficMoveDo(id){
-  const to=$('#f_mv')?$('#f_mv').value:'';
-  try{await db.doc('fichiers/'+id).update({dossier:to});$('#dlg').close()}catch(e){fail(e)}
-}
-async function ficUpload(files){
-  const say=t=>{const m=$('#fmsg');if(m)m.textContent=t};let ok=0;
-  for(const f of files){
-    const e=fext(f.name);
-    if(!EXT_OK.has(e)){say('« '+f.name+' » : format non pris en charge. Formats acceptés : Word (.docx), Excel (.xlsx), PowerPoint (.pptx), PDF, images, texte, CSV, ZIP. Convertissez les anciens .doc, .xls et .ppt.');continue}
-    if(!f.size){say('« '+f.name+' » est vide.');continue}
-    try{
-      const ref=db.collection('fichiers').doc(),meta={nom:f.name,dossier:fcur,taille:f.size,type:ASSET_T[e]||FMIME[e]||f.type||'application/octet-stream',t:new Date().toISOString(),par:P.id||''};
-      if(ASSET_T[e]&&ASSETS&&f.size<=20*1048576){try{const u=await ASSETS.upload(f,{type:ASSET_T[e]});meta.mode='asset';meta.fileId=u.id;meta.taille=u.sizeBytes||f.size}catch(x){meta.mode=''}}
-      if(!meta.mode){
-        if(f.size>CHMAX){say('« '+f.name+' » dépasse 5 Mo : réduisez-le ou enregistrez-le en PDF.');continue}
-        const n=Math.ceil(f.size/CH);meta.mode='chunks';meta.n=n;
-        for(let i=0;i<n;i+=4){await Promise.all([...Array(Math.min(4,n-i)).keys()].map(async k=>{const j=i+k;await db.doc('fichiers_data/'+ref.id+'_'+j).set({d:await b64of(f.slice(j*CH,(j+1)*CH))})}));say(f.name+' : '+Math.min(i+4,n)+' / '+n)}
-      }
-      await ref.set(meta);ok++;say('« '+f.name+' » ajouté.');
-    }catch(x){say('« '+f.name+' » : envoi impossible ('+errMsg(x)+').'+(x&&x.code==='quota_exceeded'?' Supprimez des fichiers pour libérer de la place.':''))}
-  }
-  if(ok){jr('Fichiers ajoutés',ok+' fichier(s) · '+fpath(fcur));toast(ok+' fichier(s) ajouté(s).')}
-  const fi=$('#ffile');if(fi)fi.value='';
-}
-async function ficDl(id){
-  const f=fichiers.find(x=>x.id===id);if(!f)return;let dl=null;try{dl=await PF.use('downloads')}catch(e){}
-  if(!dl)return toast('Téléchargement indisponible dans cette vue.');
-  try{
-    let blob;
-    if(f.mode==='asset'){blob=await assetBlob(f.fileId)}
-    else{if(!(f.n>=1&&f.n<=100))throw new Error('fichier incomplet');const parts=[];for(let i=0;i<f.n;i+=5){const g=await Promise.all([...Array(Math.min(5,f.n-i)).keys()].map(async k=>{const s=await db.doc('fichiers_data/'+id+'_'+(i+k)).get();if(!s.exists)throw new Error('fichier incomplet');return Uint8Array.from(atob(s.data().d),c=>c.charCodeAt(0))}));parts.push(...g)}blob=new Blob(parts,{type:f.type})}
-    await dl.save({filename:f.nom,data:blob});
-  }catch(e){if(!e||e.code!=='declined')toast('Téléchargement impossible : '+((e&&e.message)||e))}
-}
+/* 4.96 : ancien onglet « Mes fichiers » retiré (remplacé par la GED depuis la 4.4) */
 function ask(msg,okLabel){
   if(window.__ask)return Promise.resolve(window.__ask(msg));
   return new Promise(res=>{
@@ -1390,7 +1313,7 @@ async function copieView(fid){
   try{
     $('#dlg').innerHTML=`<h2>${esc(c.piece)}</h2><img id="cimg" alt="" src="${window.PLATFORM_SB?"":"/_blob/"+esc(fid)}" style="max-width:100%;border-radius:8px"><div class="acts"><button data-a="cdl" data-v="${esc(fid)}">Télécharger</button><button data-a="close">Fermer</button></div>`;
     if(!$('#dlg').open)$('#dlg').showModal();
-    if(window.PLATFORM_SB){const b=await assetBlob(fid);$('#cimg').src=URL.createObjectURL(b)}
+    if(window.PLATFORM_SB){const b=await assetBlob(fid),u=URL.createObjectURL(b),im=$('#cimg');im.src=u;const L=$('#dlg');if(L)L.addEventListener('close',()=>URL.revokeObjectURL(u),{once:true})}
   }catch(e){toast('Aperçu impossible : '+((e&&e.message)||e))}
 }
 let refDir=[],refSrv=[];
@@ -1412,6 +1335,21 @@ async function orgTransfer(dir,svc){
   <div class="acts"><button class="pri" data-a="otrgo" data-v="${esc(dir)}" data-s="${esc(svc)}">Transférer</button><button data-a="close">Annuler</button></div>`;
   $("#dlg").showModal();
 }
+/* 4.96 : application des changements d’organisation par lots « tout ou rien » ; les fiches de directions et services
+   (créations, suppressions, droits GED) passent dans le dernier lot : en cas de coupure, l’opération peut être relancée sans dégât */
+async function orgGedBloque(ids){
+  const sb=typeof gsb==="function"&&gsb();if(!sb||!ids.length)return [];const out=[];
+  for(const id of ids){const [a,b]=await Promise.all([sb.from("ged_fichiers").select("id",{count:"exact",head:true}).eq("service_id",id),sb.from("ged_dossiers").select("id",{count:"exact",head:true}).eq("service_id",id)]);
+    if((a.count||0)+(b.count||0)>0)out.push(id)}
+  return out;
+}
+async function orgAppliquer(ops,msg){
+  const L=ops.map(([k,p,o])=>k==="gsrv"||k==="gdir"?{k,de:p,vers:o}:k==="s"?{k:"i",p:p+"/"+db.collection(p).doc().id,o}:k==="d"?{k:"d",p}:p.startsWith("membres/")?{k:"m",p,o}:{k:"u",p,o});
+  const struct=x=>x.k==="gsrv"||x.k==="gdir"||/^(services|directions)\//.test(x.p||"");
+  const corps=L.filter(x=>!struct(x)),fin=[...L.filter(x=>struct(x)&&x.k!=="d"&&x.k!=="i"),...L.filter(x=>struct(x)&&x.k==="i"),...L.filter(x=>struct(x)&&x.k==="d")];
+  const lots=[];for(let i=0;i<corps.length;i+=300)lots.push(corps.slice(i,i+300));lots.push(fin);
+  let n=0;for(const l of lots){if(l.length)await db.lot(l);n+=l.length;const m=$("#omsg");if(m)m.textContent=(msg||"Mise à jour")+" : "+n+" / "+L.length}
+}
 async function orgTransferGo(dir,svc){
   const dest=String(($("#f_td")||{}).value||"");
   if(!dest||dest===dir)return toast("Choisissez la direction de destination.");
@@ -1425,12 +1363,10 @@ async function orgTransferGo(dir,svc){
   membres.filter(m=>m.perimDir===dir&&m.perimSrv===svc).forEach(m=>U("membres/"+m.uid,{perimDir:dest,perimSrv:n}));
   vs.forEach(v=>U("versements/"+v.id,{direction:dest,service:n}));
   const ro=refSrv.find(x=>x.direction===dir&&x.nom===svc),rn=refSrv.find(x=>x.direction===dest&&norm(x.nom)===norm(svc));
-  if(ro&&rn)D("services/"+ro.id);else if(ro)U("services/"+ro.id,{direction:dest,nom:n});else if(!rn)ops.push(["s","services",{nom:n,direction:dest,t:new Date().toISOString(),par:P.id||""}]);
+  if(ro&&rn){ops.push(["gsrv",ro.id,rn.id]);D("services/"+ro.id)}else if(ro)U("services/"+ro.id,{direction:dest,nom:n});else if(!rn)ops.push(["s","services",{nom:n,direction:dest,t:new Date().toISOString(),par:P.id||""}]);
   try{
-    for(let i=0;i<ops.length;i+=20){
-      await Promise.all(ops.slice(i,i+20).map(([k,q,o])=>k==="u"?db.doc(q).update(o):k==="d"?db.doc(q).delete():db.collection(q).doc().set(o)));
-      const m=$("#omsg");if(m)m.textContent="Transfert : "+Math.min(i+20,ops.length)+" / "+ops.length;
-    }
+    if(ro&&rn&&(await orgGedBloque([ro.id])).length)return toast("Fusion impossible : « "+svc+" » a des documents dans la GED. Renommez-le plutôt (ou transférez-le sous un autre nom).");
+    await orgAppliquer(ops,"Transfert");
     jr("Service transféré",dir+" › "+svc+" → "+dest+" · "+aff.length+" entrée(s)"+(exist?" (fusion)":""));
     toast("Service transféré vers « "+dest+" » : "+aff.length+" entrée(s) déplacée(s).");
   }catch(e){fail(e)}
@@ -1501,21 +1437,20 @@ async function orgRename(dir,svc){
     versements.filter(v=>v.direction===dir&&v.service===old).forEach(v=>U("versements/"+v.id,{service:n}));
     destr.filter(x=>x.direction===dir&&(x.srv||[]).includes(old)).forEach(x=>U("destructions/"+x.id,{srv:[...new Set(x.srv.map(s=>s===old?n:s))]}));
     const ro=refSrv.find(x=>x.direction===dir&&x.nom===old),rn=refSrv.find(x=>x.direction===dir&&norm(x.nom)===nd&&x!==ro);
-    if(ro&&rn)D("services/"+ro.id);else if(ro)U("services/"+ro.id,{nom:n});else if(!rn)ops.push(["s","services",{nom:n,direction:dir,t:new Date().toISOString(),par:P.id||""}]);
+    if(ro&&rn){ops.push(["gsrv",ro.id,rn.id]);D("services/"+ro.id)}else if(ro)U("services/"+ro.id,{nom:n});else if(!rn)ops.push(["s","services",{nom:n,direction:dir,t:new Date().toISOString(),par:P.id||""}]);
   }else{
     aff.forEach(d=>U("docs/"+d.id,{direction:n}));
     membres.filter(m=>m.perimDir===old).forEach(m=>U("membres/"+m.uid,{perimDir:n}));
     versements.filter(v=>v.direction===old).forEach(v=>U("versements/"+v.id,{direction:n}));
     destr.filter(x=>x.direction===old).forEach(x=>U("destructions/"+x.id,{direction:n}));
-    refSrv.filter(x=>x.direction===old).forEach(x=>{if(refSrv.some(y=>y.direction!==old&&norm(y.direction)===nd&&norm(y.nom)===norm(x.nom)))D("services/"+x.id);else U("services/"+x.id,{direction:n})});
+    refSrv.filter(x=>x.direction===old).forEach(x=>{const y=refSrv.find(y=>y.direction!==old&&norm(y.direction)===nd&&norm(y.nom)===norm(x.nom));if(y){ops.push(["gsrv",x.id,y.id]);D("services/"+x.id)}else U("services/"+x.id,{direction:n})});
     const ro=refDir.find(x=>x.nom===old),rn=refDir.find(x=>norm(x.nom)===nd&&x!==ro);
-    if(ro&&rn)D("directions/"+ro.id);else if(ro)U("directions/"+ro.id,{nom:n});else if(!rn)ops.push(["s","directions",{nom:n,t:new Date().toISOString(),par:P.id||""}]);
+    if(ro&&rn){ops.push(["gdir",ro.id,rn.id]);D("directions/"+ro.id)}else if(ro)U("directions/"+ro.id,{nom:n});else if(!rn)ops.push(["s","directions",{nom:n,t:new Date().toISOString(),par:P.id||""}]);
   }
   try{
-    for(let i=0;i<ops.length;i+=10){
-      await Promise.all(ops.slice(i,i+10).map(([k,p,o])=>k==="u"?db.doc(p).update(o):k==="d"?db.doc(p).delete():db.collection(p).doc().set(o)));
-      const m=$("#omsg");if(m)m.textContent="Mise à jour : "+Math.min(i+10,ops.length)+" / "+ops.length;
-    }
+    const bq=await orgGedBloque(ops.filter(o=>o[0]==="d"&&o[1].startsWith("services/")).map(o=>o[1].slice(9)));
+    if(bq.length)return toast("Fusion impossible : "+bq.map(id=>"« "+((refSrv.find(x=>x.id===id)||{}).nom||id)+" »").join(", ")+" "+(bq.length>1?"ont":"a")+" des documents dans la GED. Choisissez un nom qui n’existe pas encore pour renommer sans fusionner.");
+    await orgAppliquer(ops);
     jr(isS?"Service renommé":"Direction renommée",(isS?dir+" › ":"")+old+" → "+n+" · "+aff.length+" entrée(s)"+(exists?" (fusion)":""));
     toast((exists?"Fusion terminée : ":"Renommage terminé : ")+aff.length+" entrée(s) mise(s) à jour.");
   }catch(e){fail(e)}
@@ -1742,24 +1677,7 @@ async function doRest(){
   }catch(e){o.textContent="Interrompu : "+(e&&e.message||e)+". Relancez : les éléments déjà écrits seront ignorés.";$("#rgo").disabled=false}
 }
 
-/* ---- Sauvegarde automatique sur l’appareil ---- */
-const idb=()=>new Promise((ok,ko)=>{const r=indexedDB.open("archives-bk",1);r.onupgradeneeded=()=>r.result.createObjectStore("s");r.onsuccess=()=>ok(r.result);r.onerror=()=>ko(r.error)});
-async function bkPut(k,v){const d=await idb();return new Promise((ok,ko)=>{const t=d.transaction("s","readwrite");t.objectStore("s").put(v,k);t.oncomplete=()=>ok();t.onerror=()=>ko(t.error)})}
-async function bkDel(k){const d=await idb();return new Promise((ok,ko)=>{const t=d.transaction("s","readwrite");t.objectStore("s").delete(k);t.oncomplete=()=>ok();t.onerror=()=>ko(t.error)})}
-async function bkAll(){const d=await idb();return new Promise((ok,ko)=>{const t=d.transaction("s"),s=t.objectStore("s"),r=s.getAllKeys(),v=s.getAll();t.oncomplete=()=>ok(r.result.map((k,i)=>({k,v:v.result[i]})));t.onerror=()=>ko(t.error)})}
-let bkT=0;
 function bkSchedule(){} /* 4.63 : plus aucune copie de l’inventaire sur l’appareil (sauvegarde serveur de nuit) */
-try{if(!sessionStorage.getItem("bk_purge")){indexedDB.deleteDatabase("archives-bk");sessionStorage.setItem("bk_purge","1")}}catch(e){}
-async function autoBackup(){
-  if(!docs.length)return;
-  try{
-    try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(x){}
-    await bkPut(today(),{app:"archives-nita",version:1,date:today(),...RCOLS()});
-    const ks=(await bkAll()).map(x=>x.k).sort();
-    for(const k of ks.slice(0,Math.max(0,ks.length-14)))await bkDel(k);
-    if(tab==="adm")bkRender();
-  }catch(e){}
-}
 /* ---- État de la sauvegarde externe de nuit (Cloudflare R2), visible de l’administrateur ---- */
 let SVG=null;
 async function svgLoad(force){if(!P.admin||!gsb())return null;if(!force&&SVG&&Date.now()-SVG.t<6e5)return SVG;SVG={t:Date.now(),err:1};try{const {data,error}=await gsb().rpc("sauvegarde_etat");if(error)throw error;SVG={t:Date.now(),...(data||{})}}catch(e){}return SVG}
@@ -1768,17 +1686,4 @@ async function bkRender(){
   const o=$("#bklist");if(!o)return;
   const sv=svgLine(await svgLoad());
   o.innerHTML=sv||'<p class="mu">État de la sauvegarde de nuit visible par les administrateurs.</p>';
-}
-async function bkDl(k){
-  let dl=null;try{dl=await PF.use("downloads")}catch(e){}
-  if(!dl)return toast("Le téléchargement n’est pas disponible dans cette vue.");
-  try{const s=(await bkAll()).find(x=>x.k===k);if(!s)return;await dl.save({filename:"sauvegarde-archives-"+k+".json",data:JSON.stringify(s.v)})}
-  catch(e){if(!e||e.code!=="declined")toast("Sauvegarde impossible : "+(e&&e.message||e))}
-}
-async function bkRestore(k){
-  const s=(await bkAll()).find(x=>x.k===k);if(!s)return;
-  openRest();restData=s.v;
-  const cur=RCOLS(),L=[];let tot=0;
-  for(const c in cur){const have=new Set(cur[c].map(x=>x.id)),n=(s.v[c]||[]).filter(x=>!have.has(x.id)).length;tot+=n;L.push(`${c} : ${n} à restaurer`)}
-  $("#rmsg").innerHTML=`Sauvegarde automatique du ${fmt(s.v.date)}.<br>${L.join("<br>")}`;$("#rgo").disabled=!tot;
 }

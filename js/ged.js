@@ -71,7 +71,7 @@ async function gedLoad(){
 async function gAfter(){const sb=gsb();try{const [,rs]=await Promise.all([gedSrvLoad(G.srv),gq(sb.rpc("ged_resume"))]);G.res={};(rs||[]).forEach(r=>{G.res[r.service_id]=r})}catch(e){toast("Actualisation impossible : "+(e.message||e))}gUse();G.R.data=null;if(tab==="ged")render()}
 function gedCard(f,showPath){
   const k=gkind(f),tr=f.statut==="corbeille",fn=gfin(f),p=showPath?gpath(f.dossier).map(d=>d.nom).join(" › "):"",i=ginfo(f);
-  return `<div class="card gfile"><span class="gk gk-${k}">${k}</span><div class="gmain"><div><b>${esc(f.nom)}</b>${f.ancien_format?' <span class="b wa" title="Ancien format Office : n’activez jamais les macros à l’ouverture">Ancien format</span>':""} ${f.version>1?`<span class="b">v${f.version}</span>`:""}${f.confidentiel?'<span class="b er">Confidentiel</span>':""}${f.ancien_format?'<span class="b wa">Ancien format Office</span>':""}${gAvB(f)}${f.statut==="archive"?'<span class="b ok">Archive</span>':""}${f.gel?'<span class="b wa">Gelé</span>':""}</div>
+  return `<div class="card gfile"><span class="gk gk-${k}">${k}</span><div class="gmain"><div><b>${esc(f.nom)}</b>${f.ancien_format?' <span class="b wa" title="Ancien format Office : n’activez jamais les macros à l’ouverture">Ancien format</span>':""} ${f.version>1?`<span class="b">v${f.version}</span>`:""}${f.confidentiel?'<span class="b er">Confidentiel</span>':""}${gAvB(f)}${f.statut==="archive"?'<span class="b ok">Archive</span>':""}${f.gel?'<span class="b wa">Gelé</span>':""}</div>
   <div class="mu">Déposé le ${gdt(i.dep.t)}${i.dep.nom?" par <b>"+esc(i.dep.nom)+"</b>":""}</div>
   <div class="mu">${i.mod?"Dernière modification le "+gdt(i.mod.t)+(i.mod.nom?" par <b>"+esc(i.mod.nom)+"</b>":"")+(i.mod.a==="nouvelle_version"?" (nouvelle version)":""):"Aucune modification depuis le dépôt"}</div>
   <div class="mu">${gsz(f.taille)}${f.annee?" · "+f.annee:""}${f.cat?" · "+esc(f.cat)+(fn?" (fin "+fn+")":""):""}${p?" · "+esc(p):""}${f.description?" · "+esc(f.description):""}</div></div>
@@ -130,7 +130,7 @@ function gedView(){
 }
 
 /* ---- Épinglés (favoris personnels), nouveautés depuis la dernière visite, recherche dans tous les espaces ---- */
-const GCOLS="id,service_id,dossier,nom,mime,taille,sha256,chemin,version,lignee,courant,description,annee,cat,confidentiel,statut,gel,cree_par,cree_nom,cree_le,modifie_le,modifie_nom,stockage,ancien_format";
+const GCOLS="id,service_id,dossier,nom,mime,taille,sha256,chemin,version,lignee,courant,description,annee,cat,confidentiel,statut,gel,cree_par,cree_nom,cree_le,modifie_le,modifie_nom,stockage,ancien_format,sha_verifie";
 const gStar=f=>{const on=G.FAV.has(f.lignee);return `<button class="sm gstar ${on?"on":""}" data-g="fav" data-id="${esc(f.id)}" aria-pressed="${on}" title="${on?"Retirer des épinglés":"Épingler ce document"}">${on?"★ Épinglé":"☆ Épingler"}</button>`};
 async function gedFav(id){
   const f=gfile(id);if(!f)return;const sb=gsb(),on=G.FAV.has(f.lignee);
@@ -167,7 +167,7 @@ function gOtherHTML(){
   return `<h3>Dans les autres espaces (${o.L.length})</h3>`+o.L.map(gMini).join("");
 }
 function gMini(f){const k=gkind(f),s=gsrv(f.service_id),nv=f.modifie_le&&f.modifie_le>f.cree_le,nouv=G.prevVu&&f.cree_le>G.prevVu&&f.cree_par!==P.id;
-  return `<div class="card gfile"><span class="gk gk-${k}">${k}</span><div class="gmain"><div><b>${esc(f.nom)}</b>${f.ancien_format?' <span class="b wa" title="Ancien format Office : n’activez jamais les macros à l’ouverture">Ancien format</span>':""} ${nouv?'<span class="b ok">Nouveau</span>':""}${f.version>1?`<span class="b">v${f.version}</span>`:""}${f.confidentiel?'<span class="b er">Confidentiel</span>':""}${f.ancien_format?'<span class="b wa">Ancien format Office</span>':""}${gAvB(f)}</div>
+  return `<div class="card gfile"><span class="gk gk-${k}">${k}</span><div class="gmain"><div><b>${esc(f.nom)}</b>${f.ancien_format?' <span class="b wa" title="Ancien format Office : n’activez jamais les macros à l’ouverture">Ancien format</span>':""} ${nouv?'<span class="b ok">Nouveau</span>':""}${f.version>1?`<span class="b">v${f.version}</span>`:""}${f.confidentiel?'<span class="b er">Confidentiel</span>':""}${gAvB(f)}</div>
   <div class="mu">${esc(s.nom)}${s.direction?" · "+esc(s.direction):""}</div>
   <div class="mu">${nv?"Modifié le "+gdt(f.modifie_le)+(f.modifie_nom?" par <b>"+esc(f.modifie_nom)+"</b>":""):(f.version>1?"Nouvelle version":"Déposé")+" le "+gdt(f.cree_le)+(f.cree_nom?" par <b>"+esc(f.cree_nom)+"</b>":"")} · ${gsz(f.taille)}</div></div>
   <div class="acts"><button class="sm pri" data-g="open" data-id="${esc(f.id)}">Ouvrir</button><button class="sm" data-g="dl" data-id="${esc(f.id)}">Télécharger</button><button class="sm" data-g="goto" data-id="${esc(f.id)}">Voir le dossier</button>${gStar(f)}</div></div>`}
@@ -203,8 +203,8 @@ async function ixFichier(f,deja){
   const k=gkind(f),say=t=>{IX.msg=f.nom+" — "+t;ixPaint()};
   if(k==="PDF"){
     const L=await gPdfLib();let doc;
-    if(f.stockage==="r2"){const {url}=await gR2("lien",{chemin:f.chemin,lecture:true});doc=await gRangeDoc(L,f,url,null)}
-    else doc=await L.getDocument({data:new Uint8Array(await (await gblob(f)).arrayBuffer()),isEvalSupported:false,enableXfa:false,standardFontDataUrl:PJ+"standard_fonts/",cMapUrl:PJ+"cmaps/",cMapPacked:true}).promise;
+    if(f.stockage==="r2"){const {url}=await gR2("lien",{chemin:f.chemin,lecture:true,usage:"index"});doc=await gRangeDoc(L,f,url,null,"index")}
+    else doc=await L.getDocument({data:new Uint8Array(await (await gblob(f,null,null,"index")).arrayBuffer()),isEvalSupported:false,enableXfa:false,standardFontDataUrl:PJ+"standard_fonts/",cMapUrl:PJ+"cmaps/",cMapPacked:true}).promise;
     try{const N=doc.numPages;let meth=(deja&&deja.methode)||"texte",lot=[],plein=!!(deja&&deja.etat==="en_cours"&&deja.pages_faites>0);
       await ixSave(f,[],{pages_total:N,pages_faites:(deja&&deja.pages_faites)||0,etat:"en_cours",methode:meth});
       for(let p=((deja&&deja.pages_faites)||0)+1;p<=N;p++){
@@ -226,8 +226,8 @@ async function ixFichier(f,deja){
   }
   say("lecture du contenu");
   let pages=[],meth="texte";
-  if(k==="IMG"){pages=[await ixOcrImage(await createImageBitmap(await gblob(f)))];meth="ocr"}
-  else{const b=await gblob(f),buf=await b.arrayBuffer(),e=gext(f.nom);
+  if(k==="IMG"){pages=[await ixOcrImage(await createImageBitmap(await gblob(f,null,null,"index")))];meth="ocr"}
+  else{const b=await gblob(f,null,null,"index"),buf=await b.arrayBuffer(),e=gext(f.nom);
     if(e==="docx"){const z=await gUnzip(buf,n=>n==="word/document.xml");pages=ixPages(ixXml(z["word/document.xml"]))}
     else if(e==="pptx"){const z=await gUnzip(buf,n=>/^ppt\/slides\/slide\d+\.xml$/.test(n));pages=Object.keys(z).sort((a,b)=>parseInt(a.replace(/\D/g,""))-parseInt(b.replace(/\D/g,""))).map(n=>ixXml(z[n]))}
     else if(e==="xlsx"||e==="xls"){const o=await xlsxSafe(buf);pages=ixPages(o.SheetNames.map(n=>n+"\n"+o.Sheets[n].map(r=>r.join(" ")).join("\n")).join("\n\n"))}
@@ -271,7 +271,7 @@ async function gedContenu(){
 function gHl(s,q){let h=esc(s).replace(/\[\[/g,"<mark>").replace(/\]\]/g,"</mark>");
   const ws=norm(q).split(" ").filter(w=>w.length>=3);if(!ws.length)return h;
   const dia=w=>w.replace(/[aàâä]/g,"[aàâä]").replace(/[eéèêë]/g,"[eéèêë]").replace(/[iîï]/g,"[iîï]").replace(/[oôö]/g,"[oôö]").replace(/[uùûü]/g,"[uùûü]").replace(/c/g,"[cç]");
-  try{const re=new RegExp("(?<![\\p{L}])("+ws.map(w=>dia(w.replace(/[.*+?^${}()|[\]\\]/g,""))).join("|")+")","giu");h=h.replace(/(<[^>]+>)|([^<]+)/g,(m,tag,txt)=>tag?tag:txt.replace(re,"<mark>$1</mark>"))}catch(e){}
+  try{const re=new RegExp("(?<![\\p{L}])("+ws.map(w=>dia(w.replace(/[.*+?^${}()|[\]\\]/g,""))).join("|")+")","giu");h=h.replace(/(<[^>]+>)|([^<]+)/g,(m,tag,txt)=>tag?tag:txt.split(/(&[#a-z0-9]+;)/i).map((p,i)=>i%2?p:p.replace(re,"<mark>$1</mark>")).join(""))}catch(e){}   /* 4.96 : les entités (&amp; …) ne sont plus coupées */
   return h}
 function gContHTML(){
   if(!CT.L||CT.q!==G.q.trim())return "";
@@ -314,12 +314,14 @@ async function sySync(geste){
       const sig=f.size+":"+f.lastModified,av=etat[x.chemin];vus[x.chemin]=1;if(av&&av.sig===sig)continue;
       SY.msg=`${i+1} / ${L.length} · ${x.chemin}`;syPaint();
       // fichier modifié déjà versé : nouvelle version du même document
-      const prev=av&&av.id?G.F.find(d=>d.lignee===av.lignee&&d.courant&&d.statut!=="corbeille"):null;
+      const prev=av&&av.id?G.F.filter(d=>d.lignee===av.lignee&&d.courant&&d.statut!=="corbeille").sort((a,b)=>(b.version||0)-(a.version||0))[0]:null;
       const base=cfg.dossier&&G.D.some(d=>d.id===cfg.dossier)?cfg.dossier:null,dos0=G.dos;G.dos=base;
       let r;try{r=await gedUpload([{f,rel:prev?[]:x.rel}],{description:"",annee:null,cat:"",confidentiel:false},prev)}finally{G.dos=dos0}
-      if(r.ok){await gedSrvLoad(srv);gUse();const d=G.F.filter(z=>z.nom===f.name&&z.courant).sort((a,b)=>(b.cree_le||"").localeCompare(a.cree_le||""))[0];etat[x.chemin]={sig,id:d&&d.id,lignee:d&&d.lignee};prev?maj++:verses++}
+      /* 4.96 : le document versé est repéré par l’identifiant renvoyé à l’enregistrement (plus par son nom), sans recharger l’espace à chaque fichier */
+      if(r.ok){const d=(r.rows||[])[0];if(prev)prev.courant=false;etat[x.chemin]={sig,id:d&&d.id,lignee:d&&d.lignee};prev?maj++:verses++}
       else{etat[x.chemin]={sig,refus:(r.errs[0]||"").slice(0,200)};if(!/identique déjà présent/.test(r.errs[0]||""))refus++}
       await sySet("etat",k,etat)}
+    if(verses||maj){try{await gedSrvLoad(srv);gUse()}catch(e){}}
     cfg.derniere=new Date().toISOString();cfg.verses=(cfg.verses||0)+verses+maj;await sySet("dossiers",k,cfg);
     SY.msg=(verses||maj||refus)?`Synchronisé : ${verses} nouveau(x) document(s), ${maj} mise(s) à jour`+(refus?`, ${refus} refusé(s) (format ou sécurité)`:"")+".":"Synchronisé : aucun changement.";
     if(verses||maj){await gAfter();if(typeof ixLancer==="function")setTimeout(()=>ixLancer(true),1500)}
@@ -342,7 +344,7 @@ async function gedFavLoad(){
 }
 /* ---- Récents : derniers documents déposés ou modifiés dans les espaces accessibles ---- */
 async function gedRecLoad(){
-  const sb=gsb(),c="id,service_id,dossier,nom,mime,taille,sha256,chemin,version,lignee,courant,description,annee,cat,confidentiel,statut,gel,cree_par,cree_nom,cree_le,modifie_le,modifie_nom,stockage,ancien_format";
+  const sb=gsb(),c="id,service_id,dossier,nom,mime,taille,sha256,chemin,version,lignee,courant,description,annee,cat,confidentiel,statut,gel,cree_par,cree_nom,cree_le,modifie_le,modifie_nom,stockage,ancien_format,sha_verifie";
   try{const [a,b]=await Promise.all([gq(sb.from("ged_fichiers").select(c).eq("courant",true).neq("statut","corbeille").order("cree_le",{ascending:false}).limit(40)),gq(sb.from("ged_fichiers").select(c).eq("courant",true).neq("statut","corbeille").not("modifie_le","is",null).order("modifie_le",{ascending:false}).limit(40))]);
     const m=new Map();[...a,...b].forEach(f=>m.set(f.id,f));G.RC=[...m.values()].map(f=>({...f,_t:f.modifie_le&&f.modifie_le>f.cree_le?f.modifie_le:f.cree_le})).sort((x,y)=>x._t<y._t?1:-1).slice(0,40)}
   catch(e){G.RC=[];toast("Récents indisponibles : "+(e.message||e))}
@@ -384,7 +386,7 @@ async function gedZip(){
   const rel=id=>{const o=[];let d=G.D.find(x=>x.id===id),n=0;while(d&&d.id!==root&&n++<30){o.unshift(d.nom);d=G.D.find(x=>x.id===d.parent)}return o};
   const clean=x=>String(x||"").replace(/[\\/:*?"<>|]+/g,"_").trim()||"sans nom",seen=new Set(),items=[];let i=0;
   for(const f of fs){i++;toast("Préparation du ZIP : "+i+" / "+fs.length+"…");
-    const b=await gblob(f),dir=rel(f.dossier).map(clean);let nm=clean(f.nom),p=[...dir,nm].join("/"),k=2;
+    const b=await gblob(f,null,null,"telechargement"),dir=rel(f.dossier).map(clean);let nm=clean(f.nom),p=[...dir,nm].join("/"),k=2;
     while(seen.has(p.toLowerCase())){const m=nm.match(/^(.*?)(\.[^.]*)?$/);p=[...dir,m[1]+" ("+k+++")"+(m[2]||"")].join("/")}
     seen.add(p.toLowerCase());items.push({path:p,data:new Uint8Array(await b.arrayBuffer()),t:f.cree_le})}
   const z=gZipBuild(items);
@@ -419,8 +421,9 @@ function gedAccView(){
 function gedUsers(lst,nb,all){return lst.map(u=>`<button class="gu ${u.user_id===G.au?"on":""}" data-g="au" data-id="${esc(u.user_id)}"><b>${esc(gun(u))}</b><br><span class="mu">${esc(u.email||"")}</span><br><span class="b">${esc(GROLE[u.role]||u.role)}</span><span class="b ${all(u)||nb(u)?"ok":""}">${all(u)?"Tous les espaces":nb(u)?nb(u)+" accès":"Aucun accès"}</span></button>`).join("")||'<div class="vide"><span class="vdi" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg></span><div><div>Aucun compte ne correspond.</div></div></div>'}
 async function gedAccSet(kind,id,val){
   const sb=gsb(),t=kind==="dir"?"ged_acces_dir":"ged_acces",col=kind==="dir"?"direction_id":"service_id",u=G.au;if(!u)return;
-  await gq(sb.from(t).delete().eq("user_id",u).eq(col,id));
-  if(val)await gq(sb.from(t).insert({user_id:u,[col]:id,niveau:val}));
+  /* 4.96 : remplacement en une seule écriture (l’ancien accès n’est plus perdu si l’enregistrement échoue) */
+  if(val)await gq(sb.from(t).upsert({user_id:u,[col]:id,niveau:val},{onConflict:"user_id,"+col}));
+  else await gq(sb.from(t).delete().eq("user_id",u).eq(col,id));
   const L=kind==="dir"?G.accd:G.acc,i=L.findIndex(a=>a.user_id===u&&a[col]===id);if(i>=0)L.splice(i,1);if(val)L.push({user_id:u,[col]:id,niveau:val});
   toast(val?"Accès enregistré.":"Accès retiré.");const y=window.scrollY;render();window.scrollTo(0,y);
 }
@@ -505,7 +508,7 @@ function gedRepPdf(){
     sections:[{titre:"Synthèse par direction et service",cols:[{w:235.28},{w:60,al:"r"},{w:70,al:"r"},{w:70,al:"r"},{w:80,al:"r"}],head:["Direction › Service","Documents","Déposés","Modifiés","Volume"],rows:C.syn.map(x=>[(x.s.direction||"–")+" › "+x.s.nom,String(x.n),String(x.dep),String(x.mod),gsz(x.sz)])},
       {titre:(R.tous?"Tous les documents":"Documents déposés ou modifiés pendant la période")+" ("+C.list.length+")",cols:[{w:22,al:"r"},{w:150},{w:110},{w:150},{w:83.28}],head:["N°","Document","Déposé (date · par)","Dernière modification (date · par · action)","État"],rows},
       secJ],
-    note:"Rapport établi à partir du journal de la GED, tenu par le serveur et non modifiable. Les consultations et téléchargements sont enregistrés par l’application.",sign:["Établi par","Chef du Service Archivage"]});
+    note:"Rapport établi à partir du journal de la GED, tenu par le serveur et non modifiable. Les consultations et téléchargements sont enregistrés par le serveur au moment où il délivre le document.",sign:["Établi par","Chef du Service Archivage"]});
   pdfDialog("Rapport de la GED","GED_rapport_"+C.per.ref+".pdf",blob,"GED – rapport "+C.per.label,"Rapport d’activité de la GED : "+C.per.label+".");
 }
 /* ---- dialogues ---- */
@@ -648,7 +651,7 @@ async function gScan(name,buf){
 async function gedUpload(items,meta,prev){
   window.__envoi=true;try{return await gedUpload0(items,meta,prev)}finally{window.__envoi=false}}
 async function gedUpload0(items,meta,prev){
-  const sb=gsb(),out=$("#g_prog"),errs=[],dirs={};let ok=0,skip=0,anc=0;
+  const sb=gsb(),out=$("#g_prog"),errs=[],dirs={},rows=[];let ok=0,skip=0,anc=0;
   items=items.filter(x=>{const n=x.f.name;if(x.rel.length&&(n.startsWith(".")||n.startsWith("~$")||/^(thumbs\.db|desktop\.ini)$/i.test(n))){skip++;return false}return true});
   for(let i=0;i<items.length;i++){
     const f=items[i].f,rel=items[i].rel,mime=GEXT[gext(f.name)],lab=(rel.length?rel.join("/")+"/":"")+f.name;
@@ -665,12 +668,12 @@ async function gedUpload0(items,meta,prev){
         for(const seg of rel){const nm=String(seg).replace(GBIDI,"").trim().slice(0,120);if(!nm)continue;key+="/"+nm.toLowerCase();if(!dirs[key])dirs[key]=await gFolder(dos,nm);dos=dirs[key]}
         const du=G.F.find(x=>x.sha256===sha&&x.statut!=="corbeille"&&x.courant);if(du){errs.push(lab+" : fichier identique déjà présent (« "+du.nom+" »)");continue}
         const path=await gEnvoiMorceaux(f,mime,G.srv,(pc,mo)=>say(`Envoi (${pc} %, ${mo} / ${Math.round(f.size/1048576)} Mo) — gardez ${gTel()?"l’application ouverte":"cet onglet ouvert"}`),say);
-        say("Contrôle de sécurité par le serveur…");const vr=await gR2("verifier",{chemin:path,mime,taille:f.size,nom:f.name});if(vr&&vr.ancien)anc++;
+        say("Contrôle de sécurité par le serveur…");const vr=await gR2("verifier",{chemin:path,mime,taille:f.size,nom:f.name,sha256:sha});if(vr&&vr.ancien)anc++;
         const row={stockage:"r2",service_id:G.srv,dossier:dos||null,nom:f.name,mime,taille:f.size,sha256:sha,chemin:path,description:meta.description||"",annee:meta.annee||null,cat:meta.cat||"",confidentiel:!!meta.confidentiel};
         if(prev){row.lignee=prev.lignee;row.description=prev.description||"";row.annee=prev.annee||null;row.cat=prev.cat||"";row.confidentiel=!!prev.confidentiel}
-        const ins=await sb.from("ged_fichiers").insert(row);
+        const ins=await sb.from("ged_fichiers").insert(row).select(GCOLS);
         if(ins.error){try{await gR2("annuler",{chemin:path})}catch(e){}throw new Error(ins.error.message||"enregistrement refusé")}
-        G.F.push({sha256:sha,statut:"actif",courant:true,nom:f.name,lignee:"",version:1});ok++;
+        const nv=(ins.data||[])[0];if(nv){G.F.push(nv);rows.push(nv)}ok++;
       }catch(e){errs.push(lab+" : "+(e.message||e))}
       continue;
     }
@@ -687,16 +690,16 @@ async function gedUpload0(items,meta,prev){
       const up=await gPut(dep.url,new Blob([buf],{type:mime}),mime,pc=>{if(out)out.textContent=`Envoi ${i+1} / ${items.length} : ${lab} — ${pc} %`+(f.size>8388608?` (${Math.round(f.size/1048576)} Mo, gardez l’application ouverte)`:"")},t=>{if(out)out.textContent=`${i+1} / ${items.length} : ${lab} — ${t||"Connexion perdue : l’envoi reprendra automatiquement dès son retour"}`});
       if(!up.ok)throw new Error("envoi refusé par le stockage ("+up.status+")");
       if(out)out.textContent=`Contrôle de sécurité par le serveur ${i+1} / ${items.length} : ${lab}…`;
-      const vr=await gR2("verifier",{chemin:path,mime,taille:f.size,nom:f.name});if(vr&&vr.ancien)anc++;
+      const vr=await gR2("verifier",{chemin:path,mime,taille:f.size,nom:f.name,sha256:sha||""});if(vr&&vr.ancien)anc++;
       const row={stockage:"r2",service_id:G.srv,dossier:dos||null,nom:f.name,mime,taille:f.size,sha256:sha,chemin:path,description:meta.description||"",annee:meta.annee||null,cat:meta.cat||"",confidentiel:!!meta.confidentiel};
       if(prev){row.lignee=prev.lignee;row.description=prev.description||"";row.annee=prev.annee||null;row.cat=prev.cat||"";row.confidentiel=!!prev.confidentiel}
-      const ins=await sb.from("ged_fichiers").insert(row);
+      const ins=await sb.from("ged_fichiers").insert(row).select(GCOLS);
       if(ins.error){try{await gR2("annuler",{chemin:path})}catch(e){}throw new Error(ins.error.message||"enregistrement refusé")}
-      if(sha)G.F.push({sha256:sha,statut:"actif",courant:true,nom:f.name,lignee:"",version:1});
+      const nv=(ins.data||[])[0];if(nv){G.F.push(nv);rows.push(nv)}
       ok++;
     }catch(e){errs.push(lab+" : "+(e.message||e))}
   }
-  return {ok,errs,skip,anc,nd:Object.keys(dirs).length};
+  return {ok,errs,skip,anc,nd:Object.keys(dirs).length,rows};
 }
 /* lecture d'un dossier glissé sur la page (avec ses sous-dossiers) */
 async function gWalk(en,rel,out){
@@ -759,12 +762,12 @@ async function gEnvoiMorceaux(f,mime,srv,onp,info){
 }
 const GLOURD=200*1024*1024,gLourd=f=>(+f.taille||0)>GLOURD;
 /* Ouverture et téléchargement directs pour les gros fichiers (le navigateur lit le fichier lui-même, sans le charger dans la page) */
-async function gLienDirect(f,dl){const {url}=await gR2("lien",dl?{chemin:f.chemin,telecharger:f.nom}:{chemin:f.chemin});return url}
+async function gLienDirect(f,dl,usage){const {url}=await gR2("lien",dl?{chemin:f.chemin,telecharger:f.nom}:{chemin:f.chemin,usage:usage||"consultation"});return url}
 async function gedOuvrirLourd(f){toast("Préparation…");const url=await gLienDirect(f,false);gj("consultation",f);
   gDlg(`<h2>${esc(f.nom)}</h2><p>Fichier volumineux (${gsz(+f.taille||0)}) : il s’ouvre dans un nouvel onglet, avec le lecteur de votre navigateur.</p><div class="acts"><button class="pri" id="g_lien_ouvrir">Ouvrir le document</button><button data-a="close">Fermer</button></div><p class="mu" style="font-size:12px">Le lien est valable 5 minutes.</p>`);
   const b=document.getElementById("g_lien_ouvrir");if(b)b.onclick=()=>{window.open(url,"_blank","noopener");const d=b.closest("dialog");if(d)d.close()}}
 async function gedTelechargerLourd(f){toast("Préparation du téléchargement…");const url=await gLienDirect(f,true);gj("telechargement",f);const a=document.createElement("a");a.href=url;a.rel="noopener";document.body.appendChild(a);a.click();a.remove();toast("Téléchargement lancé ("+gsz(+f.taille||0)+") : suivez-le dans votre navigateur.")}
-async function gedVerifierLourd(f){const url=await gLienDirect(f,false),r=await fetch(url,{cache:"no-store"});if(!r.ok||!r.body)throw new Error("fichier introuvable");
+async function gedVerifierLourd(f){const url=await gLienDirect(f,false,"verification"),r=await fetch(url,{cache:"no-store"});if(!r.ok||!r.body)throw new Error("fichier introuvable");
   const rd=r.body.getReader(),sh=new Sha256(),T=+f.taille||1;let n=0,last=-1;for(;;){const {done,value}=await rd.read();if(done)break;sh.update(value);n+=value.length;const pc=Math.floor(n/T*100);if(pc!==last&&pc%5===0){last=pc;toast("Vérification… "+pc+" %")}}
   return sh.hex()}
 /* Envoi direct vers le stockage avec suivi de la progression (les gros fichiers prennent plusieurs minutes en 4G) */
@@ -792,11 +795,12 @@ async function gR2(action,o){if(action==="lien"&&o&&G.AV&&(G.F||[]).some(x=>x.ch
 async function gLire(r,T,onp,mime){if(!onp||!r.body)return await r.blob();T=+r.headers.get("content-length")||T||0;
   const rd=r.body.getReader(),parts=[];let n=0,last=-1;for(;;){const {done,value}=await rd.read();if(done)break;parts.push(value);n+=value.length;const pc=T?Math.min(99,Math.floor(n/T*100)):-1;if(pc!==last){last=pc;onp(pc,n,T)}}
   return new Blob(parts,{type:mime||r.headers.get("content-type")||""})}
-async function gblob(f,onp,sig){
-  if(f.stockage!=="supabase"){try{const {url}=await gR2("lien",{chemin:f.chemin});const r=await fetch(url,{cache:"no-store",signal:sig});if(r.ok)return await gLire(r,+f.taille,onp);if(f.stockage==="r2")throw new Error("fichier introuvable ("+r.status+")")}catch(e){if(f.stockage==="r2")throw e}}
+async function gblob(f,onp,sig,usage){
+  if(f.stockage!=="supabase"){try{const {url}=await gR2("lien",{chemin:f.chemin,usage:usage||"consultation"});const r=await fetch(url,{cache:"no-store",signal:sig});if(r.ok)return await gLire(r,+f.taille,onp);if(f.stockage==="r2")throw new Error("fichier introuvable ("+r.status+")")}catch(e){if(f.stockage==="r2")throw e}}
   const {data,error}=await gsb().storage.from("ged").download(f.chemin);if(error||!data)throw new Error((error&&error.message)||"fichier introuvable");return data}
 function gj0(action,detail){try{console.warn("GED – dépôt refusé :",detail)}catch(e){}}
-function gj(action,f,detail){try{gsb().from("ged_journal").insert({action,service_id:f.service_id,fichier:f.id,detail:detail||f.nom}).then(()=>{},()=>{})}catch(e){}}
+/* 4.96 : pour les fichiers du stockage R2, consultations et téléchargements sont inscrits par le serveur au moment où il délivre le lien */
+function gj(action,f,detail){if((action==="consultation"||action==="telechargement")&&f&&f.stockage!=="supabase")return;try{gsb().from("ged_journal").insert({action,service_id:f.service_id,fichier:f.id,detail:detail||f.nom}).then(()=>{},()=>{})}catch(e){}}
 /* ---- conversion en PDF ---- */
 async function gUnzip(buf,want){
   const u=new Uint8Array(buf),dv=new DataView(buf),td=new TextDecoder(),out={};let e=u.length-22;while(e>=0&&dv.getUint32(e,true)!==0x06054b50)e--;if(e<0)throw new Error("fichier illisible");
@@ -822,8 +826,8 @@ async function gImgPdf(b){
   const xr=len;push("xref\n0 6\n0000000000 65535 f \n");for(let i=1;i<6;i++)push(String(off[i]).padStart(10,"0")+" 00000 n \n");push(`trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${xr}\n%%EOF`);
   const s3=out.join(""),u8=new Uint8Array(s3.length);for(let i=0;i<s3.length;i++)u8[i]=s3.charCodeAt(i)&255;return new Blob([u8],{type:"application/pdf"});
 }
-async function gPdfOf(f,b){
-  b=b||await gblob(f);const k=gkind(f),e=gext(f.nom),fn=f.nom.replace(/\.[a-z0-9]+$/i,"")+".pdf";
+async function gPdfOf(f,b,usage){
+  b=b||await gblob(f,null,null,usage||"consultation");const k=gkind(f),e=gext(f.nom),fn=f.nom.replace(/\.[a-z0-9]+$/i,"")+".pdf";
   if(k==="PDF")return {blob:new Blob([b],{type:"application/pdf"}),fn:f.nom,same:true};
   if(k==="IMG")return {blob:await gImgPdf(b),fn};
   let note="";const sections=[];
@@ -855,7 +859,7 @@ async function gPrepDl(f){
   const ac=new AbortController();
   gDlg(`<h2>${esc(f.nom)}</h2><div id="g_ld" style="padding:14px 4px" role="status" aria-live="polite"><div class="mu" id="g_ldt">Préparation du téléchargement…</div><progress id="g_ldp" max="100" style="width:100%;margin-top:8px"></progress><p class="mu" style="font-size:12px;margin-top:8px">${f.taille?"Taille : "+gsz(+f.taille)+". ":""}Le fichier est d’abord récupéré en entier, puis vous choisirez où l’enregistrer.</p></div><div class="acts"><button data-a="close">Annuler</button></div>`);
   const dl=$("#dlg"),onC=()=>{if(dl.open)return;ac.abort();dl.removeEventListener("close",onC)};dl.addEventListener("close",onC);
-  try{const b=await gblob(f,(pc,n,T)=>{const t=$("#g_ldt"),p=$("#g_ldp");if(t)t.textContent=pc>=0?`Téléchargement… ${pc} % (${gsz(n)} / ${gsz(T)})`:`Téléchargement… ${gsz(n)}`;if(p&&pc>=0)p.value=pc},ac.signal);
+  try{const b=await gblob(f,(pc,n,T)=>{const t=$("#g_ldt"),p=$("#g_ldp");if(t)t.textContent=pc>=0?`Téléchargement… ${pc} % (${gsz(n)} / ${gsz(T)})`:`Téléchargement… ${gsz(n)}`;if(p&&pc>=0)p.value=pc},ac.signal,"telechargement");
     if(ac.signal.aborted||!dl.open||!$("#g_ld"))return null;const p=$("#g_ldp");if(p)p.value=100;return b}
   catch(x){if(ac.signal.aborted)return null;const t=$("#g_ldt");if(t){t.textContent="Téléchargement impossible : "+(x.message||x);t.classList.remove("mu")}const p=$("#g_ldp");if(p)p.remove();return null}
 }
@@ -868,9 +872,9 @@ async function gVerifDlg(f){
   const maj=(pc,n,T)=>{const t=$("#g_vft"),p=$("#g_vfp");if(t)t.textContent=pc>=0?`Lecture… ${pc} % (${gsz(n)} / ${gsz(T)})`:`Lecture… ${gsz(n)}`;if(p&&pc>=0)p.value=pc};
   let h="";
   try{
-    if(f.stockage!=="supabase"){const {url}=await gR2("lien",{chemin:f.chemin}),r=await fetch(url,{cache:"no-store",signal:ac.signal});if(!r.ok||!r.body)throw new Error("fichier introuvable ("+r.status+")");
+    if(f.stockage!=="supabase"){const {url}=await gR2("lien",{chemin:f.chemin,usage:"verification"}),r=await fetch(url,{cache:"no-store",signal:ac.signal});if(!r.ok||!r.body)throw new Error("fichier introuvable ("+r.status+")");
       const rd=r.body.getReader(),sh=new Sha256(),T=+f.taille||0;let n=0;for(;;){const {done,value}=await rd.read();if(done)break;sh.update(value);n+=value.length;maj(T?Math.min(99,Math.floor(n/T*100)):-1,n,T)}h=sh.hex()}
-    else{const b=await gblob(f,maj,ac.signal);h=await gsha(await b.arrayBuffer())}
+    else{const b=await gblob(f,maj,ac.signal,"verification");h=await gsha(await b.arrayBuffer())}
   }catch(x){if(ac.signal.aborted)return;const t=$("#g_vft");if(t){t.textContent="Vérification impossible : "+(x.message||x);t.classList.remove("mu")}const p=$("#g_vfp");if(p)p.remove();const c=$("#g_vfx");if(c)c.textContent="Fermer";return}
   if(ac.signal.aborted||!dl.open||!$("#g_vf"))return;
   const ok=h===f.sha256;gj("verification",f,f.nom+" · "+(ok?"conforme":"NON CONFORME"));
@@ -895,14 +899,14 @@ function gPdfLib(){
 }
 /* Lecture page par page : seuls les morceaux nécessaires à la page affichée sont téléchargés (Range HTTP).
    La première page s'affiche sans attendre le fichier entier, même pour plusieurs centaines de Mo. */
-async function gRangeDoc(L,f,url,onp){
+async function gRangeDoc(L,f,url,onp,usage){
   const T=+f.taille,C=65536,NC=Math.ceil(T/C),M=new Map();let lu=0,neuf=false,act=0;const fileQ=[];
   // un seul téléchargement à la fois par morceau, 6 lectures simultanées au plus
   const slot=()=>act<6?(act++,Promise.resolve()):new Promise(z=>fileQ.push(z)),libre=()=>{const z=fileQ.shift();z?z():act--};
   const fetchR=async(a,b)=>{await slot();try{if(mort)throw new Error("fermé");for(let i=0;;i++){try{const r=await fetch(url,{headers:{Range:`bytes=${a}-${b-1}`},cache:"no-store"});
       if(r.status===206)return new Uint8Array(await r.arrayBuffer());
       if(r.status===200)return new Uint8Array(await r.arrayBuffer()).subarray(a,b);
-      if((r.status===403||r.status===400)&&!neuf){neuf=true;url=(await gR2("lien",{chemin:f.chemin,lecture:true})).url;continue}
+      if((r.status===403||r.status===400)&&!neuf){neuf=true;url=(await gR2("lien",{chemin:f.chemin,lecture:true,usage:usage||"consultation"})).url;continue}
       throw new Error("lecture refusée ("+r.status+")")}catch(e){if(i>=3)throw e;await new Promise(z=>setTimeout(z,600*(i+1)))}}}finally{libre()}};
   const tr=new L.PDFDataRangeTransport(T,null);
   // morceaux c0..c1-1 lus en une requête et transmis au lecteur
@@ -1022,23 +1026,24 @@ async function gedOpen(f){
   catch(x){if(ac.signal.aborted)return;const t=$("#g_ldt");if(t){t.textContent="Ouverture impossible : "+(x.message||x);t.classList.remove("mu")}const p=$("#g_ldp");if(p)p.remove();throw x}
   if(ac.signal.aborted||!dl.open||!$("#g_ld"))return;
   gj("consultation",f);let body;
-  let pv=null;const fr=bl=>{if(gMob()){pv=bl;return '<div id="gpvw"></div>'}return `<iframe title="Aperçu" src="${URL.createObjectURL(bl)}#toolbar=0&navpanes=0" style="width:100%;height:68vh;border:0;border-radius:10px;background:#fff"></iframe>`};
+  let pv=null;const urls=[],ou=bl=>{const u=URL.createObjectURL(bl);urls.push(u);return u};const fr=bl=>{if(gMob()){pv=bl;return '<div id="gpvw"></div>'}return `<iframe title="Aperçu" src="${ou(bl)}#toolbar=0&navpanes=0" style="width:100%;height:68vh;border:0;border-radius:10px;background:#fff"></iframe>`};
   if(k==="PDF")body=fr(new Blob([b],{type:"application/pdf"}));
-  else if(k==="IMG")body=`<img alt="" src="${URL.createObjectURL(b)}" style="max-width:100%;border-radius:10px">`;
+  else if(k==="IMG")body=`<img alt="" src="${ou(b)}" style="max-width:100%;border-radius:10px">`;
   else if(e==="txt"||e==="csv")body=`<pre style="white-space:pre-wrap;max-height:60vh;overflow:auto;background:var(--cd);padding:10px;border-radius:10px">${esc((await b.text()).slice(0,200000))}</pre>`;
   else{try{const r=await gPdfOf(f,b);body='<div class="mu" style="margin-bottom:6px">Aperçu du contenu, sans la mise en page d’origine. Téléchargez le fichier pour l’ouvrir dans Word, Excel ou PowerPoint.</div>'+fr(r.blob)}catch(x){body=`<p class="mu">Aperçu non disponible (${esc(x.message||x)}). Téléchargez le fichier pour l’ouvrir.</p>`}}
   gDlg(`<h2>${esc(f.nom)}</h2>${body}${acts}`,true);gProteger(f);
+  if(urls.length)$("#dlg").addEventListener("close",()=>urls.forEach(u=>URL.revokeObjectURL(u)),{once:true});   /* 4.96 : mémoire libérée à la fermeture */
   if(pv)gPdfView(document.getElementById("gpvw"),pv);
 }
 function gedDet(f){
   const vs=G.F.filter(x=>x.lignee===f.lignee).sort((a,b)=>b.version-a.version),c=cal(f.cat),fn=gfin(f),lock=gLock(f),ed=gM()&&!lock&&f.courant&&f.statut!=="corbeille",i=ginfo(f);
   const r=(k,v)=>v?`<tr><td class="mu" style="padding:3px 8px 3px 0;vertical-align:top;white-space:nowrap">${k}</td><td style="word-break:break-word">${v}</td></tr>`:"";
-  gDlg(`<h2>${esc(f.nom)}</h2><div>${f.statut==="archive"?'<span class="b ok">Archive</span>':'<span class="b">Document actif</span>'}${f.confidentiel?'<span class="b er">Confidentiel</span>':""}${f.ancien_format?'<span class="b wa">Ancien format Office</span>':""}${gAvB(f)}${f.gel?'<span class="b wa">Gelé (litige ou audit)</span>':""}</div>
+  gDlg(`<h2>${esc(f.nom)}</h2><div>${f.statut==="archive"?'<span class="b ok">Archive</span>':'<span class="b">Document actif</span>'}${f.confidentiel?'<span class="b er">Confidentiel</span>':""}${gAvB(f)}${f.gel?'<span class="b wa">Gelé (litige ou audit)</span>':""}</div>
   ${f.ancien_format?'<div class="mu" style="margin-top:8px;padding:8px 10px;border-radius:8px;background:color-mix(in srgb,#c2410c 10%,transparent)"><b>Ancien format Office (.doc, .xls, .ppt).</b> Ce type de fichier peut cacher des macros : à l’ouverture dans Word, Excel ou PowerPoint, <b>n’activez jamais les macros ni le « contenu »</b>. Si possible, enregistrez-le au format récent (.docx, .xlsx, .pptx) ou en PDF.</div>':""}<table style="margin-top:8px;width:100%">${r("Espace",esc(gsrv(f.service_id).nom))}${r("Dossier",esc(gpath(f.dossier).map(d=>d.nom).join(" › ")||"Racine"))}${r("Description",esc(f.description))}${r("Année",f.annee||"")}
   ${r("Conservation",c?esc(c[0]+" – "+c[1])+" · "+(c[2]?c[2]+" ans":"sans limite")+" · "+esc(SORT[c[3]]||"")+(fn?" · fin "+fn:""):"Non classé")}
   ${r("Déposé",gdt(i.dep.t)+(i.dep.nom?" par <b>"+esc(i.dep.nom)+"</b>":""))}${r("Dernière modification",i.mod?gdt(i.mod.t)+(i.mod.nom?" par <b>"+esc(i.mod.nom)+"</b>":"")+(i.mod.a==="nouvelle_version"?" (nouvelle version)":""):"Aucune depuis le dépôt")}
   ${r("Version","v"+f.version+(f.courant?" (en cours)":" (ancienne)"))}${r("Taille",gsz(f.taille))}
-  ${r("Empreinte SHA-256",f.sha256?`<code style="font-size:11px">${esc(f.sha256)}</code>`:"Non calculée")}</table>
+  ${r("Empreinte SHA-256",f.sha256?`<code style="font-size:11px">${esc(f.sha256)}</code><br><span class="mu" style="font-size:12px">${f.sha_verifie?"Recalculée par le serveur au dépôt.":"Calculée par l’appareil du déposant"+(+f.taille>67108864?" (fichier de plus de 64 Mo).":" (dépôt antérieur au contrôle du serveur).")}</span>`:"Non calculée")}</table>
   ${vs.length>1?`<h3 style="margin-top:10px">Versions (${vs.length})</h3>${vs.map(v=>`<div class="card top" style="margin:4px 0"><div><b>v${v.version}</b> <span class="mu">${gdt(v.cree_le)}${v.cree_nom?" · "+esc(v.cree_nom):""} · ${gsz(v.taille)}</span></div><div><button class="sm" data-g="open" data-id="${esc(v.id)}">Ouvrir</button></div></div>`).join("")}`:""}
   <div id="g_pdfa"></div><div id="g_hist"></div>
   <div class="acts"><button class="pri" data-g="open" data-id="${esc(f.id)}">Ouvrir</button><button data-g="dl" data-id="${esc(f.id)}">Télécharger</button>${gkind(f)==="PDF"?"":`<button data-g="pdf" data-id="${esc(f.id)}">Télécharger en PDF</button>`}<button data-g="verif" data-id="${esc(f.id)}">Vérifier l’intégrité</button>
@@ -1109,7 +1114,7 @@ async function gedAct(g,id){
   if(g==="pdf"&&gLourd(f))return toast("Copie PDF non proposée au-delà de 200 Mo : utilisez « Télécharger ».");
   
   if(g==="dl"){const b=await gPrepDl(f);if(!b)return;gj("telechargement",f);if(!gTel()){const d=$("#dlg");if(d&&d.open)d.close()}return gOffer(new Blob([b],{type:f.mime||b.type}),f.nom,"Télécharger le document")}
-  if(g==="pdf"){toast("Préparation du PDF…");let r;try{r=await gPdfOf(f)}catch(x){return toast("PDF impossible : "+(x.message||x))}gj("telechargement",f,f.nom+" (copie PDF)");return pdfDialog("PDF du document",r.fn,r.blob,f.nom,"Document issu de la GED : "+f.nom)}
+  if(g==="pdf"){toast("Préparation du PDF…");let r;try{r=await gPdfOf(f,null,"telechargement")}catch(x){return toast("PDF impossible : "+(x.message||x))}gj("telechargement",f,f.nom+" (copie PDF)");return pdfDialog("PDF du document",r.fn,r.blob,f.nom,"Document issu de la GED : "+f.nom)}
   if(g==="det")return gedDet(f);
   if(g==="hist")return gedHist(id);
   if(g==="edit")return gedEditDlg(f);
@@ -1122,7 +1127,8 @@ async function gedAct(g,id){
   if(g==="unarch"){if(!await ask("Retirer « "+f.nom+" » des archives ?","Confirmer"))return;return upd({statut:"actif"},"Document retiré des archives.")}
   if(g==="gel")return upd({gel:!f.gel},f.gel?"Gel levé.":"Document gelé : aucune suppression possible.");
   if(g==="purge"){if(!await ask("Supprimer définitivement « "+f.nom+" » (v"+f.version+") ? Cette action est irréversible et reste inscrite au journal.","Supprimer définitivement"))return;
-    await gq(sb.from("ged_fichiers").delete().eq("id",id));try{if(f.stockage==="r2")await gR2("supprimer",{chemin:f.chemin});else await sb.storage.from("ged").remove([f.chemin])}catch(e){}toast("Document supprimé définitivement.");return gAfter()}
+    /* 4.96 : suppression faite par le serveur (fiche, fichier du stockage et copie de secours, avec reprise) ; un reste éventuel est signalé */
+    const r=await gR2("purger",{fichier_id:id});toast(r&&r.stockage===false?"Document supprimé de la GED. Le fichier sera effacé du stockage lors du nettoyage de cette nuit.":"Document supprimé définitivement.");return gAfter()}
   if(g==="pdfa_mk"){if(!f)return;const ok=await gPdfAMake(f);if(ok)gPdfAInfo(f);return}
   if(g==="pdfa_dl"){if(!f)return;try{toast("Préparation…");const {url}=await gR2("lien_pdfa",{fichier_id:f.id});const r=await fetch(url,{cache:"no-store"});if(!r.ok)throw new Error("copie introuvable");return gOffer(new Blob([await r.blob()],{type:"application/pdf"}),f.nom.replace(/\.[^.]+$/,"")+" (PDF-A).pdf")}catch(e){return toast(e.message||String(e))}}
   if(g==="verif")return gVerifDlg(f);
@@ -1172,7 +1178,6 @@ document.addEventListener("click",async e=>{
   else if(a==="fiche")openFiche(v);else if(a==="flend"){$("#dlg").close();openLend(v)}else if(a==="fedit"){$("#dlg").close();openDoc(v)}else if(a==="lab1"){const d=docs.find(x=>x.id===v);if(d)genLabels([d])}else if(a==="labs")openLabs();else if(a==="dolabs")genLabels(labSel());else if(a==="xpv")expPV(v);else if(a==="xall")expAll();else if(a==="rall")openRest();else if(a==="dorest")doRest();
   else if(a==="invpdf")invPdf();else if(a==="backup")backupXls();else if(a==="exp")exportXls();else if(a==="bag")bagExport();else if(a==="saveagain"){const vals=Object.fromEntries(["direction","service","annee","mois","type","cat","empl","mots"].map(k=>[k,($("#f_"+k)||{}).value]));await saveDoc("");if(!$("#dlg").open){openDoc();for(const k in vals){const e=$("#f_"+k);if(e&&vals[k]!==undefined)e.value=vals[k]}toast("Enregistré. Saisissez l’entrée suivante.")}}
   else if(a==="dup"){const d=docs.find(x=>x.id===v);if(d){openDoc();for(const k of["direction","service","annee","mois","type","cat","empl","mots"]){const e=$("#f_"+k);if(e&&d[k]!==undefined&&d[k]!==null)e.value=d[k]}toast("Entrée copiée : modifiez l’intitulé puis enregistrez.")}}
-  else if(a==="fopen"){fcur=v||"";fq="";render()}else if(a==="fnew")ficNewFolder();else if(a==="fren")ficRename(v,b.dataset.k);else if(a==="fdeld")ficDelFolder(v);else if(a==="fdelf")ficDelFile(v);else if(a==="fdl")ficDl(v);else if(a==="fmove")ficMove(v);else if(a==="fmovedo")ficMoveDo(v);
   else if(a==="rexph")expRepHtml();else if(a==="odir")orgAddDir();else if(a==="osrv")orgAddSrv(v);else if(a==="pvgo"){tab="pret";pv="cours";renderNow();window.scrollTo(0,0)}else if(a==="oloclist")expRepHtml(repEmpl(v));else if(a==="mloc")openMoveLoc(v);else if(a==="mlocsave")moveLocSave(v);else if(a==="oloc")openCompLoc(v);
   else if(a==="pvw"){pv=v||"";render()}else if(a==="pvprint")expRepHtml(repPrets());else if(a==="oren")orgRename(v,b.dataset.s);else if(a==="otr")orgTransfer(v,b.dataset.s);else if(a==="otrgo")orgTransferGo(v,b.dataset.s);else if(a==="osdel")orgDel("services",v);else if(a==="oddel")orgDel("directions",v);else if(a==="qdir")qDir();else if(a==="qsrv")qSrv();
   else if(a==="cotes")assignCotes();else if(a==="comp")openComp();else if(a==="compdo")compDo();
@@ -1183,14 +1188,14 @@ document.addEventListener("click",async e=>{
   else if(a==="rcnew")rcNew();else if(a==="rcvdem"){$("#dlg").close();openDem();setTimeout(()=>{const q=$("#f_dq");if(q)q.focus()},60)}else if(a==="rcdepuis"){const q=(v||(($("#f_dq")||{}).value)||"").trim(),o=(($("#f_objet")||{}).value||"").trim();if($("#dlg").open)$("#dlg").close();rcNew();setTimeout(()=>{const t=$("#rc_t");if(t&&q){t.value=q;t.dispatchEvent(new Event("input"))}const m=$("#rc_m");if(m&&o)m.value=o.slice(0,300)},80)}else if(a==="rcpub")rcPub();else if(a==="rcopen")rcOpen(v);else if(a==="rclist")rcListe();else if(a==="rcrep")rcRep();else if(a==="rcclos")rcClos(v,b.dataset.k);else if(a==="rcaussi")rcAussi(v);
   else if(a==="rcged")rcGed(v,1);else if(a==="rcdl")rcDl(v);else if(a==="rcacc")rcAcc(b.dataset.k,v);else if(a==="accok")accTraiter(v,true);else if(a==="accko")accTraiter(v,false);else if(a==="accret")accRetirer(v);else if(a==="acfil"){AC.fil=v;const o=$("#acbox");if(o)o.innerHTML=acCorps()}else if(a==="rcfiche")rcFiche(v,1);else if(a==="rcdem")rcDem(v);else if(a==="rcpick")rcPick(b.dataset.k,v,b.dataset.n);else if(a==="rclier")rcLier(v);else if(a==="rcunpick"){RC.pick=null;const o=$("#rc_pk");if(o)o.textContent="Aucun document joint."}else if(a==="rcfil"){RC.fil=v;const o=$("#rclist");if(o)o.innerHTML=rcListeCorps()}
   else if(a==="sgopen")openSugg();else if(a==="sgsend")sgSend();else if(a==="sgset")sgSet(v,b.dataset.k);else if(a==="sgfil"){SG.fil=v;const o=$("#sgbox");if(o)o.innerHTML=sgCorps()}
-  else if(a==="aide")openAide();else if(a==="mainton")maintRegler(true);else if(a==="maintoff")maintRegler(false);else if(a==="install")instDirect();else if(a==="diag"){if(window.diagOpen)window.diagOpen()}else if(a==="tour"){if(window.tourOpen)window.tourOpen()}else if(a==="chk")chkList(v);else if(a==="yr"){Object.assign(f,{q:"",dir:"",an:String(v),typ:"",s:"",st:""});if("srv" in f)f.srv="";lim=LIM0;tab="inv";render();window.scrollTo(0,0)}else if(a==="bkdl")bkDl(v);else if(a==="bkrs")bkRestore(v);
+  else if(a==="aide")openAide();else if(a==="mainton")maintRegler(true);else if(a==="maintoff")maintRegler(false);else if(a==="install")instDirect();else if(a==="diag"){if(window.diagOpen)window.diagOpen()}else if(a==="tour"){if(window.tourOpen)window.tourOpen()}else if(a==="chk")chkList(v);else if(a==="yr"){Object.assign(f,{q:"",dir:"",an:String(v),typ:"",s:"",st:""});if("srv" in f)f.srv="";lim=LIM0;tab="inv";render();window.scrollTo(0,0)}
   else if(a==="cltog")clToggle();else if(a==="cptdel")cptDel(v);else if(a==="insok")inscAccepter(v);else if(a==="pushon")pushOn(b);else if(a==="pushoff")pushOff(b);else if(a==="pushtest")pushTest(b);else if(a==="insno")inscRefuser(v);else if(a==="insgo")inscGo(v,b);else if(a==="insnogo")inscNoGo(v,b);else if(a==="sactrl")saCtrl();else if(a==="saveille")saVeille();else if(a==="sarest")saRest();else if(a==="cptgo")cptGo(v,b);else if(a==="pvverif")pvVerif();else if(a==="dem")openDem();else if(a==="ctlscan")ctlScan(v);else if(a==="ctlabs")ctlAbsents(v);else if(a==="rmsave")rmSave();else if(a==="rmapercu")rmApercu();else if(a==="prmore"){if(v==="o")PRO+=80;else PRL+=60;const l=$("#plst");if(l){const y=scrollY;l.innerHTML=pbody();scrollTo(0,y)}}else if(a==="demcopie")openDemCopie();else if(a==="savedemcopie")saveDemCopie();else if(a==="fdem"){const d=docs.find(x=>x.id===v);openDem();if(d){DS.set(d.id,d.intitule+" ("+d.annee+")");dsSel();fillDocs()}}else if(a==="savedem")saveDem();else if(a==="dtr")treatDem(v);else if(a==="dcs")demCancelSortie(v);
   else if(a==="dval"){const x=demandes.find(y=>y.id===v);if(!demCanVal(x))return toast("Cette demande relève d’un autre valideur : "+(DATT[demCirc(x||{})]||"responsable")+".");
     if(demExcReq(x)){const m=((await askText("Validation exceptionnelle par le Service Archivage. Motif obligatoire (ex. responsable absent, demande d’un directeur) :"))||"").trim();if(!m)return;if(m.length<5)return toast("Motif trop court : 5 caractères au moins.");
       db.doc("demandes/"+v).update({statut:"validee",motifException:m}).then(()=>jr("Demande validée par exception",(x&&x.docLabel)+" · motif : "+m)).catch(fail)}
     else db.doc("demandes/"+v).update({statut:"validee"}).then(()=>jr("Demande validée",x&&x.docLabel)).catch(fail)}
   else if(a==="dref"){if(!demCanVal(demandes.find(y=>y.id===v)))return toast("Cette demande relève d’un autre valideur.");const m=await askText("Motif du refus ?");if(m){const x=demandes.find(y=>y.id===v);db.doc("demandes/"+v).update({statut:"refusee",motifRefus:m}).then(()=>jr("Demande refusée",(x&&x.docLabel)+" · "+m)).catch(fail)}}
-  else if(a==="newlist")newList();else if(a==="cxl")cancelList(v);else if(a==="apv")approve(v,b.dataset.k);else if(a==="sens")toggleSens(v);else if(a==="exec")openExec(v);else if(a==="doexec")doExec(v);
+  else if(a==="dxret")destRetirer(v);else if(a==="cxl")cancelList(v);else if(a==="apv")approve(v,b.dataset.k);else if(a==="sens")toggleSens(v);else if(a==="exec")openExec(v);else if(a==="doexec")doExec(v);
   else if(a==="addm")addMember(v);
   else if(a==="delm"&&await ask("Retirer cette personne de l’équipe ?"))db.doc("membres/"+v).delete().catch(fail);
   else if(a==="cutm"){const m=membres.find(x=>x.uid===v),moi=v===P.id,nm=clNom(m||{uid:v});
@@ -1209,12 +1214,12 @@ document.addEventListener("click",async e=>{
 });
 document.addEventListener("click",e=>{const b=e.target.closest("button[data-a]");if(!b)return;const n=Date.now();if(b.dataset.t&&n-b.dataset.t<800){e.stopImmediatePropagation();e.preventDefault();return}b.dataset.t=n},true);
 document.addEventListener("input",e=>{if(e.target.id==="iq")iaDraft=e.target.value});
-document.addEventListener("change",e=>{if(e.target.id==="ffile"&&e.target.files&&e.target.files.length)ficUpload([...e.target.files]);if(/^f_(cs|cy|cx|ce2|cl)$/.test(e.target.id))compPrev();if(e.target.id==="f_cdoc")copiePrev()});
+document.addEventListener("change",e=>{if(/^f_(cs|cy|cx|ce2|cl)$/.test(e.target.id))compPrev();if(e.target.id==="f_cdoc")copiePrev()});
 document.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.id==="qs"){f={q:e.target.value,dir:"",an:"",typ:"",s:""};lim=LIM0;tab="inv";renderNow();window.scrollTo(0,0)}});
 document.addEventListener("click",e=>{const t=e.target.closest&&e.target;if(!t)return;const u=t.closest("[data-cuser]");if(u){cDemPick(u.dataset.cuser);return}const c=t.closest("[data-cdoc]");if(c){cDocPick(c.dataset.cdoc);const p=$("#f_cpiece");if(p&&!p.value)p.focus();return}if(t.closest("[data-cdocx]")){$("#f_cdoc").value="";$("#c_dsel").innerHTML="";const q=$("#f_cq");q.style.display="";q.value="";q.focus();$("#cprev").innerHTML=""}});
 document.addEventListener("change",e=>{const t=e.target;if(!t)return;if(t.id==="f_ccan"||t.id==="f_csens")csCheck();if(t.id==="f_ccam"||t.id==="f_cfile"){csAjout(t.files,t.id==="f_ccam");t.value=""}});
 document.addEventListener("click",e=>{const t=e.target.closest&&e.target;if(!t)return;const r=t.closest("[data-csr]");if(r){const p=CSC.pages[+r.dataset.csr];if(p){p.rot=(p.rot+90)%360;csPaint()}return}const x=t.closest("[data-csd]");if(x){CSC.pages.splice(+x.dataset.csd,1);csPaint();return}if(t.closest("[data-csx]")){CSC.file=null;csPaint()}});
-document.addEventListener("input",e=>{if(e.target.id==="f_direction")srvList(e.target.value);if(e.target.id==="fq"){fq=e.target.value;$("#flist").innerHTML=ficList();return}if(/^f_(cs|cy|cx|ce2|cl)$/.test(e.target.id))return compPrev();if(e.target.id==="f_cq")return fillCopieDocs(e.target.value);if(e.target.id==="f_cdem"){delete e.target.dataset.uid;delete e.target.dataset.mail;CSC.u=null;csCheck();return cDemList(e.target.value)}if(e.target.id==="f_cmot"){CSC.mot=e.target.value;return}if(e.target.id==="f_dq")return fillDocs();if(e.target.id==="ps")return searchPeople(e.target.value);if(e.target.id==="pq"){pq=e.target.value;PRL=40;PRO=60;$("#plst").innerHTML=pbody();fillNames();return}if(e.target.id==="q"){f.q=e.target.value;lim=LIM0;clearTimeout(qT);qT=setTimeout(()=>{const l=$("#lst");if(l)l.innerHTML=listHTML()},docs.length>20000?220:70)}});
+document.addEventListener("input",e=>{if(e.target.id==="f_direction")srvList(e.target.value);if(/^f_(cs|cy|cx|ce2|cl)$/.test(e.target.id))return compPrev();if(e.target.id==="f_cq")return fillCopieDocs(e.target.value);if(e.target.id==="f_cdem"){delete e.target.dataset.uid;delete e.target.dataset.mail;CSC.u=null;csCheck();return cDemList(e.target.value)}if(e.target.id==="f_cmot"){CSC.mot=e.target.value;return}if(e.target.id==="f_dq")return fillDocs();if(e.target.id==="ps")return searchPeople(e.target.value);if(e.target.id==="pq"){pq=e.target.value;PRL=40;PRO=60;$("#plst").innerHTML=pbody();fillNames();return}if(e.target.id==="q"){f.q=e.target.value;lim=LIM0;clearTimeout(qT);qT=setTimeout(()=>{const l=$("#lst");if(l)l.innerHTML=listHTML()},docs.length>20000?220:70)}});
 document.addEventListener("click",e=>{const t=e.target.closest&&e.target.closest("[data-fsec]");if(!t)return;const x=document.getElementById("fsec");if(!x)return;x.hidden=!x.hidden;t.setAttribute("aria-expanded",String(!x.hidden));t.textContent=x.hidden?"Autres actions":"Moins d’actions";if(!x.hidden)try{x.scrollIntoView({block:"nearest",behavior:"smooth"})}catch(err){}});
 document.addEventListener("change",e=>{if(e.target.id==="f_ddir"){dsSrv();return fillDocs()}if(e.target.id==="f_dsrv"||e.target.id==="f_dan")return fillDocs();if(e.target.dataset&&e.target.dataset.dd){const id=e.target.dataset.dd,d=docs.find(z=>z.id===id);if(e.target.checked&&d)DS.set(id,d.intitule+" ("+d.annee+")");else DS.delete(id);return dsSel()}if(e.target.id==="xf")return readXls(e.target.files[0]);if(e.target.id==="rf")return readRest(e.target.files[0]);if(rptChange(e))return;const m={fs:"s",fd:"dir",fv:"srv",fa:"an",ft:"typ",fe:"st"}[e.target.id];if(m){f[m]=e.target.value;lim=LIM0;if(m==="dir"){f.srv="";render()}else $("#lst").innerHTML=listHTML()}});
 init();
