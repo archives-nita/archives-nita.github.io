@@ -1183,7 +1183,7 @@ async function cvOpen(jeton){
   <div id="cvw" class="cvw"></div>
   <div class="acts">${meta.lecture_seule?"":`<button class="pri" data-a="cvdl">Télécharger le PDF</button>`}<button data-a="close">Fermer</button></div>`;
   document.body.classList.add("cvon");{const w=$("#cvw");["contextmenu","dragstart","selectstart"].forEach(ev=>w.addEventListener(ev,e=>e.preventDefault()))}
-  try{const L=await gPdfLib(),pdf=await L.getDocument({data:bytes.slice(),isEvalSupported:false,enableXfa:false,standardFontDataUrl:PJ+"standard_fonts/",cMapUrl:PJ+"cmaps/",cMapPacked:true}).promise,w=$("#cvw");
+  try{const L=await gPdfLib(),pdf=await L.getDocument({data:bytes.slice(),isEvalSupported:false,enableXfa:false,standardFontDataUrl:PJ+"standard_fonts/",cMapUrl:PJ+"cmaps/",cMapPacked:true,wasmUrl:PJ+"wasm/",iccUrl:PJ+"iccs/"}).promise,w=$("#cvw");
     for(let i=1;i<=pdf.numPages;i++){const pg=await pdf.getPage(i),v0=pg.getViewport({scale:1}),W=Math.min(w.clientWidth||360,900),k=W/v0.width*Math.min(2,window.devicePixelRatio||1),vp=pg.getViewport({scale:k}),c=document.createElement("canvas");c.width=Math.round(vp.width);c.height=Math.round(vp.height);c.style.width="100%";c.className="cvp";
       const x=c.getContext("2d");await pg.render({canvasContext:x,viewport:vp}).promise;cvFiligrane(x,c.width,c.height,`${meta.nom||""} · ${quand} · NITA SA`);if(!$("#cvw"))return;w.appendChild(c)}
   }catch(e){const w=$("#cvw");if(w)w.innerHTML=`<p class="mu">Affichage impossible : ${esc(e&&e.message||e)}</p>`}

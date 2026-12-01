@@ -204,7 +204,7 @@ async function ixFichier(f,deja){
   if(k==="PDF"){
     const L=await gPdfLib();let doc;
     if(f.stockage==="r2"){const {url}=await gR2("lien",{chemin:f.chemin,lecture:true,usage:"index"});doc=await gRangeDoc(L,f,url,null,"index")}
-    else doc=await L.getDocument({data:new Uint8Array(await (await gblob(f,null,null,"index")).arrayBuffer()),isEvalSupported:false,enableXfa:false,standardFontDataUrl:PJ+"standard_fonts/",cMapUrl:PJ+"cmaps/",cMapPacked:true}).promise;
+    else doc=await L.getDocument({data:new Uint8Array(await (await gblob(f,null,null,"index")).arrayBuffer()),isEvalSupported:false,enableXfa:false,standardFontDataUrl:PJ+"standard_fonts/",cMapUrl:PJ+"cmaps/",cMapPacked:true,wasmUrl:PJ+"wasm/",iccUrl:PJ+"iccs/"}).promise;
     try{const N=doc.numPages;let meth=(deja&&deja.methode)||"texte",lot=[],plein=!!(deja&&deja.etat==="en_cours"&&deja.pages_faites>0);
       await ixSave(f,[],{pages_total:N,pages_faites:(deja&&deja.pages_faites)||0,etat:"en_cours",methode:meth});
       for(let p=((deja&&deja.pages_faites)||0)+1;p<=N;p++){
@@ -888,9 +888,10 @@ function gOffer(blob,fn,titre){
   G.pend={blob,fn};gDlg(`<h2>${esc(titre)}</h2><p>Le fichier est prêt : <b>${esc(fn)}</b> (${gsz(blob.size)}).</p><div class="acts"><button class="pri" data-g="save-go">Enregistrer ou partager</button><button data-a="close">Fermer</button></div><p class="mu" style="font-size:12px">Un menu s’ouvre : choisissez « Enregistrer dans Fichiers », ou une application (WhatsApp, e-mail…).</p>`);
 }
 /* ---- Lecteur PDF intégré (téléphones et tablettes) : pdf.js vérifié par empreinte, rendu page par page ----
-   4.79 : pdf.js 4.10.38 (version « legacy », compatible avec les anciens téléphones) ; faille CVE-2024-4367 corrigée
-   à la source, en plus de l'option isEvalSupported:false conservée. */
-const PJ="https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/",PJS="sha384-z/XbAtvhBXJoK+yvYimnFuTCF6/2wTCDSIFD09/HtIfwFtvDKOMdAe5Z3wOChkmW",PJW="sha384-vbNBYP03jHFPlgtK4qSXtazEmGfmpTWlSsfq9OiU20MroW/Q9TbaEXiM7PpeWg+6";let _pj=null;
+   4.79 : pdf.js 4.10.38 (version « legacy », compatible avec les anciens téléphones) ; faille CVE-2024-4367 corrigée à la source.
+   4.97 : pdf.js 6.5.438 (dernière version, toujours « legacy ») ; décodeurs d'images JPEG 2000 / JBIG2 et profils de couleur
+   chargés depuis le même dossier vérifié (wasmUrl, iccUrl). */
+const PJ="https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/",PJS="sha384-8Nzt4NtLKsO5Ksqwrdc+JzLh0297H8590bi0lcBPKcMRxReio/DNZsRsiBMZydqe",PJW="sha384-h2OX4gf3I6e1sZFfB/7wpAKzqaygzUba1e7GWT5x1gZqWrNDRIrSERQHlEFPSfu+";let _pj=null;
 const gMob=()=>matchMedia("(pointer:coarse)").matches||/iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
 function gPdfLib(){
   return _pj=_pj||new Promise((ok,ko)=>{if(window.pdfjsLib)return ok(window.pdfjsLib);const s=document.createElement("script");s.type="module";s.src=PJ+"legacy/build/pdf.min.mjs";s.integrity=PJS;s.crossOrigin="anonymous";s.referrerPolicy="no-referrer";s.onload=()=>window.pdfjsLib?ok(window.pdfjsLib):ko(new Error("lecteur PDF indisponible"));s.onerror=()=>ko(new Error("lecteur PDF indisponible : vérifiez la connexion"));document.head.appendChild(s)})
@@ -934,7 +935,7 @@ async function gRangeDoc(L,f,url,onp,usage){
     kids=[...km[1].matchAll(/(\d+)\s+\d+\s+R/g)].map(x=>off[+x[1]]).filter(x=>x!==undefined).slice(0,5000);
     for(const o of kids)want(o,Math.min(T,o+2048)).catch(()=>{});
   }catch(e){}})();
-  return L.getDocument({range:tr,length:T,rangeChunkSize:C,disableAutoFetch:true,disableStream:true,isEvalSupported:false,enableXfa:false,standardFontDataUrl:PJ+"standard_fonts/",cMapUrl:PJ+"cmaps/",cMapPacked:true}).promise;
+  return L.getDocument({range:tr,length:T,rangeChunkSize:C,disableAutoFetch:true,disableStream:true,isEvalSupported:false,enableXfa:false,standardFontDataUrl:PJ+"standard_fonts/",cMapUrl:PJ+"cmaps/",cMapPacked:true,wasmUrl:PJ+"wasm/",iccUrl:PJ+"iccs/"}).promise;
 }
 async function gPdfView(el,src){
   if(!el)return;el.innerHTML='<div class="gpv"><div class="mu" id="gpv_ld" style="padding:14px">Chargement du document…</div></div>';
@@ -942,7 +943,7 @@ async function gPdfView(el,src){
     const L=await gPdfLib(),en=!(src instanceof Blob);let info=null;
     const onp=(pc,n,T,e)=>{if(e){const m=el.querySelector("#gpv_net");if(m)m.textContent="Connexion interrompue : faites défiler pour réessayer";return}
       const t=`${gsz(n)} lus sur ${gsz(T)}`,m=el.querySelector("#gpv_net")||el.querySelector("#gpv_ld");if(m)m.textContent=info?t:"Chargement… "+t};
-    const doc=en?await gRangeDoc(L,src.f,src.url,onp):await L.getDocument({data:new Uint8Array(await src.arrayBuffer()),isEvalSupported:false,enableXfa:false,standardFontDataUrl:PJ+"standard_fonts/",cMapUrl:PJ+"cmaps/",cMapPacked:true}).promise;
+    const doc=en?await gRangeDoc(L,src.f,src.url,onp):await L.getDocument({data:new Uint8Array(await src.arrayBuffer()),isEvalSupported:false,enableXfa:false,standardFontDataUrl:PJ+"standard_fonts/",cMapUrl:PJ+"cmaps/",cMapPacked:true,wasmUrl:PJ+"wasm/",iccUrl:PJ+"iccs/"}).promise;
     info=1;const dl=el.closest("dialog");if(dl)dl.addEventListener("close",()=>{try{doc.destroy()}catch(e){}},{once:true});
     el.innerHTML=`<div class="gpvb"><span class="mu">${doc.numPages} page${doc.numPages>1?"s":""}</span>${en?'<span class="mu" id="gpv_net" style="font-size:12px;margin-left:6px"></span>':""}<span style="flex:1"></span><button class="sm" type="button" data-z="-" aria-label="Réduire">−</button><button class="sm" type="button" data-z="+" aria-label="Agrandir">+</button></div><div class="gpv" tabindex="0"></div>`;
     const box=el.querySelector(".gpv");let z=1,io=null;
@@ -973,7 +974,7 @@ async function gPdfABuild(f,prog){
     const bm=await createImageBitmap(blob),c=document.createElement("canvas");c.width=bm.width;c.height=bm.height;const x=c.getContext("2d",{alpha:false});x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);x.drawImage(bm,0,0);
     const sc=Math.min(595.28/c.width,841.89/c.height,72/150);await add(await gcv2jpg(c),c.width*sc,c.height*sc);
   }else{
-    const L=await gPdfLib(),doc=await L.getDocument({data:new Uint8Array(await blob.arrayBuffer()),isEvalSupported:false,enableXfa:false,standardFontDataUrl:PJ+"standard_fonts/",cMapUrl:PJ+"cmaps/",cMapPacked:true}).promise;
+    const L=await gPdfLib(),doc=await L.getDocument({data:new Uint8Array(await blob.arrayBuffer()),isEvalSupported:false,enableXfa:false,standardFontDataUrl:PJ+"standard_fonts/",cMapUrl:PJ+"cmaps/",cMapPacked:true,wasmUrl:PJ+"wasm/",iccUrl:PJ+"iccs/"}).promise;
     if(doc.numPages>500)throw new Error("Document trop long pour une conversion sur l’appareil (500 pages maximum).");
     for(let i=1;i<=doc.numPages;i++){if(prog)prog(i,doc.numPages);const pg=await doc.getPage(i),v0=pg.getViewport({scale:1}),v=pg.getViewport({scale:200/72}),c=document.createElement("canvas");
       c.width=Math.ceil(v.width);c.height=Math.ceil(v.height);const x=c.getContext("2d",{alpha:false});x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);
