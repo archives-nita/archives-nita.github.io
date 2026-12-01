@@ -33,7 +33,7 @@ try{
     if(vis("w"))acts.push(mk("Actions","pret","Sortie directe","Remettre un document à un agent",()=>fire("lend","w")));
     if(vis("w")&&typeof P!=="undefined"&&P.arch)acts.push(mk("Actions","rap","Reproduction (copie scannée)","Délivrer une copie numérique",()=>fire("copie","w")));
     else if(vis("rq"))acts.push(mk("Actions","rap","Demande de reproduction","Demander une copie scannée",()=>fire("demcopie","rq")));
-    if(window.PLATFORM_SB&&typeof P!=="undefined"&&!P.lect&&typeof rcNew==="function")acts.push(mk("Actions","isad","Je cherche un document introuvable","Publier une recherche pour les collègues et le Service Archivage",()=>rcNew()));
+    if(window.PLATFORM_SB&&typeof P!=="undefined"&&!P.lect&&!P.obs&&typeof rcNew==="function")acts.push(mk("Actions","isad","Je cherche un document introuvable","Publier une recherche pour les collègues et le Service Archivage",()=>rcNew()));
     const acct=document.getElementById("acct");
     if(acct&&getComputedStyle(acct).display!=="none"){acts.push(mk("Mon compte","team","Mon compte","Mot de passe, double vérification, notifications",()=>acct.click()));
       acts.push(mk("Mon compte","team","Mes appareils et connexions","Voir où mon compte est ouvert, déconnecter les autres appareils",()=>{acct.click();setTimeout(()=>{const h=document.getElementById("acc_devh");if(h)h.scrollIntoView({block:"start",behavior:"smooth"})},350)}))}

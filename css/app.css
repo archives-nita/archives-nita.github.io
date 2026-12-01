@@ -679,3 +679,5 @@ nav button[data-a="aide"]{margin-top:14px!important;position:relative}
 nav button[data-a="aide"]::before{content:"";position:absolute;left:10px;right:10px;top:-8px;border-top:1px solid var(--bd)}
 nav button[data-a="aide"],nav button#ninst{color:var(--mu);font-size:14px;min-height:38px}}
 
+/* 4.94 – Observateur : consultation seulement des recherches de documents (le serveur refuse aussi) */
+body.r-obs [data-a="rcdepuis"],body.r-obs [data-a="rcpub"],body.r-obs [data-a="rcrep"],body.r-obs [data-a="rcclos"],body.r-obs [data-a="rcaussi"],body.r-obs [data-a="rcacc"],body.r-obs [data-a="rclier"],body.r-obs [data-a="rcpick"]{display:none!important}

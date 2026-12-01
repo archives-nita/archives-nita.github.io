@@ -24,7 +24,7 @@ async function releve(root, mobile) {
   for (const mobile of [false, true]) {
     const app = mobile ? 'téléphone' : 'ordinateur';
     const n = await releve(root, mobile);
-    ok(/4\.93$/.test(n.info.ver), app + ' : version 4.93 chargée');
+    ok(/4\.9\d$/.test(n.info.ver), app + ' : version 4.9x chargée');
     ok(n.info.integres === 0, app + ' : aucun script intégré dans la page');
     ok(n.files.length === 8 && ['css/app.css', 'js/demarrage.js', 'js/ecran.js', 'js/noyau.js', 'js/archives.js', 'js/admin.js', 'js/ged.js', 'js/complements.js'].every(f => n.files.some(l => l.includes('/' + f + '?v='))), app + ' : les 8 fichiers chargés avec leur numéro de version (' + n.files.length + ')');
     ok(!n.info.csp.length, app + ' : aucune violation de la CSP ' + JSON.stringify(n.info.csp.slice(0, 3)));
@@ -49,17 +49,17 @@ async function releve(root, mobile) {
   { const h = await launch({ root: tmp, mfa: 'aal2', mobile: true, sw: true }); const p = h.page; await reseau(p);
     await p.goto(h.origin.replace('127.0.0.1', 'localhost') + '/'); await p.waitForFunction(() => navigator.serviceWorker && navigator.serviceWorker.controller, null, { timeout: 15000 }).catch(() => { });
     await p.waitForTimeout(2000);
-    const k1 = await p.evaluate(async () => { const c = await caches.open('archives-v4.93'); return (await c.keys()).map(r => new URL(r.url).pathname + new URL(r.url).search) });
+    const k1 = await p.evaluate(async () => { const c = await caches.open('archives-v4.94'); return (await c.keys()).map(r => new URL(r.url).pathname + new URL(r.url).search) });
     ok(k1.filter(k => /\/(css|js)\/.*\?v=/.test(k)).length === 8, 'service worker : les 8 fichiers mis en cache à l’installation (' + k1.length + ' entrées)');
     // nouvelle version d'un fichier : nouvelle adresse, l'ancienne est retirée du cache
     fs.appendFileSync(path.join(tmp, 'js/admin.js'), '\n/* modification */\n'); spawnSync(process.execPath, [path.join(__dirname, 'csp.js'), path.join(tmp, 'index.html')]);
     const nv = (fs.readFileSync(path.join(tmp, 'index.html'), 'utf8').match(/js\/admin\.js\?v=([0-9a-f]+)/) || [])[1];
     await p.reload(); await p.waitForTimeout(2500); await p.reload(); await p.waitForTimeout(2500);
-    const k2 = await p.evaluate(async () => { const c = await caches.open('archives-v4.93'); return (await c.keys()).map(r => new URL(r.url).pathname + new URL(r.url).search) });
+    const k2 = await p.evaluate(async () => { const c = await caches.open('archives-v4.94'); return (await c.keys()).map(r => new URL(r.url).pathname + new URL(r.url).search) });
     const adm = k2.filter(k => k.includes('/js/admin.js'));
     ok(adm.length === 1 && adm[0].endsWith(nv), 'service worker : nouvelle version gardée, ancienne retirée (' + JSON.stringify(adm) + ')');
     // un contenu qui ne correspond pas au numéro de version n'est jamais gardé
-    const bad = await p.evaluate(async () => { const r = await fetch('js/ged.js?v=0000000000'); const c = await caches.open('archives-v4.93'); return { st: r.status, garde: !!(await c.match('js/ged.js?v=0000000000')) } });
+    const bad = await p.evaluate(async () => { const r = await fetch('js/ged.js?v=0000000000'); const c = await caches.open('archives-v4.94'); return { st: r.status, garde: !!(await c.match('js/ged.js?v=0000000000')) } });
     ok(bad.st === 200 && !bad.garde, 'service worker : contenu non conforme à la version jamais mis en cache');
     ok(await p.evaluate(() => typeof APP_VER === 'string'), 'service worker : application chargée depuis le cache');
     await h.close(); }

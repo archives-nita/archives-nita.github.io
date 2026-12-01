@@ -1,5 +1,5 @@
 /* Archives NITA – service worker (v4.93 : page découpée en fichiers css/ et js/ ; v4.5 : notifications, mise à jour forcée des pages anciennes) */
-const V = "archives-v4.93";
+const V = "archives-v4.94";
 const SHELL = ["./", "manifest.json", "icone-192.png", "icone-512.png"];
 /* fichiers du site appelés par la page : « css/app.css?v=… », « js/noyau.js?v=… » (v = début de l'empreinte SHA-256 du contenu) */
 const RE_FIC = /(?:css|js)\/[A-Za-z0-9_-]+\.(?:css|js)\?v=[0-9a-f]{10}/g;

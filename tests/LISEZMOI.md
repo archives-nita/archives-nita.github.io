@@ -9,7 +9,7 @@ Ce dossier n'est **pas** publié sur le site : il sert uniquement à GitHub.
 3. protection du navigateur (CSP) stricte et empreintes SRI des fichiers css/ et js/ à jour
    (après toute modification d'un fichier css/ ou js/ : `node tests/csp.js index.html`) ;
 4. essais dans un vrai navigateur avec des données fictives : interface ordinateur et téléphone (36 contrôles),
-   rôle Observateur en lecture seule (10 contrôles), page découpée et cache (v493.js), essai d'injection (securite.js).
+   rôle Observateur en lecture seule (10 contrôles), page découpée et cache (v493.js), essai d'injection (securite.js), Observateur et recherches (v494.js).
 
 Tout est vert → l'application est publiée. Un seul échec → **rien n'est publié**, la version en ligne reste inchangée.
 Résultat visible dans l'onglet **Actions** du dépôt.
