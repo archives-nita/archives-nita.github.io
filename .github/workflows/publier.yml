@@ -1,6 +1,7 @@
 # Archives NITA – contrôler puis publier l'application.
 # À chaque dépôt sur la branche principale (main ou master), GitHub lance les contrôles (tests/controles.js).
 # Tout est vert -> l'application est publiée. Un seul échec -> rien n'est publié, la version en ligne reste.
+# 4.95 (01/12/2026) : actions à jour (Node 24 ; GitHub ne fournit plus Node 20 depuis septembre 2026).
 name: Contrôler et publier
 
 on:
@@ -23,10 +24,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
-          node-version: 20
+          node-version: 24
       - name: Installer les outils de contrôle
         working-directory: tests
         run: |
@@ -40,7 +41,7 @@ jobs:
           mkdir -p _site
           rsync -a --exclude '.git' --exclude '.github' --exclude 'tests' --exclude '_site' ./ _site/
           touch _site/.nojekyll
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: _site
 
@@ -53,4 +54,4 @@ jobs:
       url: ${{ steps.deploiement.outputs.page_url }}
     steps:
       - id: deploiement
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
