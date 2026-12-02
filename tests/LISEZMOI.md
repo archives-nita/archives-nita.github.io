@@ -4,12 +4,12 @@ Ce dossier n'est **pas** publié sur le site : il sert uniquement à GitHub.
 
 À chaque dépôt sur la branche principale, GitHub lance `controles.js` :
 
-1. fichiers présents et complets (index.html, css/app.css, les 7 fichiers de js/, sw.js, manifest.json) ;
+1. fichiers présents et complets (index.html, css/app.css, les 8 fichiers de js/, sw.js, manifest.json) ;
 2. code JavaScript sans erreur de syntaxe, aucun nom déclaré dans deux fichiers ;
 3. protection du navigateur (CSP) stricte et empreintes SRI des fichiers css/ et js/ à jour
    (après toute modification d'un fichier css/ ou js/ : `node tests/csp.js index.html`) ;
 4. essais dans un vrai navigateur avec des données fictives : interface ordinateur et téléphone (36 contrôles),
-   rôle Observateur en lecture seule (10 contrôles), page découpée et cache (v493.js), essai d'injection (securite.js), Observateur et recherches (v494.js), écritures groupées et entrées gelées (v496.js), lecteur PDF pdf.js 6 (v497.js), emplacements et versements ligne par ligne (v498.js), polices intégrées, demandes de reproduction et registre PDF (v499.js), connexion de secours si jsDelivr est bloqué (v500.js).
+   rôle Observateur en lecture seule (10 contrôles), page découpée et cache (v493.js), essai d'injection (securite.js), Observateur et recherches (v494.js), écritures groupées et entrées gelées (v496.js), lecteur PDF pdf.js 6 (v497.js), emplacements et versements ligne par ligne (v498.js), polices intégrées, demandes de reproduction et registre PDF (v499.js), connexion de secours si jsDelivr est bloqué (v500.js), message clair si le navigateur est trop ancien et supabase-js 2.120.0 (v501.js).
 
 Tout est vert → l'application est publiée. Un seul échec → **rien n'est publié**, la version en ligne reste inchangée.
 Résultat visible dans l'onglet **Actions** du dépôt.
