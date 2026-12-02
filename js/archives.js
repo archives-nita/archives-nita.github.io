@@ -77,7 +77,7 @@ const demCanCancel=x=>(x.statut==='a_valider'&&(P.val||P.arch||x.par===P.id))||(
 function demCard(x){
   const lt=x.statut==="validee"&&(a=>!!a&&a<today())(addWork(x.valLe,1));
   return `<div class="card ${lt?"late":""}"><div class="top"><b>${dItems(x).length>1?dItems(x).length+" documents demandés":esc(x.docLabel)}</b><span class="b ${x.statut==="refusee"||x.statut==="annulee"?"er":x.statut==="validee"||x.statut==="traitee"?"ok":"wa"}">${DST[x.statut]||esc(x.statut)}</span></div>
-  <div class="mu">${x.mode==="Copie scannée"?"Reproduction (copie scannée)":esc(x.mode)} · souhaitée le ${fmt(x.sou)}</div><div class="mu">Demandeur : ${x.nom?`<b>${esc(x.nom)}</b>`:`<span data-uid="${esc(x.par)}"></span>`} · ${esc(x.srv)}${x.poste?" · "+esc(x.poste):""}</div><div class="mu">${x.mode==="Copie scannée"?"Pièce voulue":"Objet"} : ${esc(x.objet)}</div>${x.motif?`<div class="mu">Motif : ${esc(x.motif)}</div>`:""}${dItems(x).length>1?`<div class="mu">${dItems(x).map(i=>esc(i.label)).join(" ; ")}</div>`:""}
+  <div class="mu">${x.mode==="Copie scannée"?"Reproduction (copie scannée)":esc(x.mode)} · souhaitée le ${fmt(x.sou)}</div><div class="mu">Demandeur : ${x.nom?`<b>${esc(x.nom)}</b>`:`<span data-uid="${esc(x.par)}"></span>`} · ${esc(x.srv)}${x.poste&&x.poste!=="—"?" · "+esc(x.poste):""}</div><div class="mu">${x.mode==="Copie scannée"?"Pièce voulue":"Objet"} : ${esc(x.objet)}${x.grpN>1?` <span class="b">pièce ${+x.grpI||"?"} / ${+x.grpN}</span>`:""}</div>${x.motif?`<div class="mu">Motif : ${esc(x.motif)}</div>`:""}${dItems(x).length>1?`<div class="mu">${dItems(x).map(i=>esc(i.label)).join(" ; ")}</div>`:""}
   ${x.statut==="a_valider"?`<div class="mu">Validation attendue : <b>${DATT[demCirc(x)]||DATT.service}</b></div>`:""}${x.exception?`<div class="mu">${demExcTag(x)} Motif de l’exception : ${esc(x.motifException||"–")}</div>`:""}${x.statut==="validee"?`<div class="mu">Validée le ${fmt(x.valLe)} · à traiter avant le ${fmt(addWork(x.valLe,1))} (24 h ouvrables)</div>`:""}${x.statut==="refusee"&&(x.motifRefus||(x.mode!=="Copie scannée"&&x.motif))?`<div class="mu">Motif du refus : ${esc(x.motifRefus||x.motif)}</div>`:""}
   <div class="acts">${demCanVal(x)?`<button class="sm pri" data-a="dval" data-v="${esc(x.id)}">${demExcReq(x)?"Valider par exception":"Valider"}</button><button class="sm" data-a="dref" data-v="${esc(x.id)}">Refuser</button>`:""}${x.statut==="validee"?`<button class="sm pri w" data-a="dtr" data-v="${esc(x.id)}">${x.mode==="Copie scannée"?"Traiter : délivrer la reproduction":"Traiter : enregistrer la sortie"}</button>`:""}${x.mode==="Copie scannée"&&x.statut==="traitee"?mcLigne(x):""}<button class="sm" data-a="ddet" data-v="${esc(x.id)}">Détails / PDF</button>${demCanCancel(x)?`<button class="sm" data-a="dcan" data-v="${esc(x.id)}">Annuler la demande</button>`:""}</div></div>`;
 }
@@ -843,7 +843,7 @@ function openFiche(id){
   $("#dlg").innerHTML=`<h2>${esc(d.intitule)}</h2>
   <div class="fil" role="navigation" aria-label="Classement"><button type="button" class="lnk" data-a="ffil" data-k="dir" data-d="${esc(d.id)}">${esc(d.direction)}</button> › <button type="button" class="lnk" data-a="ffil" data-k="srv" data-d="${esc(d.id)}">${esc(d.service)}</button> › <button type="button" class="lnk" data-a="ffil" data-k="an" data-d="${esc(d.id)}">${esc(d.annee)}</button>${d.mois?" › "+esc(d.mois):""}</div>
   <div style="margin:8px 0"><span class="b ${d.statut==="detruit"?"er":d.statut==="en_pret"?"wa":"ok"}">${d.statut==="detruit"?"Détruit":d.statut==="en_pret"?"En sortie":"Disponible"}</span> ${cb(d)}</div>
-  <dl class="kv"><dt>Cote</dt><dd>${d.cote?`<b>${esc(d.cote)}</b> <button type="button" class="lnk cpc" data-a="cpcote" data-v="${esc(d.cote)}" aria-label="Copier la cote">Copier</button>`:"–"}</dd><dt>Support</dt><dd>${esc(d.type)} · ${esc(d.nb)} unité(s)</dd><dt>Emplacement</dt><dd>${esc(d.empl||"–")}</dd><dt>Période</dt><dd>${d.mois?esc(d.mois)+" ":""}${esc(d.annee)}</dd>${d.ddoc?`<dt>Date du document</dt><dd>${fmt(d.ddoc)}</dd>`:""}${(c=>c?`<dt>Conservation</dt><dd>${esc(c[0])} – ${esc(c[1])} (${c[2]?esc(c[2])+" ans":"conservation définitive"})</dd>`:"")(cal(d.cat))}</dl>
+  <dl class="kv"><dt>Cote</dt><dd>${d.cote?`<b>${esc(d.cote)}</b> <button type="button" class="lnk cpc" data-a="cpcote" data-v="${esc(d.cote)}" aria-label="Copier la cote">Copier</button>`:"–"}</dd><dt>Support</dt><dd>${esc(d.type)} · ${esc(d.nb)} unité(s)</dd><dt>Emplacement</dt><dd>${esc(d.empl||"–")}</dd><dt>Période</dt><dd>${d.mois?esc(d.mois)+" ":""}${esc(d.annee)}</dd>${(c=>c?`<dt>Conservation</dt><dd>${esc(c[0])} – ${esc(c[1])} (${c[2]?esc(c[2])+" ans":"conservation définitive"})</dd>`:"")(cal(d.cat))}</dl>
   ${d.mots?`<div class="mu">Mots-clés : ${esc(d.mots)}</div>`:""}${d.obs?`<div class="mu">${esc(d.obs)}</div>`:""}
   ${(d.moves&&d.moves.length)?`<h4>Historique des emplacements (${d.moves.length})</h4>`+[...d.moves].reverse().slice(0,10).map(m=>`<div class="mu">${fmt((m.t||"").slice(0,10))} · ${esc(m.de||"—")} → ${esc(m.vers)}${m.nom?" · "+esc(m.nom):""}</div>`).join(""):""}
   ${(()=>{const h=prets.filter(p=>p.docId===d.id).sort((a,b)=>cmp(b.sortie||"",a.sortie||""));return h.length?`<h4>Historique des sorties (${h.length})</h4>`+h.slice(0,10).map(p=>`<div class="mu">${fmt(p.sortie)} → ${p.statut==="annule"?"annulée":p.retour?fmt(p.retour):"en cours"} · ${esc(p.demandeur)} (${esc(p.service)}) · ${esc(p.mode)}</div>`).join(""):""})()}
@@ -943,34 +943,66 @@ function mcLigne(x){if(!MC){mcLoad();return ""}const c=MC.find(m=>m.demande_id==
 function mcHTML(){if(!MC){mcLoad();return ""}if(!MC.length)return "";const ok=MC.filter(c=>c.lien),ko=MC.filter(c=>!c.lien);
   const carte=c=>`<div class="card" style="${c.lien?"border-color:var(--ok)":""}"><div class="top"><b>${esc(c.piece)}</b>${c.lien?`<span class="b ok">Disponible</span>`:`<span class="b">${c.fichier_supprime_le?"Supprimée":c.telecharge_nb>=c.max_ouvertures?"Ouvertures épuisées":"Expirée"}</span>`}</div><div class="mu">${esc(c.chrono||"")}</div><div class="mu">Reçue le ${esc(dtFr(c.cree_le))}${c.lien?` · ${c.telecharge_nb}/${c.max_ouvertures} ouverture(s) · jusqu’au ${esc(dtFr(c.expire_le))}`:""}${c.lecture_seule?" · lecture seule":""}</div>${c.lien?`<button class="pri" style="width:100%;margin-top:8px" data-cvo="${esc(c.lien.split("copie=")[1]||"")}">Ouvrir la reproduction</button>`:`<div class="mu" style="font-size:12px">Besoin de la revoir ? Faites une nouvelle demande de reproduction.</div>`}</div>`;
   return `<h2 style="margin-top:12px">Mes reproductions (${ok.length} disponible${ok.length>1?"s":""})</h2>${ok.map(carte).join("")||'<div class="vide"><span class="vdi" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg></span><div><div>Aucune reproduction disponible pour le moment.</div></div></div>'}${ko.length?`<details style="margin:6px 0"><summary class="mu" style="cursor:pointer">Reproductions expirées (${ko.length})</summary>${ko.map(carte).join("")}</details>`:""}`}
-/* ---- Demande de copie scannée (agents et responsables) : formulaire court, identité reprise du compte ---- */
+/* ---- Demande de reproduction (agents et responsables) – 4.99 : identité reprise du compte, fonction, une ou plusieurs pièces ;
+   chaque pièce devient une demande (validation et délivrance pièce par pièce) ; seuls les chronos du périmètre du compte sont proposés,
+   et le serveur refuse tout chrono hors périmètre ---- */
 let DC={me:null};
+const dpRow=()=>`<div class="dpr card" style="margin:6px 0;padding:10px">
+  <div class="top" style="margin-bottom:4px"><b class="dpn">Pièce</b><button type="button" class="sm" data-dpdel="1" aria-label="Retirer cette pièce">Retirer</button></div>
+  <label>Chrono (dossier) où se trouve la pièce<input class="dp_q" autocomplete="off" placeholder="Nom du chrono, cote ou année…"></label><input type="hidden" class="dp_doc"><div class="dp_sel"></div><div class="dp_lst clst"></div>
+  <label>Pièce souhaitée<input class="dp_p" maxlength="300" placeholder="Ex. : facture n° 245 du 12/03/2025"></label></div>`;
+function dpNum(){document.querySelectorAll("#dp_lst .dpr").forEach((r,i,a)=>{const n=r.querySelector(".dpn");if(n)n.textContent=a.length>1?"Pièce "+(i+1):"Pièce";const x=r.querySelector("[data-dpdel]");if(x)x.hidden=a.length<2});const c=$("#dp_nb");if(c){const k=document.querySelectorAll("#dp_lst .dpr").length;c.textContent=k>1?k+" pièces : une demande par pièce, validée et délivrée séparément.":""}}
+function dpAdd(){const b=$("#dp_lst");if(!b)return;if(b.querySelectorAll(".dpr").length>=10)return toast("10 pièces au plus par envoi.");b.insertAdjacentHTML("beforeend",dpRow());dpNum();const q=b.lastElementChild.querySelector(".dp_q");if(q)q.focus()}
+function dpFill(r,q){const o=r.querySelector(".dp_lst");if(!o)return;const k=norm(q||"").trim();if(!k){o.innerHTML="";return}
+  const mots=k.split(/\s+/).filter(Boolean),a=[];for(const d of docs){if(d.statut!=="detruit"&&(t=>mots.every(m=>t.includes(m)))(srchKey(d))){a.push(d);if(a.length>=20)break}}
+  o.innerHTML=a.length?a.map(d=>`<button type="button" class="csug" data-dpdoc="${esc(d.id)}"><b>${esc(d.intitule)}</b><span class="mu">${esc(d.cote||"")}${d.annee?" · "+esc(d.annee):""}${d.service?" · "+esc(d.service):""}</span></button>`).join(""):'<div class="mu" style="padding:8px">Aucun chrono de votre périmètre ne correspond.</div>'}
+function dpPick(r,id){const d=docs.find(x=>x.id===id);if(!d)return;r.querySelector(".dp_doc").value=d.id;r.querySelector(".dp_lst").innerHTML="";r.querySelector(".dp_q").style.display="none";
+  r.querySelector(".dp_sel").innerHTML=`<div class="csel"><span><b>${esc(d.intitule)}</b><span class="mu">${esc(d.cote||"")}${d.annee?" · "+esc(d.annee):""}${d.service?" · "+esc(d.service):""}</span></span><button type="button" class="sm" data-dpx="1">Changer</button></div>`;const p=r.querySelector(".dp_p");if(p&&!p.value)p.focus()}
+document.addEventListener("input",e=>{const t=e.target;if(t&&t.classList&&t.classList.contains("dp_q")){const r=t.closest(".dpr");if(r)dpFill(r,t.value)}});
+document.addEventListener("click",e=>{const t=e.target.closest&&e.target;if(!t)return;const r=t.closest(".dpr");if(!r)return;
+  const c=t.closest("[data-dpdoc]");if(c){dpPick(r,c.dataset.dpdoc);return}
+  if(t.closest("[data-dpx]")){r.querySelector(".dp_doc").value="";r.querySelector(".dp_sel").innerHTML="";const q=r.querySelector(".dp_q");q.style.display="";q.value="";q.focus();return}
+  if(t.closest("[data-dpdel]")){r.remove();dpNum()}});
 async function openDemCopie(){
-  $("#dlg").innerHTML=`<h2>Demande de reproduction</h2><div class="mu">Le Service Archivage scanne la pièce (copie numérique) et vous la délivre. Vous la recevez par e-mail et dans « Mes reproductions ».</div>
-  <div id="dc_moi" class="card" style="margin:8px 0"><div class="mu">Chargement de votre compte…</div></div>
-  <label for="f_cq">Chrono concerné</label><input id="f_cq" autocomplete="off" placeholder="Tapez le nom du chrono, la cote ou l’année…"><input type="hidden" id="f_cdoc"><div id="c_dsel"></div><div id="c_dlst" class="clst"></div>
-  <label for="f_dcp">Pièce voulue</label><input id="f_dcp" placeholder="Ex. : facture n° 245 du 12/03/2025">
-  <label for="f_dcm">Motif de la demande</label><input id="f_dcm" placeholder="Ex. : contrôle fiscal, réclamation client…">
-  <label for="f_dcs">Date souhaitée</label><input id="f_dcs" type="date" value="${today()}">
-  <div class="mu" style="font-size:12px;margin-top:6px">Votre chef de service valide la demande, puis les archives l’envoient. La copie porte votre nom, ne s’ouvre qu’avec votre compte (3 ouvertures pendant 3 jours) ; un document confidentiel se lit seulement dans l’application.</div>
+  $("#dlg").innerHTML=`<h2>Demande de reproduction</h2><div class="mu">Le Service Archivage scanne la ou les pièces voulues et vous les délivre en copie numérique, par e-mail et dans « Mes reproductions ».</div>
+  <h3 style="margin:12px 0 4px">Demandeur</h3>
+  <div id="dc_moi" class="card" style="margin:4px 0"><div class="mu">Chargement de votre compte…</div></div>
+  <h3 style="margin:12px 0 4px">Pièce(s) souhaitée(s)</h3><div class="mu" id="dc_per" style="font-size:12px"></div>
+  <div id="dp_lst">${dpRow()}</div>
+  <div class="row" style="margin-top:4px"><button type="button" class="sm" data-a="dpadd">+ Ajouter une autre pièce</button><span class="mu" id="dp_nb" aria-live="polite"></span></div>
+  <label for="f_dcm">Motif de la demande</label><input id="f_dcm" maxlength="300" placeholder="Ex. : contrôle fiscal, réclamation client…">
+  <label for="f_dcs">Date souhaitée</label><input id="f_dcs" type="date" min="${today()}" value="${today()}">
+  <div class="mu" style="font-size:12px;margin-top:6px">Votre chef de service valide la demande, puis le Service Archivage délivre la copie. Elle porte votre nom, ne s’ouvre qu’avec votre compte (3 ouvertures pendant 3 jours) ; un document confidentiel se lit seulement dans l’application.</div>
   <div class="acts"><button class="pri" data-a="savedemcopie">Envoyer la demande</button><button data-a="close">Annuler</button></div>`;
-  if(!$("#dlg").open)$("#dlg").showModal();setTimeout(()=>{const q=$("#f_cq");if(q)q.focus()},60);
+  if(!$("#dlg").open)$("#dlg").showModal();dpNum();
   let m=null;try{const {data}=await gsb().from("members").select("nom,prenom,perim_dir,perim_srv").eq("user_id",P.id).maybeSingle();m=data}catch(e){}
   let poste="";try{poste=localStorage.getItem("nita_poste")||""}catch(e){}
-  DC.me={nom:((m&&((m.prenom||"")+" "+(m.nom||"")).trim())||P.name||""),srv:(m&&(m.perim_srv||m.perim_dir))||"",poste};
-  const o=$("#dc_moi");if(o)o.innerHTML=`<b>${esc(DC.me.nom)}</b><div class="mu">${esc(DC.me.srv||"Service non renseigné")}</div><label for="f_dcpo" style="margin-top:6px">Poste</label><input id="f_dcpo" value="${esc(poste)}" placeholder="Ex. : comptable">${DC.me.srv?"":`<label for="f_dcsv">Service</label><input id="f_dcsv" list="dl_srv">`}`;
+  DC.me={nom:((m&&((m.prenom||"")+" "+(m.nom||"")).trim())||P.name||""),srv:(m&&(m.perim_srv||m.perim_dir))||"",dir:(m&&m.perim_dir)||"",poste};
+  const o=$("#dc_moi");if(o)o.innerHTML=`<label>Nom et prénom<input id="f_dcnom" value="${esc(DC.me.nom)}" readonly aria-readonly="true" title="Repris de votre compte"></label>
+    ${DC.me.srv?`<label>Service<input value="${esc(DC.me.srv)}${DC.me.dir&&DC.me.dir!==DC.me.srv?" – "+esc(DC.me.dir):""}" readonly aria-readonly="true" title="Repris de votre compte"></label>`:`<label for="f_dcsv">Service</label><input id="f_dcsv" list="dl_srv">`}
+    <label for="f_dcpo">Fonction</label><input id="f_dcpo" maxlength="120" value="${esc(poste)}" placeholder="Ex. : comptable, chargé de clientèle…" autocomplete="organization-title">
+    <div class="mu" style="font-size:12px">Nom et service repris de votre compte : demandez au Service Archivage de les corriger si besoin.</div>`;
+  const pz=$("#dc_per");if(pz)pz.textContent=DC.me.srv?"Seuls les chronos de votre périmètre ("+DC.me.srv+") sont proposés.":"Seuls les chronos auxquels votre compte a accès sont proposés.";
+  setTimeout(()=>{const q=document.querySelector("#dp_lst .dp_q");if(q)q.focus()},60);
 }
 async function saveDemCopie(){
-  const g=k=>String(($("#f_"+k)||{}).value||"").trim(),d=docs.find(x=>x.id===g("cdoc"));
-  if(!d)return toast("Choisissez le chrono dans la liste.");
-  if(!g("dcp")||!g("dcm"))return toast("Indiquez la pièce voulue et le motif.");
-  const me=DC.me||{nom:P.name||"",srv:""},srv=me.srv||g("dcsv"),poste=g("dcpo");
+  const g=k=>String(($("#f_"+k)||{}).value||"").trim();
+  const me=DC.me||{nom:P.name||"",srv:""},srv=me.srv||g("dcsv"),fonction=g("dcpo");
+  const R=[...document.querySelectorAll("#dp_lst .dpr")].map((r,i)=>({i:i+1,id:r.querySelector(".dp_doc").value,p:r.querySelector(".dp_p").value.trim().slice(0,300)})).filter(x=>x.id||x.p);
+  if(!R.length)return toast("Choisissez le chrono et indiquez la pièce souhaitée.");
+  const k1=R.find(x=>!x.id||!docs.some(d=>d.id===x.id));if(k1)return toast((R.length>1?"Pièce "+k1.i+" : ":"")+"choisissez le chrono dans la liste.");
+  const k2=R.find(x=>!x.p);if(k2)return toast((R.length>1?"Pièce "+k2.i+" : ":"")+"indiquez la pièce souhaitée.");
+  if(!fonction)return toast("Indiquez votre fonction.");
   if(!srv)return toast("Indiquez votre service.");
-  try{localStorage.setItem("nita_poste",poste)}catch(e){}
-  const item={id:d.id,label:`${d.intitule} (${d.annee}, ${d.service})`};
-  try{await db.collection("demandes").doc().set({docId:d.id,docLabel:item.label,items:[item],nom:me.nom,srv,poste:poste||"—",mode:"Copie scannée",objet:g("dcp"),motif:g("dcm"),sou:g("dcs")||today(),statut:"a_valider",par:P.id||"x",creeLe:today()});
-    jr("Demande de reproduction",g("dcp")+" · "+d.intitule+" · "+me.nom+" ("+srv+")");$("#dlg").close();toast("Demande de reproduction envoyée. Vous serez prévenu par e-mail dès qu’elle sera prête.")}catch(e){fail(e)}
-}
+  if(!g("dcm"))return toast("Indiquez le motif de la demande.");
+  try{localStorage.setItem("nita_poste",fonction)}catch(e){}
+  const grp=R.length>1?"rp"+Math.random().toString(36).slice(2,10):"",b=$("[data-a=savedemcopie]");if(b)b.disabled=true;let ok=0,err=null;
+  for(const x of R){const d=docs.find(y=>y.id===x.id),item={id:d.id,label:`${d.intitule} (${d.annee}, ${d.service})`};
+    try{await db.collection("demandes").doc().set({docId:d.id,docLabel:item.label,items:[item],nom:me.nom,srv,poste:fonction,fonction,mode:"Copie scannée",objet:x.p,motif:g("dcm"),sou:g("dcs")||today(),statut:"a_valider",par:P.id||"x",creeLe:today(),...(grp?{grp,grpN:R.length,grpI:x.i}:{})});ok++;
+      jr("Demande de reproduction",x.p+" · "+d.intitule+" · "+me.nom+" ("+srv+")")}catch(e){err=e;break}}
+  if(b)b.disabled=false;
+  if(err){if(!ok)return fail(err);toast(ok+" pièce(s) sur "+R.length+" envoyée(s) ; la suite a été refusée : "+((err&&err.message)||err));$("#dlg").close();return}
+  $("#dlg").close();toast(ok>1?ok+" demandes de reproduction envoyées (une par pièce). Vous serez prévenu par e-mail dès qu’elles seront prêtes.":"Demande de reproduction envoyée. Vous serez prévenu par e-mail dès qu’elle sera prête.")}
 let CJ={per:"30",du:"",au:"",qui:"",q:"",rows:null,t:0,busy:false};
 const dPlus=(s,n)=>{const d=new Date(s+"T12:00:00");d.setDate(d.getDate()+n);return ymd(d)};
 function cjBornes(){const t=today();return CJ.per==="jour"?[t,t]:CJ.per==="7"?[dPlus(t,-6),t]:CJ.per==="30"?[dPlus(t,-29),t]:CJ.per==="mois"?[t.slice(0,8)+"01",t]:CJ.per==="perso"?[CJ.du||null,CJ.au||null]:[null,null]}
@@ -993,12 +1025,29 @@ function cjCorps(){
   const tu=(v,l)=>`<div class="kpi"><b>${v}</b><span>${l}</span></div>`;
   return `<div class="kpis" style="margin-top:8px">${tu(L.length,"reproductions")}${tu(new Set(L.map(cjQui)).size,"destinataires")}${tu(lien.length?Math.round(tel.length*100/lien.length)+" %":"–","liens ouverts")}${tu(dl.length?(dl.reduce((a,b)=>a+b,0)/dl.length<48?Math.round(dl.reduce((a,b)=>a+b,0)/dl.length)+" h":Math.round(dl.reduce((a,b)=>a+b,0)/dl.length/24)+" j"):"–","délai moyen demande → envoi")}</div>
   <div class="mu" style="margin:6px 0">Par service : ${[...par.entries()].sort((a,b)=>b[1]-a[1]).slice(0,6).map(([k,v])=>esc(k)+" ("+v+")").join(" · ")}</div>
-  <div class="row" style="gap:8px;margin:4px 0 8px"><button class="sm" data-a="cjx">Exporter en Excel</button><button class="sm" data-a="cjr">Actualiser</button></div>
+  <div class="row" style="gap:8px;margin:4px 0 8px"><button class="sm pri" data-a="cjpdf">Télécharger le registre (PDF)</button><button class="sm" data-a="cjx">Exporter en Excel</button><button class="sm" data-a="cjr">Actualiser</button></div>
   ${pgRend("cj",L,r=>{const [st,cl]=cjStatut(r);return `<div class="card"><div class="top"><b>${esc(r.piece)}</b><span class="b ${cl}">${esc(st)}</span></div>
     <div class="mu">${esc(dtFr(r.cree_le))} · à <b>${esc(r.demandeur)}</b>${r.service?" ("+esc(r.service)+")":""}${r.dem_email?" · "+esc(r.dem_email):""}</div>
     <div class="mu">${esc(r.chrono||"")} · ${esc(r.canal)}${r.envoye_par_nom?" · par "+esc(r.envoye_par_nom):""}${r.demande_id?" · suite à une demande":""}</div>
     ${r.sensible||r.hors_perimetre||r.refus_nb||r.lecture_seule?`<div class="mu">${r.lecture_seule?'<span class="b wa">Lecture seule</span> ':r.sensible?'<span class="b wa">Confidentiel</span> ':""}${r.refus_nb?`<span class="b er">${r.refus_nb} tentative(s) refusée(s)</span> `:""}${r.hors_perimetre?`<span class="b er">Hors périmètre</span> ${esc(r.motif||"")}`:""}</div>`:""}
     ${r.jeton?`<div class="mu">${r.dernier_appareil?"Dernière ouverture : "+esc(dtFr(r.dernier_telecharge))+" · "+esc(r.dernier_appareil)+" · ":""}<button class="sm" data-cjc="${esc(r.id)}">Voir les consultations</button></div><div id="cjc_${esc(r.id)}"></div>`:""}</div>`},50)}${L.length>200?`<p class="mu">200 premières lignes affichées sur ${L.length} : exportez en Excel pour tout voir.</p>`:""}`}
+/* 4.99 : registre des reproductions en PDF (période et filtres affichés), avec synthèse par service */
+function cjPdf(){
+  const L=cjFiltre();if(!L.length)return toast("Rien à imprimer sur cette période.");
+  const [du,au]=cjBornes(),per=du||au?(du?"du "+fmtR(du):"depuis le début")+" "+(au?"au "+fmtR(au):"à aujourd’hui"):"toutes les dates";
+  const qui=CJ.qui?(L[0]&&L[0].demandeur)||"":"",lien=L.filter(r=>r.jeton),ouv=lien.filter(r=>r.telecharge_nb>0).length;
+  const par=new Map();L.forEach(r=>{const k=r.service||r.direction||"Sans service";const x=par.get(k)||{n:0,o:0};x.n++;if(r.telecharge_nb>0)x.o++;par.set(k,x)});
+  const d=t=>t?new Date(t).toLocaleDateString("fr-FR",{day:"2-digit",month:"2-digit",year:"numeric"}):"";
+  const rows=[...L].sort((a,b)=>String(a.cree_le).localeCompare(String(b.cree_le))).map((r,i)=>[String(i+1),d(r.cree_le),r.demandeur+(r.service?" ("+r.service+")":""),r.piece,r.chrono||"",r.canal||"",cjStatut(r)[0]+(r.lecture_seule?" · lecture seule":r.sensible?" · confidentiel":"")+(r.hors_perimetre?" · hors périmètre":"")]);
+  const blob=pdfBuild({titre:"REGISTRE DES REPRODUCTIONS DÉLIVRÉES",ref:"REPRO-"+(du||"debut")+"-"+(au||today()),logo:pdfLogo(),types:[],items:[],recapType:"",
+    meta:[["Période",per],["Reproductions",String(L.length)],["Destinataires",String(new Set(L.map(cjQui)).size)],["Liens ouverts",lien.length?ouv+" / "+lien.length:"–"],["Filtre",[qui&&"destinataire : "+qui,CJ.q&&"recherche : « "+CJ.q+" »"].filter(Boolean).join(" · ")||"aucun"],["Établi par",P.name||"–"]],
+    sections:[{titre:"Synthèse par service",cols:[{w:300},{w:110,al:"r"},{w:105.28,al:"r"}],head:["Service","Reproductions","Ouvertes"],rows:[...par.entries()].sort((a,b)=>b[1].n-a[1].n).map(([k,x])=>[k,String(x.n),String(x.o)])},
+      {titre:"Détail des reproductions ("+L.length+")",cols:[{w:24,al:"r"},{w:52},{w:105},{w:120},{w:84},{w:46},{w:84.28}],head:["N°","Date","Destinataire (service)","Pièce","Chrono","Canal","Statut"],rows}],
+    note:"Reproductions numériques délivrées par le Service Archivage. Chaque copie porte le nom de son destinataire ; les ouvertures et les tentatives refusées sont tracées dans l’application.",
+    sign:["L’archiviste","Le Chef du Service Archivage"]});
+  pdfDialog("Registre des reproductions","Registre_reproductions_"+(du||"debut")+"_"+(au||today())+".pdf",blob,"Registre des reproductions – NITA SA Archivage",`Bonjour,\n\nVeuillez trouver le registre des reproductions délivrées (${per}) : ${L.length} reproduction(s).\n\nCordialement,\n${P.name||"Service Archivage"}\nNITA SA – Service Archivage`);
+  jr("Registre des reproductions (PDF)",L.length+" ligne(s) · "+per);
+}
 async function cjExport(){
   const L=cjFiltre();if(!L.length)return toast("Rien à exporter.");if(!await libX())return toast("La bibliothèque Excel n’a pas pu se charger.");let dl=null;try{dl=await PF.use("downloads")}catch(e){}if(!dl)return;
   const rows=L.map(r=>({"Date d’envoi":dtFr(r.cree_le),"Destinataire":r.demandeur,"Service":r.service||"","E-mail":r.dem_email||"","Pièce":r.piece,"Chrono":r.chrono||"","Canal":r.canal,"Envoyé par":r.envoye_par_nom||"","Statut":cjStatut(r)[0],"Ouvertures":(r.telecharge_nb||0)+"/"+(r.max_ouvertures||3),"Première ouverture":dtFr(r.premier_telecharge),"Dernière ouverture":dtFr(r.dernier_telecharge),"Dernier appareil":r.dernier_appareil||"","Tentatives refusées":r.refus_nb||0,"Lecture seule":r.lecture_seule?"Oui":"Non","Lien valable jusqu’au":dtFr(r.expire_le),"Confidentiel":r.sensible?"Oui":"Non","Hors périmètre":r.hors_perimetre?"Oui":"Non","Motif":r.motif||"","Suite à une demande":r.demande_id?"Oui":"Non","Fichier supprimé le":dtFr(r.fichier_supprime_le)}));

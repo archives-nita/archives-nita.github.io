@@ -727,7 +727,7 @@ const nextNum=(p,a)=>{const y=new Date().getFullYear(),re=new RegExp("^"+p+"-"+y
 async function freeNum(c,p,a){let n=nextNum(p,a);for(let i=0;i<50;i++){const s=await db.doc(c+"/"+hid(n)).get();if(!s||!s.exists)return n;n=n.replace(/\d+$/,k=>String(+k+1).padStart(3,"0"))}return n}
 const fmt=d=>d?esc(String(d).split("-").reverse().join("/")):"–";
 const TYPES=["Chrono","Carton","Chemise","Volume relié"],MODES=["Consultation sur place","Prêt interne","Remise au service"];
-const APP_VER="2 déc. 2026 – GED rapide à l’ouverture, renommage des emplacements, versements ligne par ligne avec date du document 4.98";
+const APP_VER="2 déc. 2026 – Demandes de reproduction (fonction, plusieurs pièces), registre des reproductions en PDF, date du document en mois et année ou année seule, polices intégrées 4.99";
 document.addEventListener("wheel",e=>{const n=e.target.closest&&e.target.closest(".secnav,.gtabs");if(!n||n.scrollWidth<=n.clientWidth+1||Math.abs(e.deltaX)>Math.abs(e.deltaY))return;n.scrollLeft+=e.deltaY;e.preventDefault()},{passive:false});
 let db=null,docs=[],prets=[],membres=[],destr=[],demandes=[],lots=[],versements=[],controles=[],user=null,P={id:null,name:"",email:"",owner:false,admin:false,write:true},tab="dash",f={q:"",dir:"",an:"",typ:"",s:"",st:""};
 try{const o=new URLSearchParams(location.search).get("ouvrir");if(["dash","team","adm","pret","inv"].includes(o)){tab=o;history.replaceState(null,"",location.pathname+location.hash)}}catch(e){}
@@ -742,7 +742,7 @@ const fixPret=o=>{o.par=ID(o.par);o.valideUid=ID(o.valideUid);return o};
 const fixDem=o=>{o.par=ID(o.par);o.valPar=ID(o.valPar);return o};
 const fixDestr=o=>{o.par=ID(o.par);const a={};for(const k in (o.ap||{}))a[k]=ID(o.ap[k]);o.ap=a;o.items=(o.items||[]).map(i=>({...i,nb:NUM(i.nb),fin:NUM(i.fin)}));return o};
 const fixCtl=o=>{o.items=(o.items||[]).map(i=>[ID(i[0]),i[1],i[2]]);const r={};for(const k in (o.res||{})){if(CS[o.res[k]])r[k]=o.res[k]}o.res=r;return o};
-const fixVers=o=>{o.lignes=(o.lignes||[]).map(l=>[l[0],NUM(l[1]),l[2],l[3]||"",l[4]||""]);return o};   /* 4.98 : support (3) et date du document (4) conservés */
+const fixVers=o=>{o.lignes=(o.lignes||[]).map(l=>[l[0],NUM(l[1]),l[2],l[3]||"",String(l[4]||"").slice(0,7)]);return o};   /* 4.98 : support (3) et date du document (4) conservés ; 4.99 : « AAAA-MM » ou « AAAA » */
 let journal=[];
 async function jr(act,label){try{await db.collection("journal").doc().set({t:new Date().toISOString(),par:P.id||"",nom:P.name||"",act,label:String(label||"").slice(0,200)})}catch(e){}}
 function toast(t){const e=$("#toast");e.textContent=t;e.classList.toggle("err",/erreur|impossible|non autoris|obligatoire|invalide|refus|indiquez|introuvable|déjà|ne peut/i.test(String(t)));e.style.display="block";e.classList.remove("in");void e.offsetWidth;e.classList.add("in");clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display="none",Math.min(12000,Math.max(4000,String(t).length*60)))}
@@ -812,7 +812,7 @@ function dash(){
   const max=Math.max(1,...Object.values(by));
   clLoad();const me=membres.find(x=>x.uid===P.id),pr=CL.actif&&me&&PERIM_ROLES.includes(me.fonction)?(me.perimDir?"Inventaire de votre périmètre : "+perimTxt(me):"Votre compte n’est rattaché à aucun service : demandez-le au Service Archivage."):"";
   return `${salut()}${pr?`<div class="card" style="padding:10px 14px"><span class="mu">${esc(pr)}</span></div>`:""}<button type="button" class="qsb" data-a="cmdk" aria-label="Rechercher partout"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span class="qst">Rechercher un document, une cote, un fichier…</span><span class="kb">Ctrl K</span></button>
-  <div class="row qa"><button class="pri w" data-a="new">+ Nouvelle entrée</button><button class="w" data-a="lend">Sortie directe</button><button class="rq" data-a="dem">Demander</button><button class="w" data-a="copie">Reproduction</button></div>
+  <div class="row qa"><button class="pri w" data-a="new">+ Nouvelle entrée</button><button class="w" data-a="lend">Sortie directe</button><button class="rq" data-a="dem" title="Demander une consultation">Consultation</button>${P.arch?"":'<button class="rq" data-a="demcopie" title="Demander une reproduction (copie scannée)" aria-label="Demander une reproduction">Reproduction</button>'}<button class="w" data-a="copie">Reproduction</button></div>
   ${rcCarte()}
   ${!dashPret()?`<div class="kpis">${'<div class="kpi"><b>…</b><span class="mu">Chargement</span></div>'.repeat(P.stf?4:2)}</div><div style="min-height:110vh"><p class="mu">Chargement des données…</p></div>`:dashCorps(s,by,max)}`;
 }

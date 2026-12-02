@@ -90,7 +90,8 @@ function vpropOpen(){
 }
 async function vpropSend(){
   const g=k=>($("#f_"+k)||{value:""}).value.trim(),d=VS.d||{},resp=estResp();
-  const lignes=ligRead("p");
+  const er=ligErreur("p");if(er)return toast(er);
+  const lignes=ligDefaut(ligRead("p"),g("pan"));
   if(!lignes.length)return toast("Indiquez au moins un document (intitulé).");
   const p={direction:resp?d.perim_dir:g("pdir"),service:resp&&d.perim_srv?d.perim_srv:g("psrv"),type:g("ptype"),annee:g("pan"),periode:g("pper"),souhait:g("psou"),contact:g("pcon"),obs:g("pobs"),lignes};
   if(!p.direction||!p.service)return toast("La direction et le service sont obligatoires.");
@@ -136,28 +137,44 @@ function vers(){
 }
 /* 4.98 : saisie des dossiers d’un versement ligne par ligne : intitulé ; nombre ; date du document (+ remarque facultative).
    Ligne enregistrée : [intitulé, nombre, remarque/anomalie, support, date AAAA-MM-JJ] (compatible avec les versements existants). */
-const ligDate=x=>{x=String(x||"").trim();let m=x.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);if(m)return ligIso(+m[1],+m[2],+m[3]);m=x.match(/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{2}|\d{4})$/);if(m)return ligIso(+m[3]<100?2000+ +m[3]:+m[3],+m[2],+m[1]);return ""};
-const ligIso=(y,mo,d)=>{const t=new Date(Date.UTC(y,mo-1,d));return y>=1900&&y<=2100&&t.getUTCMonth()===mo-1&&t.getUTCDate()===d?y+"-"+String(mo).padStart(2,"0")+"-"+String(d).padStart(2,"0"):""};
-const ligRow=r=>`<div class="lig" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line,#e5e7eb)">
+/* 4.99 : période du document = « AAAA-MM » (mois et année) ou « AAAA » (année seule) ; c’est elle qui fixe l’année de départ de la DUA */
+const LIG_AN=()=>new Date().getFullYear();
+const ligPer=(y,mo)=>{y=+y;mo=+mo||0;if(!(y>=1900&&y<=LIG_AN())||(mo&&!(mo>=1&&mo<=12)))return "";return mo>=1&&mo<=12?y+"-"+String(mo).padStart(2,"0"):String(y)};
+const ligMoisNum=t=>{const k=norm(String(t||"")).replace(/\./g,"");if(!k)return 0;const i=MOIS12.findIndex(m=>norm(m)===k||(k.length>=3&&norm(m).startsWith(k)));return i+1};
+const ligDate=x=>{x=String(x||"").trim();if(!x)return "";let m;
+  if(m=x.match(/^(\d{4})$/))return ligPer(m[1]);
+  if(m=x.match(/^(\d{4})-(\d{1,2})(?:-\d{1,2})?$/))return ligPer(m[1],m[2]);
+  if(m=x.match(/^(?:\d{1,2}[\/.\-])?(\d{1,2})[\/.\-](\d{4})$/))return ligPer(m[2],m[1]);
+  if(m=x.match(/^(?:\d{1,2}(?:er)?\s+)?([A-Za-zÀ-ÿ.]{3,10})\s+(\d{4})$/)){const n=ligMoisNum(m[1]);return n?ligPer(m[2],n):""}
+  return ""};
+const perDoc=p=>{p=String(p||"");if(!p)return "";const y=p.slice(0,4),mo=+p.slice(5,7);return mo>=1&&mo<=12?MOIS12[mo-1]+" "+y:y};
+const ligRow=r=>{const p=String(r[4]||""),mo=+p.slice(5,7)||0;return `<div class="lig" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line,#e5e7eb)">
   <input class="lg_t" aria-label="Intitulé du document" placeholder="Intitulé du document" value="${esc(r[0]||"")}" style="flex:1 1 240px;min-width:0;margin:0">
-  <input class="lg_n" type="number" min="1" max="9999" inputmode="numeric" aria-label="Nombre" title="Nombre" placeholder="Nb" value="${esc(r[1]||1)}" style="flex:0 0 76px;margin:0">
-  <input class="lg_d" type="date" aria-label="Date du document" title="Date du document" value="${esc(r[4]||"")}" style="flex:1 1 130px;max-width:170px;margin:0">
-  <input class="lg_r" aria-label="Remarque ou anomalie (facultatif)" placeholder="Remarque" value="${esc(r[2]||"")}" style="flex:2 1 110px;min-width:0;margin:0">
-  <button type="button" class="sm" data-a="ligdel" aria-label="Supprimer cette ligne" title="Supprimer cette ligne" style="flex:0 0 auto;margin:0">✕</button></div>`;
-const ligEd=(k,titre)=>`<div style="margin-top:10px"><b>${esc(titre)}</b><div class="mu">Une ligne par document : <b>intitulé</b> ; <b>nombre</b> ; <b>date du document</b>. La remarque (anomalie, état…) est facultative.</div></div>
+  <input class="lg_n" type="number" min="1" max="9999" inputmode="numeric" aria-label="Nombre" title="Nombre" placeholder="Nb" value="${esc(r[1]||1)}" style="flex:0 0 70px;margin:0">
+  <button type="button" class="sm" data-a="ligdel" aria-label="Supprimer cette ligne" title="Supprimer cette ligne" style="flex:0 0 auto;margin:0">✕</button>
+  <select class="lg_m" aria-label="Mois du document (facultatif)" title="Mois du document (facultatif)" style="flex:1 1 112px;max-width:140px;margin:0"><option value="">Mois –</option>${MOIS12.map((m,i)=>`<option value="${i+1}" ${mo===i+1?"selected":""}>${m}</option>`).join("")}</select>
+  <input class="lg_a" type="number" min="1900" max="${LIG_AN()}" inputmode="numeric" aria-label="Année du document" title="Année du document (départ de la DUA)" placeholder="Année" value="${esc(p.slice(0,4))}" style="flex:0 0 86px;margin:0">
+  <input class="lg_r" aria-label="Remarque ou anomalie (facultatif)" placeholder="Remarque" value="${esc(r[2]||"")}" style="flex:2 1 90px;min-width:0;margin:0">
+</div>`};
+const ligEd=(k,titre)=>`<div style="margin-top:10px"><b>${esc(titre)}</b><div class="mu">Une ligne par document : <b>intitulé</b> ; <b>nombre</b> ; <b>date du document</b> = mois et année, ou année seule. La durée de conservation (DUA) court à partir de cette année ; si elle est vide, l’année de l’exercice est retenue. La remarque est facultative.</div></div>
   <div id="lg_${k}" class="ligs">${[0,1,2].map(()=>ligRow(["",1,"","",""])).join("")}</div>
   <div class="row" style="margin-top:6px"><button type="button" class="sm" data-a="ligadd" data-v="${k}">+ Ajouter une ligne</button><span class="mu" id="lgn_${k}" aria-live="polite"></span></div>
   <details style="margin:6px 0"><summary class="mu">Coller une liste (depuis Excel ou un texte)</summary>
-  <textarea id="lgp_${k}" rows="5" placeholder="Intitulé ; nombre ; date du document (JJ/MM/AAAA) ; remarque&#10;Factures fournisseurs janvier 2025 ; 1 ; 31/01/2025"></textarea>
+  <textarea id="lgp_${k}" rows="5" placeholder="Intitulé ; nombre ; mois et année (MM/AAAA) ou année (AAAA) ; remarque&#10;Factures fournisseurs ; 1 ; 01/2025&#10;Bilan annuel ; 2 ; 2024"></textarea>
   <button type="button" class="sm" data-a="ligpaste" data-v="${k}">Ajouter ces lignes</button></details>`;
 function ligCount(k){const b=$("#lg_"+k),n=$("#lgn_"+k);if(!b||!n)return;const a=ligRead(k);n.textContent=a.length?" "+a.length+" document(s) · "+a.reduce((t,l)=>t+l[1],0)+" unité(s)":""}
 function ligAdd(k,r){const b=$("#lg_"+k);if(!b)return;b.insertAdjacentHTML("beforeend",ligRow(r||["",1,"","",""]));if(!r){const t=b.lastElementChild.querySelector(".lg_t");if(t)t.focus()}ligCount(k)}
 function ligPaste(k){
   const t=$("#lgp_"+k);if(!t)return;const L=t.value.split("\n").map(l=>l.split(/;|\t/).map(x=>x.trim())).filter(x=>x[0]);if(!L.length)return toast("Collez au moins une ligne.");
   const b=$("#lg_"+k);[...b.querySelectorAll(".lig")].forEach(r=>{if(!r.querySelector(".lg_t").value.trim())r.remove()});
-  L.forEach(x=>{const d=ligDate(x[2]);ligAdd(k,[x[0],Math.max(1,parseInt(x[1])||1),d?(x[3]||""):[x[2],x[3]].filter(Boolean).join(" · "),"",d])});
-  t.value="";toast(L.length+" ligne(s) ajoutée(s) : vérifiez les dates.")}
-function ligRead(k){return [...document.querySelectorAll("#lg_"+k+" .lig")].map(r=>{const v=c=>(r.querySelector(c)||{value:""}).value.trim();return [v(".lg_t").slice(0,300),Math.min(9999,Math.max(1,parseInt(v(".lg_n"))||1)),v(".lg_r").slice(0,300),"",ligDate(v(".lg_d"))]}).filter(l=>l[0])}
+  L.forEach(x=>{const d=ligDate(x[2]);ligAdd(k,[x[0],Math.max(1,parseInt(x[1])||1),d||!x[2]?(x[3]||""):[x[2],x[3]].filter(Boolean).join(" · "),"",d])});
+  t.value="";toast(L.length+" ligne(s) ajoutée(s) : vérifiez les mois et années.")}
+function ligRead(k){return [...document.querySelectorAll("#lg_"+k+" .lig")].map(r=>{const v=c=>(r.querySelector(c)||{value:""}).value.trim();return [v(".lg_t").slice(0,300),Math.min(9999,Math.max(1,parseInt(v(".lg_n"))||1)),v(".lg_r").slice(0,300),"",ligPer(v(".lg_a"),v(".lg_m"))]}).filter(l=>l[0])}
+/* lignes à corriger : année hors limites, ou mois choisi sans année ; renvoie le message ou "" */
+function ligErreur(k){const e=[];[...document.querySelectorAll("#lg_"+k+" .lig")].forEach((r,i)=>{const t=r.querySelector(".lg_t").value.trim(),a=r.querySelector(".lg_a").value.trim(),m=r.querySelector(".lg_m").value;if(!t)return;
+  if(a&&!ligPer(a))e.push("ligne "+(i+1)+" : année "+a+" invalide (1900 à "+LIG_AN()+")");else if(m&&!a)e.push("ligne "+(i+1)+" : indiquez l’année du mois choisi")});return e.length?"À corriger – "+e.slice(0,3).join(" ; ")+(e.length>3?"…":""):""}
+/* année vide : l’année de l’exercice du versement est retenue */
+const ligDefaut=(L,an)=>L.map(l=>l[4]||!ligPer(an)?l:[l[0],l[1],l[2],l[3],String(an)]);
 function ligBind(k){const b=$("#lg_"+k);if(b)b.addEventListener("input",()=>ligCount(k))}
 function openVers(){
   $("#dlg").innerHTML=`<h2>Nouveau versement</h2>
@@ -173,7 +190,8 @@ function openVers(){
 }
 async function saveVers(){
   const g=k=>$("#f_"+k).value.trim();
-  const lignes=ligRead("v");
+  const er=ligErreur("v");if(er)return toast(er);
+  const lignes=ligDefaut(ligRead("v"),g("annee"));
   if(!g("direction")||!g("service")||!g("annee")||!lignes.length)return toast("Direction, service, année et au moins un document (intitulé) sont obligatoires.");
   let num;try{num=await freeNum("versements","VERS",versements)}catch(e){return fail(e)}
   try{await db.doc("versements/"+hid(num)).set({num,statut:"a_controler",direction:g("direction"),service:g("service"),type:g("type"),annee:+g("annee"),periode:g("periode")||g("annee"),date:g("date"),empl:g("empl"),cat:g("cat"),lignes,obs:g("obs"),par:P.id||"x",creeLe:today()});jr("Versement enregistré",num+" · "+g("direction")+" › "+g("service"));$("#dlg").close()}catch(e){fail(e)}
@@ -202,7 +220,7 @@ function versPdf(id){
   const st=v.statut==="accepte"?"Accepté"+(v.accepteLe?" le "+fmtR(v.accepteLe):""):(VSTAT[v.statut]||"À contrôler");
   const sec=[];
   if(an.length)sec.push({titre:"Anomalies signalées ("+an.length+")",cols:[{w:240},{w:275.28}],head:["Dossier","Anomalie"],rows:an.map(l=>[l[0],l[2]])});
-  const sup=lineSup(v);sec.push({titre:"Liste des dossiers ("+v.lignes.length+")",cols:[{w:30,al:"r"},{w:285},{w:70},{w:75},{w:55.28,al:"r"}],head:["N°","Intitulé","Date","Support","Nb"],rows:(()=>{const out=[],A=lignesAZ(v),ts=[...new Set(A.map(sup))];let n=0;ts.forEach(t=>{const g=A.filter(l=>sup(l)===t);if(ts.length>1)out.push({band:(t||"Autre").toUpperCase()+" — "+g.length+" dossier(s)"});g.forEach(l=>{n++;out.push([String(n),l[0],l[4]?fmtR(l[4]):"",sup(l),String(l[1]||1)])})});return out})()});
+  const sup=lineSup(v);sec.push({titre:"Liste des dossiers ("+v.lignes.length+")",cols:[{w:30,al:"r"},{w:285},{w:70},{w:75},{w:55.28,al:"r"}],head:["N°","Intitulé","Date","Support","Nb"],rows:(()=>{const out=[],A=lignesAZ(v),ts=[...new Set(A.map(sup))];let n=0;ts.forEach(t=>{const g=A.filter(l=>sup(l)===t);if(ts.length>1)out.push({band:(t||"Autre").toUpperCase()+" — "+g.length+" dossier(s)"});g.forEach(l=>{n++;out.push([String(n),l[0],perDoc(l[4]),sup(l),String(l[1]||1)])})});return out})()});
   const blob=pdfBuild({titre:"RAPPORT DE VERSEMENT",ref:v.num,logo:pdfLogo(),types:TYPES,items:[],recapType:"",
     meta:[["Direction",v.direction],["Service",v.service],["Type",v.type],["Période",v.periode||String(v.annee)],["Prise en charge",v.date?fmtR(v.date):"Non renseignée (régularisation historique)"],["Emplacement",v.empl||"–"],["Statut",st],["Dossiers",v.lignes.length+(n!==v.lignes.length?" ("+n+" unités)":"")],["Anomalies",String(an.length)],["Établi par",P.name||"–"]],
     obs:v.obs||"",sections:sec,sign:["Service versant","Archiviste","Chef du Service Archivage"]});
@@ -215,7 +233,7 @@ function vdet(id){
   $("#dlg").innerHTML=`<h2>${esc(v.num)} <span class="b ${VSB[v.statut]??"wa"}" style="font-size:12px;vertical-align:middle">${esc(VSTAT[v.statut]||"")}</span></h2><div class="mu">${esc(v.direction)} › ${esc(v.service)} · ${esc(v.type)} · ${esc(v.periode)}<br>${v.statut==="propose"?"Proposé le "+fmt(v.proposeLe)+(v.proposeNom?" par "+esc(v.proposeNom):"")+(v.souhait?" · remise souhaitée le "+fmt(v.souhait):"")+(v.contact?" · contact : "+esc(v.contact):""):v.statut==="renvoye"?"Renvoyé au service"+(v.motifRenvoi?" : "+esc(v.motifRenvoi):""):v.statut==="annule"?"Proposition annulée":v.date?"Pris en charge le "+fmt(v.date)+(v.rdv?" ("+esc(v.rdv)+")":""):"Date de prise en charge non renseignée (régularisation historique)"} · ${v.lignes.length} dossiers${v.empl?" · "+esc(v.empl):""}${v.propNum&&v.propNum!==v.num?"<br>Proposition d’origine : "+esc(v.propNum):""}</div>
   ${an.length?`<h2 style="margin-top:12px">Anomalies (${an.length})</h2>${an.map(l=>`<div class="mu">• ${esc(l[0])} : ${esc(l[2])}</div>`).join("")}`:'<div class="vide"><span class="vdi" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg></span><div><div>Aucune anomalie signalée dans la liste.</div></div></div>'}
   ${v.obs?`<h2 style="margin-top:12px">Observations et recommandations</h2><div class="mu">${esc(v.obs)}</div>`:""}
-  <details style="margin-top:8px"><summary class="mu">Liste des dossiers (${v.lignes.length})</summary>${(sp=>lignesAZ(v).map(l=>`<div class="mu">• ${esc(l[0])}${l[4]?" · "+fmt(l[4]):""}${sp(l)?" · "+esc(sp(l)):""}${l[1]>1?" ("+l[1]+")":""}</div>`).join(""))(lineSup(v))}</details>
+  <details style="margin-top:8px"><summary class="mu">Liste des dossiers (${v.lignes.length})</summary>${(sp=>lignesAZ(v).map(l=>`<div class="mu">• ${esc(l[0])}${l[4]?" · "+esc(perDoc(l[4])):""}${sp(l)?" · "+esc(sp(l)):""}${l[1]>1?" ("+l[1]+")":""}</div>`).join(""))(lineSup(v))}</details>
   <div class="acts">${v.statut==="a_controler"&&P.arch?`<button class="pri w" data-a="vacc" data-v="${esc(id)}">Accepter et créer les entrées</button>`:""}${v.statut==="propose"&&P.arch?`<button class="pri w" data-a="vpris" data-v="${esc(id)}">Prendre en charge</button><button class="w" data-a="vrenv" data-v="${esc(id)}">Renvoyer au service</button>`:""}${v.statut==="propose"&&moi&&!P.arch?`<button data-a="vpann" data-v="${esc(id)}">Annuler la proposition</button>`:""}<button class="pri" data-a="vpdf" data-v="${esc(id)}">Rapport PDF / e-mail</button><button data-a="vexp" data-v="${esc(id)}">Exporter le bordereau (Excel)</button><button data-a="close">Fermer</button></div>`;
   $("#dlg").showModal();
 }
@@ -224,7 +242,7 @@ async function accVers(id){
   if(!await ask("Accepter ce versement ? Les "+v.lignes.length+" dossiers seront ajoutés à l’inventaire."))return;
   const base="v"+hid(v.num)+"-";
   try{
-    for(let i=0;i<v.lignes.length;i+=10)await Promise.all(v.lignes.slice(i,i+10).map((l,j)=>db.doc("docs/"+base+(i+j+1)).set({direction:v.direction,service:v.service,annee:v.annee,mois:"",type:v.type,intitule:l[0],nb:l[1],cote:"",empl:v.empl||"",mots:"versement "+v.num,obs:l[2]||"",statut:"disponible",cat:v.cat||"",gel:false,...(l[4]?{ddoc:l[4],annee:+l[4].slice(0,4),mois:MOIS12[+l[4].slice(5,7)-1]}:{})})));
+    for(let i=0;i<v.lignes.length;i+=10)await Promise.all(v.lignes.slice(i,i+10).map((l,j)=>db.doc("docs/"+base+(i+j+1)).set({direction:v.direction,service:v.service,annee:v.annee,mois:"",type:v.type,intitule:l[0],nb:l[1],cote:"",empl:v.empl||"",mots:"versement "+v.num,obs:l[2]||"",statut:"disponible",cat:v.cat||"",gel:false,...(ligPer(l[4].slice(0,4),l[4].slice(5,7))?{ddoc:ligPer(l[4].slice(0,4),l[4].slice(5,7)),annee:+l[4].slice(0,4),mois:+l[4].slice(5,7)?MOIS12[+l[4].slice(5,7)-1]:""}:{})})));
     jr("Versement accepté",v.num+" · "+v.lignes.length+" dossier(s)");await db.doc("versements/"+id).update({statut:"accepte",accepteLe:today(),accepteePar:P.id||"x"});$("#dlg").close();
   }catch(e){fail(e)}
 }
@@ -233,8 +251,8 @@ async function expVers(id){
   if(!await libX())return toast("La bibliothèque Excel n’a pas pu se charger. Rechargez la page.");
   let dl=null;try{dl=await PF.use("downloads")}catch(e){}
   if(!dl)return toast("Le téléchargement n’est pas disponible dans cette vue.");
-  const head=[["NITA SA – Service Archivage"],["Bordereau de versement "+v.num],["Service versant",v.direction+" › "+v.service],["Service récepteur","Service Archivage"],["Date de prise en charge",fmt(v.date)],["Type de document",v.type],["Période couverte",v.periode],["Nombre total de dossiers",v.lignes.length],["Observations",v.obs||""],[],["N°","Dossier","Date du document","Support","Quantité"]];
-  const ws=XLSX.utils.aoa_to_sheet([...head,...lignesAZ(v).map((l,i)=>[i+1,l[0],l[4]?fmt(l[4]):"",lineSup(v)(l),l[1]]),[],["Le Chef du Service Archivage","","Le service versant"]]),wb=XLSX.utils.book_new();
+  const head=[["NITA SA – Service Archivage"],["Bordereau de versement "+v.num],["Service versant",v.direction+" › "+v.service],["Service récepteur","Service Archivage"],["Date de prise en charge",fmt(v.date)],["Type de document",v.type],["Période couverte",v.periode],["Nombre total de dossiers",v.lignes.length],["Observations",v.obs||""],[],["N°","Dossier","Date du document (mois et année ou année)","Support","Quantité"]];
+  const ws=XLSX.utils.aoa_to_sheet([...head,...lignesAZ(v).map((l,i)=>[i+1,l[0],perDoc(l[4]),lineSup(v)(l),l[1]]),[],["Le Chef du Service Archivage","","Le service versant"]]),wb=XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb,ws,"Bordereau");
   try{await dl.save({filename:v.num+".xlsx",data:XLSX.write(wb,{bookType:"xlsx",type:"array"})})}
   catch(e){if(!e||e.code!=="declined")toast("Export impossible : "+(e&&e.message||e))}

@@ -1,4 +1,4 @@
-/* Archives NITA – service worker (v4.93 : page découpée en fichiers css/ et js/ ; v4.5 : notifications, mise à jour forcée des pages anciennes) */
+/* Archives NITA – service worker (v4.99 : polices hébergées par l’application ; v4.93 : page découpée en fichiers css/ et js/ ; v4.5 : notifications, mise à jour forcée des pages anciennes) */
 const V = "archives-v4.94";
 const SHELL = ["./", "manifest.json", "icone-192.png", "icone-512.png"];
 /* fichiers du site appelés par la page : « css/app.css?v=… », « js/noyau.js?v=… » (v = début de l'empreinte SHA-256 du contenu) */
@@ -47,7 +47,7 @@ self.addEventListener("fetch", e => {
   if (/\.r2\.cloudflarestorage\.com$/.test(u.hostname)) return;
   if (req.mode === "navigate" && u.origin === location.origin) return e.respondWith(pageFast(e));
   if (u.hostname === "cdn.jsdelivr.net" && (/@\d+\.\d+\.\d+\//.test(u.pathname) || /\/gh\/[^/]+\/[^/@]+@[0-9a-f]{40}\//.test(u.pathname))) return e.respondWith(cacheFirst(req));
-  if (u.hostname === "fonts.googleapis.com" || u.hostname === "fonts.gstatic.com") return e.respondWith(staleWhileRevalidate(req));
+  if (u.origin === location.origin && /^\/(?:.*\/)?fonts\/[a-z0-9-]+\.woff2$/.test(u.pathname)) return e.respondWith(cacheFirst(req));   /* 4.99 : polices de l’application */
   if (estFic(u)) return e.respondWith(fichier(req));
   if (u.origin === location.origin && /\.(png|json)$/.test(u.pathname)) return e.respondWith(staleWhileRevalidate(req));
 });

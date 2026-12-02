@@ -33,7 +33,7 @@ async function launch(opts = {}) {
   const srv = http.createServer((q, r) => {
     let p = decodeURIComponent(q.url.split('?')[0]); if (p === '/') p = '/index.html';
     const f = path.join(root, p); if (!f.startsWith(root) || !fs.existsSync(f)) { r.writeHead(404); return r.end() }
-    const ct = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png' }[path.extname(f)] || 'application/octet-stream';
+    const ct = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.woff2': 'font/woff2' }[path.extname(f)] || 'application/octet-stream';
     const body = fs.readFileSync(f), st = fs.statSync(f), et = '"' + require('crypto').createHash('sha1').update(body).digest('hex').slice(0, 16) + '"';
     (srvLog = srvLog || []).push(q.method + ' ' + q.url);
     r.writeHead(200, { 'content-type': ct, 'cache-control': 'no-store', 'etag': et, 'last-modified': st.mtime.toUTCString(), 'content-length': body.length }); r.end(q.method === 'HEAD' ? undefined : body);
