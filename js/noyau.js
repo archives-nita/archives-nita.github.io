@@ -643,7 +643,11 @@ try{
   /* contrôle renouvelé toutes les 10 minutes quand l'application est affichée (le serveur vérifie aussi les sessions chaque minute) */
   setInterval(()=>{if(document.visibilityState==="visible"&&!document.getElementById("vpnbloc"))vpnTest().then(v=>{if(v)vpnEcran(v)})},600000);
   document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&Date.now()-vpnT>120000&&!document.getElementById("vpnbloc"))vpnTest().then(v=>{if(v)vpnEcran(v)})});
+  /* 5.00 : si jsDelivr est inaccessible (réseau d’entreprise, pare-feu, DNS), la bibliothèque de connexion est chargée depuis le site lui-même (même fichier, même empreinte SRI) */
+  const SB_LOCAL=["js/lib/supabase-2.119.2.js","sha384-A97u3Qnt9GZHURO9YJZRe7VQgGUeFzcv6I1oIGnUTxQrCxnpQMwR0/G8F2zt9abZ"];
+  const sbLocal=()=>new Promise(r=>{try{const s=document.createElement("script");s.src=SB_LOCAL[0];s.integrity=SB_LOCAL[1];s.crossOrigin="anonymous";s.onload=()=>r(!!window.supabase);s.onerror=()=>r(false);document.head.appendChild(s);setTimeout(()=>r(!!window.supabase),20000)}catch(e){r(false)}});
   async function boot(){
+    if(!window.supabase){try{window.__sbSecours=await sbLocal()}catch(e){}}
     if(!window.supabase||!CFG.url||!CFG.key){overlay('<p>Impossible de charger le service de connexion. Vérifiez votre accès internet puis actualisez la page.</p>');readyRes(null);return}
     sb=window.supabase.createClient(CFG.url,CFG.key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,experimental:{passkey:true}},
       /* 4.72 – réseau : une lecture qui ne répond pas en 25 s (connexion mobile figée) est abandonnée puis relancée automatiquement sur une nouvelle connexion (3 fois au plus), au lieu d’attendre sans fin.
@@ -727,7 +731,7 @@ const nextNum=(p,a)=>{const y=new Date().getFullYear(),re=new RegExp("^"+p+"-"+y
 async function freeNum(c,p,a){let n=nextNum(p,a);for(let i=0;i<50;i++){const s=await db.doc(c+"/"+hid(n)).get();if(!s||!s.exists)return n;n=n.replace(/\d+$/,k=>String(+k+1).padStart(3,"0"))}return n}
 const fmt=d=>d?esc(String(d).split("-").reverse().join("/")):"–";
 const TYPES=["Chrono","Carton","Chemise","Volume relié"],MODES=["Consultation sur place","Prêt interne","Remise au service"];
-const APP_VER="2 déc. 2026 – Demandes de reproduction (fonction, plusieurs pièces), registre des reproductions en PDF, date du document en mois et année ou année seule, polices intégrées 4.99";
+const APP_VER="2 déc. 2026 – Connexion possible même si jsDelivr est bloqué (copie locale de la bibliothèque de connexion) 5.00";
 document.addEventListener("wheel",e=>{const n=e.target.closest&&e.target.closest(".secnav,.gtabs");if(!n||n.scrollWidth<=n.clientWidth+1||Math.abs(e.deltaX)>Math.abs(e.deltaY))return;n.scrollLeft+=e.deltaY;e.preventDefault()},{passive:false});
 let db=null,docs=[],prets=[],membres=[],destr=[],demandes=[],lots=[],versements=[],controles=[],user=null,P={id:null,name:"",email:"",owner:false,admin:false,write:true},tab="dash",f={q:"",dir:"",an:"",typ:"",s:"",st:""};
 try{const o=new URLSearchParams(location.search).get("ouvrir");if(["dash","team","adm","pret","inv"].includes(o)){tab=o;history.replaceState(null,"",location.pathname+location.hash)}}catch(e){}

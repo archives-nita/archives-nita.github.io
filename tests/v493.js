@@ -14,7 +14,7 @@ async function releve(root, mobile) {
   const p = h.page; await reseau(p); await csp(p); await p.goto(h.origin + '/'); await pret(p);
   const out = {};
   for (const v of ONGLETS) { await p.evaluate(v => { const b = document.querySelector(`nav button[data-v="${v}"]`); if (b) b.click() }, v); await p.waitForTimeout(700);
-    out[v] = await p.evaluate(() => document.getElementById('app').innerText.replace(/\d{1,2}[:h]\d{2}(:\d{2})?/g, '#').replace(/il y a [^\n]*/g, '#').replace(/version [^\n]*4\.9\d/g, 'version #').replace(/\d+ ?(ms|s|min)\b/g, '#')); }
+    out[v] = await p.evaluate(() => document.getElementById('app').innerText.replace(/\d{1,2}[:h]\d{2}(:\d{2})?/g, '#').replace(/il y a [^\n]*/g, '#').replace(/version [^\n]*\d+\.\d\d/g, 'version #').replace(/\d+ ?(ms|s|min)\b/g, '#')); }
   const info = await p.evaluate(() => ({ ver: typeof APP_VER === 'string' ? APP_VER : '', integres: [...document.scripts].filter(s => !s.src).length, csp: window.__csp, styles: getComputedStyle(document.body).fontFamily, cls: document.styleSheets.length }));
   const files = h.srvLog.filter(l => /\/(css|js)\//.test(l));
   const errors = h.errors.slice(); await h.close(); return { out, info, files, errors };
@@ -24,7 +24,7 @@ async function releve(root, mobile) {
   for (const mobile of [false, true]) {
     const app = mobile ? 'téléphone' : 'ordinateur';
     const n = await releve(root, mobile);
-    ok(/4\.9\d$/.test(n.info.ver), app + ' : version 4.9x chargée');
+    ok(/\d+\.\d\d$/.test(n.info.ver), app + ' : version ' + (n.info.ver || '').split(' ').pop() + ' chargée');
     ok(n.info.integres === 0, app + ' : aucun script intégré dans la page');
     ok(n.files.length === 8 && ['css/app.css', 'js/demarrage.js', 'js/ecran.js', 'js/noyau.js', 'js/archives.js', 'js/admin.js', 'js/ged.js', 'js/complements.js'].every(f => n.files.some(l => l.includes('/' + f + '?v='))), app + ' : les 8 fichiers chargés avec leur numéro de version (' + n.files.length + ')');
     ok(!n.info.csp.length, app + ' : aucune violation de la CSP ' + JSON.stringify(n.info.csp.slice(0, 3)));

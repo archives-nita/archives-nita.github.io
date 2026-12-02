@@ -30,8 +30,8 @@ s = s.replace(re, (tout, attr, fic, integ) => {
   return neuf;
 });
 if (!n) pb.push('aucun fichier css/ ou js/ appelé par index.html');
-// fichiers présents dans css/ et js/ mais jamais appelés (oubli ou reste d'une ancienne version)
-for (const d of ['css', 'js']) { try { for (const x of fs.readdirSync(path.join(racine, d))) if (!s.includes('"' + d + '/' + x + '?v=')) pb.push('fichier non appelé par index.html : ' + d + '/' + x); } catch (e) { } }
+// fichiers présents dans css/ et js/ mais jamais appelés (oubli ou reste d'une ancienne version) ; js/lib/ = copies de secours chargées à la demande (5.00)
+for (const d of ['css', 'js']) { try { for (const x of fs.readdirSync(path.join(racine, d))) if (!(d === 'js' && x === 'lib') && !s.includes('"' + d + '/' + x + '?v=')) pb.push('fichier non appelé par index.html : ' + d + '/' + x); } catch (e) { } }
 console.log('fichiers du site appelés: ' + n + ' | empreintes à mettre à jour: ' + maj + ' | problèmes: ' + pb.length);
 pb.forEach(x => console.log('   - ' + x));
 if (!check && maj) { fs.writeFileSync(f, s); console.log('empreintes et numéros de version mis à jour'); }

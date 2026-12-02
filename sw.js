@@ -48,6 +48,7 @@ self.addEventListener("fetch", e => {
   if (req.mode === "navigate" && u.origin === location.origin) return e.respondWith(pageFast(e));
   if (u.hostname === "cdn.jsdelivr.net" && (/@\d+\.\d+\.\d+\//.test(u.pathname) || /\/gh\/[^/]+\/[^/@]+@[0-9a-f]{40}\//.test(u.pathname))) return e.respondWith(cacheFirst(req));
   if (u.origin === location.origin && /^\/(?:.*\/)?fonts\/[a-z0-9-]+\.woff2$/.test(u.pathname)) return e.respondWith(cacheFirst(req));   /* 4.99 : polices de l’application */
+  if (u.origin === location.origin && /^\/(?:.*\/)?js\/lib\/[a-z0-9-]+-\d+\.\d+\.\d+\.js$/.test(u.pathname)) return e.respondWith(cacheFirst(req));   /* 5.00 : copie locale de secours des bibliothèques (nom versionné) */
   if (estFic(u)) return e.respondWith(fichier(req));
   if (u.origin === location.origin && /\.(png|json)$/.test(u.pathname)) return e.respondWith(staleWhileRevalidate(req));
 });
