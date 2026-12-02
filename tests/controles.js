@@ -8,7 +8,7 @@ const lire = f => { try { return fs.readFileSync(path.join(RACINE, f), 'utf8'); 
 
 // 4.93 : la page est découpée en fichiers ; liste des fichiers obligatoires (avec une taille minimale, contre les fichiers tronqués)
 const FICHIERS = { 'index.html': 15000, 'js/navigateur.js': 3000, 'css/app.css': 60000, 'js/demarrage.js': 8000, 'js/ecran.js': 2000, 'js/noyau.js': 100000,
-  'js/archives.js': 150000, 'js/admin.js': 90000, 'js/ged.js': 120000, 'js/complements.js': 40000, 'sw.js': 2000, 'manifest.json': 100, 'js/lib/supabase-2.120.0.js': 200000 };
+  'js/archives.js': 150000, 'js/admin.js': 90000, 'js/ged.js': 120000, 'js/complements.js': 40000, 'js/outils.js': 15000, 'sw.js': 2000, 'manifest.json': 100, 'js/lib/supabase-2.120.0.js': 200000 };
 
 console.log('== 1. Fichiers de l\'application');
 const html = lire('index.html');
@@ -39,7 +39,7 @@ const csp = spawnSync(process.execPath, [path.join(__dirname, 'csp.js'), path.jo
 ok(csp.status === 0, 'CSP stricte et empreintes des fichiers à jour (sinon le navigateur refuserait les fichiers)');
 
 console.log('== 4. Essais dans un vrai navigateur (données fictives)');
-for (const [f, nom] of [['interface.js', 'interface (ordinateur et téléphone)'], ['observateur.js', 'rôle Observateur (lecture seule)'], ['v493.js', 'page découpée : fichiers, CSP, empreintes SRI, cache par version'], ['securite.js', 'essai d’injection : données piégées affichées comme du texte'], ['v494.js', 'Observateur : recherches en consultation seule'], ['v496.js', 'écritures groupées, entrées gelées, contrôles clé par clé'], ['v497.js', 'lecteur PDF pdf.js 6 : version, CSP, empreintes, options d’ouverture'], ['v498.js', 'emplacements renommés, versements ligne par ligne avec date'], ['v499.js', 'polices intégrées, demandes de reproduction, registre des reproductions en PDF'], ['v500.js', 'connexion de secours si jsDelivr est bloqué'], ['v501.js', 'navigateur trop ancien : message clair ; supabase-js 2.120.0']]) {
+for (const [f, nom] of [['interface.js', 'interface (ordinateur et téléphone)'], ['observateur.js', 'rôle Observateur (lecture seule)'], ['v493.js', 'page découpée : fichiers, CSP, empreintes SRI, cache par version'], ['securite.js', 'essai d’injection : données piégées affichées comme du texte'], ['v494.js', 'Observateur : recherches en consultation seule'], ['v496.js', 'écritures groupées, entrées gelées, contrôles clé par clé'], ['v497.js', 'lecteur PDF pdf.js 6 : version, CSP, empreintes, options d’ouverture'], ['v498.js', 'emplacements renommés, versements ligne par ligne avec date'], ['v499.js', 'polices intégrées, demandes de reproduction, registre des reproductions en PDF'], ['v500.js', 'connexion de secours si jsDelivr est bloqué'], ['v501.js', 'navigateur trop ancien : message clair ; supabase-js 2.120.0'], ['v502.js', 'GED : dépôt parallèle, résumé, lots, reprise ; affichage 360-1440 px ; outils chargés à la demande']]) {
   const r = spawnSync(process.execPath, [path.join(__dirname, f), RACINE], { encoding: 'utf8', timeout: 600000 });
   const out = (r.stdout || '') + (r.stderr || '');
   out.split('\n').filter(l => /ECHEC|Error|réussis/.test(l)).forEach(l => console.log('   ' + l));

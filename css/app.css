@@ -685,3 +685,30 @@ nav button[data-a="aide"],nav button#ninst{color:var(--mu);font-size:14px;min-he
 
 /* 4.94 – Observateur : consultation seulement des recherches de documents (le serveur refuse aussi) */
 body.r-obs [data-a="rcdepuis"],body.r-obs [data-a="rcpub"],body.r-obs [data-a="rcrep"],body.r-obs [data-a="rcclos"],body.r-obs [data-a="rcaussi"],body.r-obs [data-a="rcacc"],body.r-obs [data-a="rclier"],body.r-obs [data-a="rcpick"]{display:none!important}
+
+/* 5.02 – Téléphone et tablette : bouton « + » qui ne recouvre rien, filtres défilants signalés, champ de filtre lisible, onglets GED lisibles */
+body.fabc #fab{transform:translateY(160%) scale(.9);opacity:0;pointer-events:none}
+@media(max-width:1023px){
+ .row.filt{-webkit-mask-image:none!important;mask-image:none!important}
+ .row.filt.fx-f::after,.row.filt.fx-d::before{position:sticky;z-index:1;flex:0 0 38px;align-self:stretch;display:flex;align-items:center;font-size:24px;font-weight:700;line-height:1;color:var(--ac);pointer-events:none}
+ .row.filt.fx-f::after{content:"›";right:0;margin-left:-38px;justify-content:flex-end;padding-right:4px;background:linear-gradient(90deg,transparent,var(--bg) 55%)}
+ .row.filt.fx-d::before{content:"‹";left:0;margin-right:-38px;justify-content:flex-start;padding-left:4px;background:linear-gradient(270deg,transparent,var(--bg) 55%);order:-1}
+}
+@media(max-width:599px){
+ .row.filt select{min-width:0;max-width:150px}
+ .row:has(>#q)>.qadd{padding-left:14px;padding-right:14px;font-size:22px;font-weight:600}
+ .row:has(>#q)>.qadd .qadd-l{display:none}
+ .gtabs{display:grid!important;grid-auto-flow:row!important;grid-template-columns:repeat(auto-fit,minmax(138px,1fr))!important;width:100%}
+ .gtab{white-space:nowrap!important;overflow:visible;text-overflow:clip;font-size:14px}
+}
+/* 5.02 – GED : résumé avant l'envoi et progression */
+.gres{margin-top:10px;padding:10px 12px;border:1px solid var(--bd);border-radius:12px;background:var(--cd)}
+.gres-k{display:flex;flex-wrap:wrap;gap:6px 14px;margin-bottom:4px}
+.gres-k .ok{color:var(--ok,#1b7f3b)}.gres-k .er{color:var(--er,#b3261e)}.gres-k .wa{color:var(--wa,#a15c00)}
+.gres-d{margin-top:6px}.gres-d summary{cursor:pointer;font-weight:600;font-size:14px}
+.gres-d ul{margin:6px 0 0;padding-left:18px;max-height:180px;overflow:auto;font-size:13px}
+#g_prog progress{height:10px;accent-color:var(--or)}
+.gprog-l{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* 5.02 – Inventaire de plus de 5 000 fiches : le navigateur ne dessine que les cartes visibles à l'écran */
+#lst.lourd>.card,#lst.lourd>h3,#lst.lourd>h4,#lst.lourd>h5{content-visibility:auto;contain-intrinsic-size:auto 190px}
+#lst.lourd>h3,#lst.lourd>h4,#lst.lourd>h5{contain-intrinsic-size:auto 34px}

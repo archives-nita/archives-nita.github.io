@@ -449,4 +449,18 @@ document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest
 document.getElementById("dlg")&&document.getElementById("dlg").addEventListener("close",()=>document.getElementById("dlg").classList.remove("lat"));
 (function(){let y0=scrollY,t=0;addEventListener("scroll",()=>{if(t)return;t=requestAnimationFrame(()=>{t=0;const y=scrollY,dn=y>y0+6,up=y<y0-6;if(dn&&y>140)document.body.classList.add("fabh");else if(up||y<140)document.body.classList.remove("fabh");if(dn||up)y0=y})},{passive:true})})();
 
+/* ---- 5.02 : le bouton « + » ne recouvre plus rien : il s’efface dès qu’un bouton, une pastille ou un champ se trouve dessous (les boutons « + Ajouter » et « + Nouvelle entrée » restent en haut de page) ---- */
+(function(){const ZONE="button,a,input,select,textarea,summary,label,.b,.kpi,[data-a],[data-g],[role=button]";let t=0;
+  function libre(){t=0;const fb=document.getElementById("fab"),B=document.body.classList;if(!fb)return;const cs=getComputedStyle(fb);
+    if(cs.display==="none"||fb.style.visibility==="hidden"){B.remove("fabc");return}
+    const w=fb.offsetWidth,h=fb.offsetHeight,W=document.documentElement.clientWidth,H=innerHeight,x0=W-(parseFloat(cs.right)||16)-w,y0=H-(parseFloat(cs.bottom)||18)-h,m=6;
+    const pe=fb.style.pointerEvents;fb.style.pointerEvents="none";let gene=false;
+    try{for(let i=0;i<4&&!gene;i++)for(let j=0;j<4&&!gene;j++){const el=document.elementFromPoint(x0-m+(w+2*m)*i/3,y0-m+(h+2*m)*j/3);
+      if(el&&el.closest&&el.closest("#app")&&el.closest(ZONE))gene=true}}finally{fb.style.pointerEvents=pe}
+    /* effacé tout de suite ; réaffiché seulement quand la place reste libre (pas de clignotement en défilant) */
+    if(gene){clearTimeout(libre.r);libre.r=0;B.add("fabc")}else if(B.contains("fabc")){if(libre.ok)B.remove("fabc");else if(!libre.r)libre.r=setTimeout(()=>{libre.r=0;requestAnimationFrame(()=>{libre.ok=1;libre()})},700)}libre.ok=0}
+  let t2=0;const plus=()=>{if(!t)t=requestAnimationFrame(libre);clearTimeout(t2);t2=setTimeout(()=>{if(!t)t=requestAnimationFrame(libre)},400)};window.fabLibre=plus;
+  addEventListener("scroll",plus,{passive:true});addEventListener("resize",plus);
+  const app=document.getElementById("app");if(app&&window.MutationObserver)new MutationObserver(plus).observe(app,{childList:true,subtree:true});plus()})();
+
 }catch(e){setTimeout(()=>{throw e})}

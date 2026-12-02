@@ -552,11 +552,13 @@ function gedDepotDlg(prev,dir,drop){
   G.drop=drop||null;const nd=drop?new Set(drop.map(x=>x.rel.join("/")).filter(Boolean)).size:0;
   gDlg(`<h2>${prev?"Nouvelle version":dir||drop?"Déposer un dossier entier":"Déposer des documents"}</h2><div class="mu">${prev?"Remplace « "+esc(prev.nom)+" » (v"+prev.version+"). L’ancienne version reste consultable dans l’historique.":"Espace : "+esc(gsrv(G.srv).nom)+(G.dos?" › "+esc(gpath(G.dos).map(d=>d.nom).join(" › ")):"")}</div>
   ${drop?`<p><b>${drop.length}</b> fichier(s) dans <b>${nd}</b> dossier(s) prêts à être déposés. Les dossiers et sous-dossiers seront recréés à l’identique.</p>`:dir?`<label for="g_files">Dossier à déposer</label><input id="g_files" type="file" webkitdirectory multiple><div class="mu">Choisissez un dossier : tous ses fichiers sont déposés, et ses sous-dossiers sont recréés à l’identique dans la GED.</div>`:`<label for="g_files">${prev?"Fichier":"Fichiers (plusieurs possibles)"}</label><input id="g_files" type="file" ${prev?"":"multiple"} accept=".pdf,.png,.jpg,.jpeg,.webp,.txt,.csv,.doc,.docx,.xls,.xlsx,.ppt,.pptx">`}
-  <div class="mu">PDF, images, Word, Excel, PowerPoint, texte · jusqu’à 1 Go par fichier sur ordinateur (200 Mo sur téléphone), sans limite pour un dossier entier. Le PDF est recommandé pour les documents à conserver longtemps.</div>
+<div id="g_res"></div>
+  <div class="mu">PDF, images, Word, Excel, PowerPoint, texte · jusqu’à 1 Go par fichier sur ordinateur (200 Mo sur téléphone), jusqu’à 20 000 fichiers pour un dossier entier (envoyés par lots de 500). Le PDF est recommandé pour les documents à conserver longtemps.</div>
   ${prev?"":`<label for="g_desc">Description (facultatif)</label><input id="g_desc" maxlength="300"><label for="g_an">Année du document (facultatif)</label><input id="g_an" type="number" min="1900" max="2100" value="${esc(new Date().getFullYear())}">${gCatSel("")}
   <label style="display:flex;gap:8px;align-items:center;margin-top:10px"><input id="g_conf" type="checkbox" style="width:auto"> Confidentiel (visible seulement du déposant, des personnes ayant le niveau « modification » et du Service Archives)</label>`}
-  <div id="g_prog" class="mu" style="margin-top:8px"></div>
-  <div class="acts"><button class="pri" data-g="${esc(prev?"ver-go":"depot-go")}" data-id="${esc(prev?prev.id:"")}">Déposer</button><button data-a="close">Annuler</button></div>`);
+  <div id="g_prog" class="mu" style="margin-top:8px" aria-live="polite"></div>
+  <div class="acts"><button class="pri" data-g="${esc(prev?"ver-go":"depot-go")}" data-id="${esc(prev?prev.id:"")}">Déposer</button><button data-g="depot-stop" hidden>Interrompre après les fichiers en cours</button><button data-a="close">Annuler</button></div>`);
+  if(drop)gAnalyseMaj();
 }
 async function gFolder(parent,nom){
   const sb=gsb(),ex=G.D.find(d=>(d.parent||null)===(parent||null)&&d.nom.toLowerCase()===nom.toLowerCase());if(ex)return ex.id;
@@ -648,62 +650,107 @@ async function gScan(name,buf){
   }
   return "type de fichier non accepté";
 }
-async function gedUpload(items,meta,prev){
-  window.__envoi=true;try{return await gedUpload0(items,meta,prev)}finally{window.__envoi=false}}
-async function gedUpload0(items,meta,prev){
-  const sb=gsb(),out=$("#g_prog"),errs=[],dirs={},rows=[];let ok=0,skip=0,anc=0;
-  items=items.filter(x=>{const n=x.f.name;if(x.rel.length&&(n.startsWith(".")||n.startsWith("~$")||/^(thumbs\.db|desktop\.ini)$/i.test(n))){skip++;return false}return true});
-  for(let i=0;i<items.length;i++){
-    const f=items[i].f,rel=items[i].rel,mime=GEXT[gext(f.name)],lab=(rel.length?rel.join("/")+"/":"")+f.name;
-    if(out)out.textContent=`Dépôt ${i+1} / ${items.length} : ${lab}…`;
-    if(!mime){errs.push(lab+" : type de fichier non accepté");continue}
-    if(f.size>gMaxF()){errs.push(lab+" : "+Math.round(f.size/1048576)+" Mo, au-delà de la limite "+(gTel()?"sur téléphone (200 Mo) : déposez-le depuis un ordinateur (jusqu’à 1 Go)":"de 1 Go : compressez le PDF ou découpez-le en plusieurs parties"));continue}
-    if(!f.size){errs.push(lab+" : fichier vide");continue}
-    if(f.size>gProfilEnvoi().seuil){
-      try{
-        const say=t=>{if(out)out.textContent=`${i+1} / ${items.length} : ${lab} — ${t}`};
-        const {bad,sha}=await gScanGros(f,pc=>say("Contrôle et empreinte ("+pc+" %)"));
-        if(bad){errs.push(lab+" : refusé pour votre sécurité — "+bad+".");gj0("refus_securite",lab+" : "+bad);continue}
-        let dos=prev?prev.dossier:G.dos,key="";
-        for(const seg of rel){const nm=String(seg).replace(GBIDI,"").trim().slice(0,120);if(!nm)continue;key+="/"+nm.toLowerCase();if(!dirs[key])dirs[key]=await gFolder(dos,nm);dos=dirs[key]}
-        const du=G.F.find(x=>x.sha256===sha&&x.statut!=="corbeille"&&x.courant);if(du){errs.push(lab+" : fichier identique déjà présent (« "+du.nom+" »)");continue}
-        const path=await gEnvoiMorceaux(f,mime,G.srv,(pc,mo)=>say(`Envoi (${pc} %, ${mo} / ${Math.round(f.size/1048576)} Mo) — gardez ${gTel()?"l’application ouverte":"cet onglet ouvert"}`),say);
-        say("Contrôle de sécurité par le serveur…");const vr=await gR2("verifier",{chemin:path,mime,taille:f.size,nom:f.name,sha256:sha});if(vr&&vr.ancien)anc++;
-        const row={stockage:"r2",service_id:G.srv,dossier:dos||null,nom:f.name,mime,taille:f.size,sha256:sha,chemin:path,description:meta.description||"",annee:meta.annee||null,cat:meta.cat||"",confidentiel:!!meta.confidentiel};
-        if(prev){row.lignee=prev.lignee;row.description=prev.description||"";row.annee=prev.annee||null;row.cat=prev.cat||"";row.confidentiel=!!prev.confidentiel}
-        const ins=await sb.from("ged_fichiers").insert(row).select(GCOLS);
-        if(ins.error){try{await gR2("annuler",{chemin:path})}catch(e){}throw new Error(ins.error.message||"enregistrement refusé")}
-        const nv=(ins.data||[])[0];if(nv){G.F.push(nv);rows.push(nv)}ok++;
-      }catch(e){errs.push(lab+" : "+(e.message||e))}
-      continue;
+async function gedUpload(items,meta,prev,opt){
+  window.__envoi=true;try{return await gedUpload0(items,meta,prev,opt||{})}finally{window.__envoi=false}}
+/* ===== 5.02 – Dépôt rapide : analyse avant l'envoi, 3 à 4 fichiers à la fois, lots de 500, reprise d'un dossier interrompu ===== */
+const GLOT=500,GDEPMAX=20000,GSYS=/^(thumbs\.db|desktop\.ini|\.ds_store)$/i;
+const gSysF=(n,rel)=>rel.length&&(n.startsWith(".")||n.startsWith("~$")||GSYS.test(n));
+const gSeg=s=>String(s).replace(GBIDI,"").trim().slice(0,120);
+/* dossier de destination déjà présent dans la GED (sans le créer) : null s'il n'existe pas encore */
+function gDosTrouve(base,rel){let dos=base||null;for(const seg of rel){const nm=gSeg(seg);if(!nm)continue;const d=G.D.find(x=>(x.parent||null)===dos&&x.nom.toLowerCase()===nm.toLowerCase());if(!d)return undefined;dos=d.id}return dos}
+/* Analyse avant l'envoi : rien n'est lu ni envoyé, seuls le nom, le type et la taille sont contrôlés */
+function gAnalyse(items,prev){
+  const A={ok:[],refus:[],deja:[],doub:[],sys:0,octets:0,n:items.length},vus=new Map(),max=gMaxF();
+  for(const x of items){const f=x.f,rel=x.rel||[],lab=(rel.length?rel.join("/")+"/":"")+f.name;
+    if(!prev&&gSysF(f.name,rel)){A.sys++;continue}
+    const mime=GEXT[gext(f.name)];
+    if(!mime){A.refus.push({lab,why:"type de fichier non accepté (."+(gext(f.name)||"sans extension")+")"});continue}
+    if(!f.size){A.refus.push({lab,why:"fichier vide"});continue}
+    if(f.size>max){A.refus.push({lab,why:Math.round(f.size/1048576)+" Mo, au-delà de la limite "+(gTel()?"sur téléphone (200 Mo) : déposez-le depuis un ordinateur":"de 1 Go")});continue}
+    if(GBIDI.test(f.name)){A.refus.push({lab,why:"nom contenant des caractères invisibles ou d’inversion d’écriture"});continue}
+    if(!prev){
+      const dos=gDosTrouve(G.dos,rel);
+      if(dos!==undefined&&G.F.some(y=>(y.dossier||null)===dos&&y.courant&&y.statut!=="corbeille"&&y.nom===f.name&&+y.taille===f.size)){A.deja.push(lab);continue}
+      const cle=f.name.toLowerCase()+"|"+f.size;
+      if(vus.has(cle)){A.doub.push({lab,av:vus.get(cle)})}else vus.set(cle,lab);
+      const ail=G.F.find(y=>y.courant&&y.statut!=="corbeille"&&y.nom===f.name&&+y.taille===f.size);
+      if(ail&&!A.doub.some(d=>d.lab===lab))A.doub.push({lab,av:"déjà dans la GED : "+(gpath(ail.dossier).map(d=>d.nom).concat(ail.nom).join(" › "))});
     }
-    try{
-      const buf=await f.arrayBuffer();
-      if(out)out.textContent=`Contrôle de sécurité ${i+1} / ${items.length} : ${lab}…`;
-      const bad=await gScan(f.name,buf);if(bad){errs.push(lab+" : refusé pour votre sécurité — "+bad+".");gj0("refus_securite",lab+" : "+bad);continue}
-      if(out)out.textContent=`Dépôt ${i+1} / ${items.length} : ${lab}…`;
-      let dos=prev?prev.dossier:G.dos,key="";
-      for(const seg of rel){const nm=String(seg).replace(GBIDI,"").trim().slice(0,120);if(!nm)continue;key+="/"+nm.toLowerCase();if(!dirs[key])dirs[key]=await gFolder(dos,nm);dos=dirs[key]}
-      const sha=await gsha(buf);
-      if(sha){const du=G.F.find(x=>x.sha256===sha&&x.statut!=="corbeille"&&x.courant);if(du){errs.push(lab+" : fichier identique déjà présent (« "+du.nom+" »)");continue}}
-      const dep=await gR2("depot",{service_id:G.srv,mime,taille:buf.byteLength}),path=dep.chemin;
-      const up=await gPut(dep.url,new Blob([buf],{type:mime}),mime,pc=>{if(out)out.textContent=`Envoi ${i+1} / ${items.length} : ${lab} — ${pc} %`+(f.size>8388608?` (${Math.round(f.size/1048576)} Mo, gardez l’application ouverte)`:"")},t=>{if(out)out.textContent=`${i+1} / ${items.length} : ${lab} — ${t||"Connexion perdue : l’envoi reprendra automatiquement dès son retour"}`});
-      if(!up.ok)throw new Error("envoi refusé par le stockage ("+up.status+")");
-      if(out)out.textContent=`Contrôle de sécurité par le serveur ${i+1} / ${items.length} : ${lab}…`;
-      const vr=await gR2("verifier",{chemin:path,mime,taille:f.size,nom:f.name,sha256:sha||""});if(vr&&vr.ancien)anc++;
-      const row={stockage:"r2",service_id:G.srv,dossier:dos||null,nom:f.name,mime,taille:f.size,sha256:sha,chemin:path,description:meta.description||"",annee:meta.annee||null,cat:meta.cat||"",confidentiel:!!meta.confidentiel};
-      if(prev){row.lignee=prev.lignee;row.description=prev.description||"";row.annee=prev.annee||null;row.cat=prev.cat||"";row.confidentiel=!!prev.confidentiel}
-      const ins=await sb.from("ged_fichiers").insert(row).select(GCOLS);
-      if(ins.error){try{await gR2("annuler",{chemin:path})}catch(e){}throw new Error(ins.error.message||"enregistrement refusé")}
-      const nv=(ins.data||[])[0];if(nv){G.F.push(nv);rows.push(nv)}
-      ok++;
-    }catch(e){errs.push(lab+" : "+(e.message||e))}
-  }
-  return {ok,errs,skip,anc,nd:Object.keys(dirs).length,rows};
+    A.ok.push(x);A.octets+=f.size}
+  return A}
+function gAnalyseHTML(A){
+  const lots=Math.ceil(A.ok.length/GLOT),li=(L,f)=>L.slice(0,25).map(f).join("")+(L.length>25?`<li class="mu">… et ${L.length-25} autre(s)</li>`:"");
+  return `<div class="gres" role="status"><div class="gres-k"><span><b>${A.ok.length}</b> à envoyer</span><span><b>${gsz(A.octets)}</b></span>${A.deja.length?`<span class="ok"><b>${A.deja.length}</b> déjà déposé(s)</span>`:""}${A.refus.length?`<span class="er"><b>${A.refus.length}</b> refusé(s)</span>`:""}${A.doub.length?`<span class="wa"><b>${A.doub.length}</b> doublon(s) possible(s)</span>`:""}</div>
+  ${A.deja.length?`<div class="mu">Reprise : ${A.deja.length} fichier(s) sont déjà dans la GED au même endroit (même nom, même taille), par exemple lors d’un envoi interrompu : ils ne seront pas renvoyés.</div>`:""}
+  ${lots>1?`<div class="mu">Envoi découpé automatiquement en ${lots} lots de ${GLOT} fichiers au plus.</div>`:""}
+  ${A.sys?`<div class="mu">${A.sys} fichier(s) système ignoré(s) (Thumbs.db, fichiers temporaires…).</div>`:""}
+  ${A.refus.length?`<details class="gres-d"><summary>Fichiers refusés et pourquoi (${A.refus.length})</summary><ul>${li(A.refus,r=>`<li><b>${esc(r.lab)}</b> : ${esc(r.why)}</li>`)}</ul></details>`:""}
+  ${A.doub.length?`<details class="gres-d"><summary>Doublons possibles (${A.doub.length})</summary><div class="mu">Même nom et même taille. L’empreinte est vérifiée à l’envoi : un fichier strictement identique n’est jamais déposé deux fois.</div><ul>${li(A.doub,d=>`<li><b>${esc(d.lab)}</b> · ${esc(d.av)}</li>`)}</ul></details>`:""}
+  ${A.n&&!A.ok.length?`<div class="mu" style="color:var(--er)"><b>Aucun fichier à envoyer.</b></div>`:""}</div>`}
+/* affichage de l'analyse dans la fenêtre de dépôt */
+function gAnalyseMaj(){const out=$("#g_res");if(!out)return;const inp=$("#g_files"),fs=G.drop||[...((inp&&inp.files)||[])].map(x=>({f:x,rel:(x.webkitRelativePath||"").split("/").slice(0,-1)}));
+  const prev=$("[data-g='ver-go']")?gfile(($("[data-g='ver-go']").dataset.id)):null;
+  if(!fs.length){out.innerHTML="";G.ana=null;return}
+  if(fs.length>GDEPMAX){out.innerHTML=`<div class="gres"><b style="color:var(--er)">${fs.length} fichiers : c’est au-delà de ${GDEPMAX.toLocaleString("fr-FR")} fichiers par dépôt.</b><div class="mu">Déposez les sous-dossiers un par un.</div></div>`;G.ana=null;return}
+  G.ana=gAnalyse(fs,prev);out.innerHTML=gAnalyseHTML(G.ana);
+  const b=$("[data-g='depot-go'],[data-g='ver-go']");if(b){b.textContent=G.ana.ok.length?"Déposer "+(G.ana.ok.length>1?G.ana.ok.length+" fichiers":"le fichier"):"Déposer";b.disabled=!G.ana.ok.length}}
+/* progression : une ligne lisible et une barre */
+function gProg(S){const out=$("#g_prog");if(!out)return;const fait=S.ok+S.err+S.dup,pc=S.tot?Math.floor((fait+S.part)/S.tot*100):0;
+  let reste="";if(fait>=3&&S.t0){const v=(Date.now()-S.t0)/Math.max(1,fait+S.part),r=Math.round(v*(S.tot-fait-S.part)/60000);reste=r<1?" · moins d’une minute restante":" · environ "+r+" min restante(s)"}
+  out.innerHTML=`<progress max="100" value="${pc}" style="width:100%" aria-label="Progression du dépôt"></progress><div><b>${fait} / ${S.tot}</b> traité(s)${S.lots>1?" · lot "+S.lot+" / "+S.lots:""}${S.enc?" · "+S.enc+" en cours":""}${S.err?" · "+S.err+" refusé(s)":""}${reste}</div>${S.msg?`<div class="mu gprog-l">${esc(S.msg)}</div>`:""}`}
+async function gedUpload0(items,meta,prev,opt){
+  const sb=gsb(),errs=[],dirs={},rows=[],shas=new Set();let skip=0,anc=0,deja=0;
+  /* analyse : fichiers système, type, taille, et (dépôt de dossier) fichiers déjà présents au même endroit */
+  const A=gAnalyse(items,prev);skip=A.sys;A.refus.forEach(r=>errs.push(r.lab+" : "+r.why));if(opt.reprise){deja=A.deja.length}else A.deja.forEach(l=>{const x=items.find(y=>((y.rel||[]).length?y.rel.join("/")+"/":"")+y.f.name===l);if(x)A.ok.push(x)});
+  const L=A.ok,pf=gProfilEnvoi(),PAR=pf.lent?3:4,S={ok:0,err:0,dup:0,part:0,enc:0,tot:L.length,lot:1,lots:Math.max(1,Math.ceil(L.length/GLOT)),t0:Date.now(),msg:""};
+  const say=t=>{S.msg=t;gProg(S)};if(L.length>1)gProg(S);
+  /* dossiers créés une seule fois, même quand plusieurs fichiers du même dossier partent en même temps */
+  const dossier=async rel=>{let dos=prev?prev.dossier:G.dos,key="";for(const seg of rel){const nm=gSeg(seg);if(!nm)continue;key+="/"+nm.toLowerCase();const par=dos;if(!dirs[key])dirs[key]=gFolder(par,nm);dos=await dirs[key]}return dos};
+  const ligne=(f,mime,sha,path,dos)=>{const row={stockage:"r2",service_id:G.srv,dossier:dos||null,nom:f.name,mime,taille:f.size,sha256:sha,chemin:path,description:meta.description||"",annee:meta.annee||null,cat:meta.cat||"",confidentiel:!!meta.confidentiel};
+    if(prev){row.lignee=prev.lignee;row.description=prev.description||"";row.annee=prev.annee||null;row.cat=prev.cat||"";row.confidentiel=!!prev.confidentiel}return row};
+  const enregistrer=async(row,path)=>{const ins=await sb.from("ged_fichiers").insert(row).select(GCOLS);
+    if(ins.error){try{await gR2("annuler",{chemin:path})}catch(e){}throw new Error(ins.error.message||"enregistrement refusé")}
+    const nv=(ins.data||[])[0];if(nv){G.F.push(nv);rows.push(nv)}};
+  const doublon=(sha,lab)=>{if(!sha)return false;const du=G.F.find(x=>x.sha256===sha&&x.statut!=="corbeille"&&x.courant);if(du){errs.push(lab+" : fichier identique déjà présent (« "+du.nom+" »)");return true}
+    if(shas.has(sha)){errs.push(lab+" : fichier identique à un autre fichier de cet envoi");return true}shas.add(sha);return false};
+  /* un petit fichier : lecture, contrôle, empreinte, envoi, contrôle serveur, enregistrement */
+  const petit=async x=>{const f=x.f,rel=x.rel||[],mime=GEXT[gext(f.name)],lab=(rel.length?rel.join("/")+"/":"")+f.name;
+    const buf=await f.arrayBuffer();if(L.length===1)say("Contrôle de sécurité : "+lab+"…");
+    const bad=await gScan(f.name,buf);if(bad){errs.push(lab+" : refusé pour votre sécurité — "+bad+".");gj0("refus_securite",lab+" : "+bad);return 0}
+    const sha=await gsha(buf);if(doublon(sha,lab))return 2;
+    const dos=await dossier(rel);
+    const dep=await gR2("depot",{service_id:G.srv,mime,taille:buf.byteLength}),path=dep.chemin;
+    const up=await gPut(dep.url,new Blob([buf],{type:mime}),mime,pc=>{if(L.length===1)say("Envoi : "+lab+" — "+pc+" %")},t=>say(t||"Connexion perdue : l’envoi reprendra automatiquement dès son retour"));
+    if(!up.ok)throw new Error("envoi refusé par le stockage ("+up.status+")");
+    const vr=await gR2("verifier",{chemin:path,mime,taille:f.size,nom:f.name,sha256:sha||""});if(vr&&vr.ancien)anc++;
+    await enregistrer(ligne(f,mime,sha,path,dos),path);return 1};
+  /* un gros fichier : lecture par tranches et envoi en morceaux (déjà parallèle) */
+  const gros=async x=>{const f=x.f,rel=x.rel||[],mime=GEXT[gext(f.name)],lab=(rel.length?rel.join("/")+"/":"")+f.name,dit=t=>say(lab+" — "+t);
+    const {bad,sha}=await gScanGros(f,pc=>dit("Contrôle et empreinte ("+pc+" %)"));
+    if(bad){errs.push(lab+" : refusé pour votre sécurité — "+bad+".");gj0("refus_securite",lab+" : "+bad);return 0}
+    if(doublon(sha,lab))return 2;const dos=await dossier(rel);
+    const path=await gEnvoiMorceaux(f,mime,G.srv,(pc,mo)=>{S.part=pc/100;dit(`Envoi (${pc} %, ${mo} / ${Math.round(f.size/1048576)} Mo) — gardez ${gTel()?"l’application ouverte":"cet onglet ouvert"}`)},dit);S.part=0;
+    dit("Contrôle de sécurité par le serveur…");const vr=await gR2("verifier",{chemin:path,mime,taille:f.size,nom:f.name,sha256:sha});if(vr&&vr.ancien)anc++;
+    await enregistrer(ligne(f,mime,sha,path,dos),path);return 1};
+  const fin=(r,lab)=>{if(r===1)S.ok++;else if(r===2)S.dup++;else S.err++;gProg(S)};
+  const PETIT=Math.min(pf.seuil,16*1048576),garde=e=>{e.preventDefault();e.returnValue=""};
+  if(L.length>1)addEventListener("beforeunload",garde);const wl=L.length>1?await gEveil():null;G.stop=false;
+  try{
+    for(let a=0;a<L.length&&!G.stop;a+=GLOT){S.lot=a/GLOT+1;const lot=L.slice(a,a+GLOT),pt=lot.filter(x=>x.f.size<=PETIT),gr=lot.filter(x=>x.f.size>PETIT);
+      /* petits fichiers : 3 à 4 en même temps (selon la connexion) */
+      let k=0;const ouvrier=async()=>{while(k<pt.length&&!G.stop){const x=pt[k++],lab=((x.rel||[]).length?x.rel.join("/")+"/":"")+x.f.name;S.enc++;if(L.length>1)say(lab);
+          let r=0;try{r=await petit(x)}catch(e){errs.push(lab+" : "+(e.message||e))}S.enc--;fin(r,lab)}};
+      await Promise.all(Array.from({length:Math.min(PAR,pt.length)},ouvrier));
+      /* fichiers plus lourds : un à la fois (chacun part déjà en plusieurs morceaux simultanés) */
+      for(const x of gr){if(G.stop)break;const lab=((x.rel||[]).length?x.rel.join("/")+"/":"")+x.f.name;S.enc=1;let r=0;
+        try{r=x.f.size>pf.seuil?await gros(x):await petit(x)}catch(e){errs.push(lab+" : "+(e.message||e))}S.enc=0;fin(r,lab)}}
+  }finally{if(L.length>1)removeEventListener("beforeunload",garde);try{wl&&wl.release()}catch(x){}}
+  const arret=G.stop?L.length-(S.ok+S.err+S.dup):0;G.stop=false;
+  return {ok:S.ok,errs,skip,anc,deja,arret,nd:Object.keys(dirs).length,rows};
 }
 /* lecture d'un dossier glissé sur la page (avec ses sous-dossiers) */
 async function gWalk(en,rel,out){
-  if(out.length>2000)return;
+  if(out.length>GDEPMAX)return;
   if(en.isFile){const f=await new Promise((r,j)=>en.file(r,j));out.push({f,rel});return}
   if(en.isDirectory){const rd=en.createReader(),sub=[...rel,en.name];for(;;){const b=await new Promise((r,j)=>rd.readEntries(r,j));if(!b.length)break;for(const c of b)await gWalk(c,sub,out)}}
 }
@@ -1090,14 +1137,20 @@ async function gedAct(g,id){
   if(g==="ver"&&f)return gedDepotDlg(f);
   if(g==="depot-go"||g==="ver-go"){
     const inp=$("#g_files"),files=G.drop&&g==="depot-go"?G.drop:[...((inp&&inp.files)||[])].map(x=>({f:x,rel:(x.webkitRelativePath||"").split("/").slice(0,-1)}));if(!files.length)return toast("Choisissez au moins un fichier.");
-    if(files.length>1000)return toast("Trop de fichiers à la fois ("+files.length+") : déposez le dossier en plusieurs fois (1 000 fichiers maximum).");
+    if(files.length>GDEPMAX)return toast("Trop de fichiers à la fois ("+files.length+") : au-delà de "+GDEPMAX.toLocaleString("fr-FR")+", déposez les sous-dossiers un par un.");
     const an=$("#g_an")?+$("#g_an").value||null:null;if(an&&(an<1900||an>2100))return toast("Année invalide.");
-    const r=await gedUpload(files,{description:($("#g_desc")||{}).value||"",annee:an,cat:($("#g_cat")||{}).value||"",confidentiel:!!($("#g_conf")&&$("#g_conf").checked)},g==="ver-go"?f:null);
-    G.drop=null;await gAfter();if(r.ok&&!gTel())setTimeout(()=>ixLancer(true),1500);const plus=(r.nd?" · "+r.nd+" dossier(s) créé(s)":"")+(r.skip?" · "+r.skip+" fichier(s) système ignoré(s)":"")+(r.anc?" · "+r.anc+" fichier(s) en ancien format Office : n’activez jamais les macros à l’ouverture":"");
-    if(r.errs.length)gDlg(`<h2>Dépôt terminé</h2><p><b>${r.ok}</b> document(s) déposé(s), <b>${r.errs.length}</b> refusé(s)${esc(plus)}.</p>${r.errs.map(x=>`<div class="mu">• ${esc(x)}</div>`).join("")}<div class="acts"><button class="pri" data-a="close">Fermer</button></div>`);
+    const A=gAnalyse(files,g==="ver-go"?f:null);if(!A.ok.length){gAnalyseMaj();return toast(A.deja.length?"Tous ces fichiers sont déjà dans la GED : rien à envoyer.":"Aucun fichier à envoyer : voyez le résumé.")}
+    const go=$("[data-g='depot-go'],[data-g='ver-go']"),st=$("[data-g='depot-stop']"),cl=$("#dlg [data-a='close']");if(go)go.disabled=true;if(st&&A.ok.length>1)st.hidden=false;if(cl)cl.hidden=true;
+    document.querySelectorAll("#dlg input,#dlg select").forEach(x=>x.disabled=true);
+    let r;try{r=await gedUpload(files,{description:($("#g_desc")||{}).value||"",annee:an,cat:($("#g_cat")||{}).value||"",confidentiel:!!($("#g_conf")&&$("#g_conf").checked)},g==="ver-go"?f:null,{reprise:g==="depot-go"})}
+    finally{G.drop=null;G.ana=null}
+    await gAfter();if(r.ok&&!gTel())setTimeout(()=>ixLancer(true),1500);const plus=(r.deja?" · "+r.deja+" déjà déposé(s), non renvoyé(s)":"")+(r.nd?" · "+r.nd+" dossier(s) créé(s)":"")+(r.skip?" · "+r.skip+" fichier(s) système ignoré(s)":"")+(r.anc?" · "+r.anc+" fichier(s) en ancien format Office : n’activez jamais les macros à l’ouverture":"");
+    const arr=r.arret?`<p class="mu"><b>Dépôt interrompu : ${r.arret} fichier(s) non envoyé(s).</b> Pour reprendre, déposez à nouveau le même dossier au même endroit : les fichiers déjà déposés ne seront pas renvoyés.</p>`:"";
+    if(r.errs.length||r.arret)gDlg(`<h2>${r.arret?"Dépôt interrompu":"Dépôt terminé"}</h2><p><b>${r.ok}</b> document(s) déposé(s), <b>${r.errs.length}</b> refusé(s)${esc(plus)}.</p>${arr}${r.errs.slice(0,200).map(x=>`<div class="mu">• ${esc(x)}</div>`).join("")}${r.errs.length>200?`<div class="mu">… et ${r.errs.length-200} autre(s)</div>`:""}<div class="acts"><button class="pri" data-a="close">Fermer</button></div>`);
     else{gClose();toast(r.ok+" document(s) déposé(s)"+plus+".")}
     return;
   }
+  if(g==="depot-stop"){G.stop=true;const b=$("[data-g='depot-stop']");if(b){b.disabled=true;b.textContent="Arrêt après les fichiers en cours…"}return}
   if(g==="save-go"){if(G.pend)await gSave(G.pend.blob,G.pend.fn);return}
   if(g==="ixgo"){ixLancer(false);return}
   if(g==="sydir"){syChoisir();return}
@@ -1134,7 +1187,7 @@ async function gedAct(g,id){
   if(g==="pdfa_dl"){if(!f)return;try{toast("Préparation…");const {url}=await gR2("lien_pdfa",{fichier_id:f.id});const r=await fetch(url,{cache:"no-store"});if(!r.ok)throw new Error("copie introuvable");return gOffer(new Blob([await r.blob()],{type:"application/pdf"}),f.nom.replace(/\.[^.]+$/,"")+" (PDF-A).pdf")}catch(e){return toast(e.message||String(e))}}
   if(g==="verif")return gVerifDlg(f);
 }
-document.addEventListener("click",async e=>{const b=e.target.closest&&e.target.closest("[data-g]");if(!b)return;const lg=b.dataset.g==="verif"||b.dataset.g==="dl";if(G.act&&!lg)return;if(!lg)G.act=true;try{await gedAct(b.dataset.g,b.dataset.id||"")}catch(x){toast("Erreur : "+((x&&x.message)||x))}if(!lg)G.act=false});
+document.addEventListener("click",async e=>{const b=e.target.closest&&e.target.closest("[data-g]");if(!b)return;const lg=b.dataset.g==="verif"||b.dataset.g==="dl"||b.dataset.g==="depot-stop";if(G.act&&!lg)return;if(!lg)G.act=true;try{await gedAct(b.dataset.g,b.dataset.id||"")}catch(x){toast("Erreur : "+((x&&x.message)||x))}if(!lg)G.act=false});
 document.addEventListener("input",e=>{const t=e.target;
   if(t.id==="gq"){G.q=t.value;G.lim=150;const l=$("#glist");if(l)l.innerHTML=gedList();clearTimeout(G.otT);G.otT=setTimeout(()=>{gedOther();gedContenu()},350)}
   if(t.id==="gaq"){G.aq=t.value;const l=$("#gul");if(l&&G.an){const ws=norm(G.aq).split(" ").filter(Boolean),us=G.an.filter(u=>u.role&&u.actif!==false).sort((a,b)=>ocmp(gun(a),gun(b))).filter(u=>{const k=norm(gun(u)+" "+(u.email||""));return ws.every(w=>k.includes(w))});
@@ -1149,8 +1202,8 @@ document.addEventListener("toggle",e=>{const t=e.target;if(t&&t.dataset&&t.datas
   if(ev!=="drop"||G.vue==="corbeille")return;
   const ens=[...(e.dataTransfer.items||[])].map(i=>i.webkitGetAsEntry?i.webkitGetAsEntry():null).filter(Boolean);
   if(ens.some(x=>x.isDirectory)){const out=[];toast("Lecture du dossier…");(async()=>{for(const en of ens)await gWalk(en,[],out)})().then(()=>{if(out.length)gedDepotDlg(null,true,out);else toast("Le dossier est vide.")},x=>toast("Lecture du dossier impossible : "+((x&&x.message)||x)));return}
-  if(e.dataTransfer.files.length){gedDepotDlg(null);try{$("#g_files").files=e.dataTransfer.files}catch(x){}}}));
-document.addEventListener("change",e=>{const t=e.target;if(t.id==="g_files"&&t.webkitdirectory&&$("#g_prog")){const fs=[...t.files],nd=new Set(fs.map(x=>(x.webkitRelativePath||"").split("/").slice(0,-1).join("/")).filter(Boolean)).size;$("#g_prog").textContent=fs.length?fs.length+" fichier(s) dans "+nd+" dossier(s) seront déposés.":"Ce dossier ne contient aucun fichier."}});
+  if(e.dataTransfer.files.length){gedDepotDlg(null);try{$("#g_files").files=e.dataTransfer.files;gAnalyseMaj()}catch(x){}}}));
+document.addEventListener("change",e=>{const t=e.target;if(t.id==="g_files"&&$("#g_res")){G.drop=null;if(t.webkitdirectory&&$("#g_prog")){const fs=[...t.files],nd=new Set(fs.map(x=>(x.webkitRelativePath||"").split("/").slice(0,-1).join("/")).filter(Boolean)).size;$("#g_prog").textContent=fs.length?fs.length+" fichier(s) dans "+nd+" dossier(s).":"Ce dossier ne contient aucun fichier."}gAnalyseMaj()}});
 if(window.PLATFORM_SB){const n=document.getElementById("nged");if(n)n.style.display="";setTimeout(()=>{if(P.id)gedNews()},4000)}
 
 document.addEventListener("click",async e=>{
@@ -1171,13 +1224,13 @@ document.addEventListener("click",async e=>{
   else if(a==="savedoc")saveDoc(v);
   else if(a==="savelend")saveLend();else if(a==="bon")bonSortie(v);else if(a==="vpdf")versPdf(v);else if(a==="actrap")actRapport();else if(a==="ddet")demDetail(v);else if(a==="dpdf")demPdf(v);else if(a==="dcan")demCancel(v);else if(a==="canpret")cancelPret(v);else if(a==="undo")undoBack(v);else if(a==="undoent")undoEntree(v);else if(a==="psrep")psRapport();else if(a==="psgrp")psRegrouper();else if(a==="psnone"){PS.clear();document.querySelectorAll(".psel").forEach(c=>c.checked=false);psBar()}else if(a==="psall"){prets.filter(p=>p.statut==="en_cours"&&!p.grp).forEach(p=>PS.add(p.id));document.querySelectorAll(".psel").forEach(c=>c.checked=PS.has(c.value));psBar()}else if(a==="entree")openEntree(v);else if(a==="saveentree")saveEntree(v);else if(a==="bone"){if(ENT&&ENT.ref===v)bonEntree(v,ENT.list);else bonEntree(v)}else if(a==="pdfdl")pdfSave();else if(a==="pdfmail")pdfMail();else if(a==="enall"){document.querySelectorAll(".enc").forEach(c=>c.checked=true);enCount()}else if(a==="ennone"){document.querySelectorAll(".enc").forEach(c=>c.checked=false);enCount()}else if(a==="lsall"){(b.dataset.ids||"").split(",").filter(Boolean).forEach(i=>LS.add(i));lsList();lsCount()}else if(a==="lsnone"){LS.clear();lsList();lsCount()}
   else if(a==="back")back(v).then(ok=>{if(ok)toastAct("Retour enregistré.","Annuler",()=>undoBack(v,1))});
-  else if(a==="imp")openImp();
-  else if(a==="doimp")doImp();
-  else if(a==="lot")loadLot(v);
+  else if(a==="imp")modOutils(()=>openImp());
+  else if(a==="doimp")modOutils(()=>doImp());
+  else if(a==="lot")modOutils(()=>loadLot(v));
   else if(a==="ligadd")ligAdd(v);else if(a==="ligpaste")ligPaste(v);else if(a==="ligdel"){const r=b.closest(".lig"),k=r&&r.parentElement&&r.parentElement.id.slice(3);if(r)r.remove();if(k)ligCount(k)}else if(a==="nvers")openVers();else if(a==="savevers")saveVers();else if(a==="vdet")vdet(v);else if(a==="vacc")accVers(v);else if(a==="vprop")vpropOpen();else if(a==="vpsend")vpropSend();else if(a==="vpris")vprisOpen(v);else if(a==="vprisok")vprisOk(v);else if(a==="vrenv")vrenv(v);else if(a==="vpann")vpann(v);else if(a==="vsre"){VS.err="";VS.d=null;vsLoad();render()}else if(a==="cmpregl")cmpOpen();else if(a==="cmpsave")cmpSave(true);else if(a==="cmpclose")cmpSave(false);else if(a==="prepel")prepEl();else if(a==="pelgo")pelGo();else if(a==="pelall"||a==="pelnone")$("#dlg").querySelectorAll(".pelx").forEach(x=>{x.checked=a==="pelall"});else if(a==="rpdf")repPdf();else if(a==="vexp")expVers(v);else if(a==="bulkcat")openBulk();else if(a==="dobulk")doBulk();else if(a==="rgen"){if(rp.t==="audit")genAudit();else{rp.rep=RMAKE[rp.t]();render()}}else if(a==="rtype"){if(rp.t!==v){rp.t=v;rp.rep=null;renderNow()}}else if(a==="rexp")expRep();
   else if(a==="nctl")openCtl();else if(a==="savectl")saveCtl();else if(a==="octl"){ctlId=v;ctlFilt="todo";render()}else if(a==="bctl"){ctlId=null;render()}else if(a==="cset")setCtl(v,b.dataset.k,b.dataset.s);else if(a==="cctl")closeCtl(v);else if(a==="xctl")expCtl(v);
   else if(a==="fiche")openFiche(v);else if(a==="flend"){$("#dlg").close();openLend(v)}else if(a==="fedit"){$("#dlg").close();openDoc(v)}else if(a==="lab1"){const d=docs.find(x=>x.id===v);if(d)genLabels([d])}else if(a==="labs")openLabs();else if(a==="dolabs")genLabels(labSel());else if(a==="xpv")expPV(v);else if(a==="xall")expAll();else if(a==="rall")openRest();else if(a==="dorest")doRest();
-  else if(a==="invpdf")invPdf();else if(a==="backup")backupXls();else if(a==="exp")exportXls();else if(a==="bag")bagExport();else if(a==="saveagain"){const vals=Object.fromEntries(["direction","service","annee","mois","type","cat","empl","mots"].map(k=>[k,($("#f_"+k)||{}).value]));await saveDoc("");if(!$("#dlg").open){openDoc();for(const k in vals){const e=$("#f_"+k);if(e&&vals[k]!==undefined)e.value=vals[k]}toast("Enregistré. Saisissez l’entrée suivante.")}}
+  else if(a==="invpdf")invPdf();else if(a==="backup")modOutils(()=>backupXls());else if(a==="exp")modOutils(()=>exportXls());else if(a==="bag")modOutils(()=>bagExport());else if(a==="saveagain"){const vals=Object.fromEntries(["direction","service","annee","mois","type","cat","empl","mots"].map(k=>[k,($("#f_"+k)||{}).value]));await saveDoc("");if(!$("#dlg").open){openDoc();for(const k in vals){const e=$("#f_"+k);if(e&&vals[k]!==undefined)e.value=vals[k]}toast("Enregistré. Saisissez l’entrée suivante.")}}
   else if(a==="dup"){const d=docs.find(x=>x.id===v);if(d){openDoc();for(const k of["direction","service","annee","mois","type","cat","empl","mots"]){const e=$("#f_"+k);if(e&&d[k]!==undefined&&d[k]!==null)e.value=d[k]}toast("Entrée copiée : modifiez l’intitulé puis enregistrez.")}}
   else if(a==="rexph")expRepHtml();else if(a==="odir")orgAddDir();else if(a==="osrv")orgAddSrv(v);else if(a==="pvgo"){tab="pret";pv="cours";renderNow();window.scrollTo(0,0)}else if(a==="oloclist")expRepHtml(repEmpl(v));else if(a==="mloc")openMoveLoc(v);else if(a==="mlocsave")moveLocSave(v);else if(a==="oloc")openCompLoc(v);else if(a==="olocren")locRename(v);
   else if(a==="pvw"){pv=v||"";render()}else if(a==="pvprint")expRepHtml(repPrets());else if(a==="oren")orgRename(v,b.dataset.s);else if(a==="otr")orgTransfer(v,b.dataset.s);else if(a==="otrgo")orgTransferGo(v,b.dataset.s);else if(a==="osdel")orgDel("services",v);else if(a==="oddel")orgDel("directions",v);else if(a==="qdir")qDir();else if(a==="qsrv")qSrv();
@@ -1220,8 +1273,8 @@ document.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.id==="qs"){
 document.addEventListener("click",e=>{const t=e.target.closest&&e.target;if(!t)return;const u=t.closest("[data-cuser]");if(u){cDemPick(u.dataset.cuser);return}const c=t.closest("[data-cdoc]");if(c){cDocPick(c.dataset.cdoc);const p=$("#f_cpiece");if(p&&!p.value)p.focus();return}if(t.closest("[data-cdocx]")){$("#f_cdoc").value="";$("#c_dsel").innerHTML="";const q=$("#f_cq");q.style.display="";q.value="";q.focus();$("#cprev").innerHTML=""}});
 document.addEventListener("change",e=>{const t=e.target;if(!t)return;if(t.id==="f_ccan"||t.id==="f_csens")csCheck();if(t.id==="f_ccam"||t.id==="f_cfile"){csAjout(t.files,t.id==="f_ccam");t.value=""}});
 document.addEventListener("click",e=>{const t=e.target.closest&&e.target;if(!t)return;const r=t.closest("[data-csr]");if(r){const p=CSC.pages[+r.dataset.csr];if(p){p.rot=(p.rot+90)%360;csPaint()}return}const x=t.closest("[data-csd]");if(x){CSC.pages.splice(+x.dataset.csd,1);csPaint();return}if(t.closest("[data-csx]")){CSC.file=null;csPaint()}});
-document.addEventListener("input",e=>{if(e.target.id==="f_direction")srvList(e.target.value);if(/^f_(cs|cy|cx|ce2|cl)$/.test(e.target.id))return compPrev();if(e.target.id==="f_cq")return fillCopieDocs(e.target.value);if(e.target.id==="f_cdem"){delete e.target.dataset.uid;delete e.target.dataset.mail;CSC.u=null;csCheck();return cDemList(e.target.value)}if(e.target.id==="f_cmot"){CSC.mot=e.target.value;return}if(e.target.id==="f_dq")return fillDocs();if(e.target.id==="ps")return searchPeople(e.target.value);if(e.target.id==="pq"){pq=e.target.value;PRL=40;PRO=60;$("#plst").innerHTML=pbody();fillNames();return}if(e.target.id==="q"){f.q=e.target.value;lim=LIM0;clearTimeout(qT);qT=setTimeout(()=>{const l=$("#lst");if(l)l.innerHTML=listHTML()},docs.length>20000?220:70)}});
+document.addEventListener("input",e=>{if(e.target.id==="f_direction")srvList(e.target.value);if(/^f_(cs|cy|cx|ce2|cl)$/.test(e.target.id))return compPrev();if(e.target.id==="f_cq")return fillCopieDocs(e.target.value);if(e.target.id==="f_cdem"){delete e.target.dataset.uid;delete e.target.dataset.mail;CSC.u=null;csCheck();return cDemList(e.target.value)}if(e.target.id==="f_cmot"){CSC.mot=e.target.value;return}if(e.target.id==="f_dq")return fillDocs();if(e.target.id==="ps")return searchPeople(e.target.value);if(e.target.id==="pq"){pq=e.target.value;PRL=40;PRO=60;$("#plst").innerHTML=pbody();fillNames();return}if(e.target.id==="q"){f.q=e.target.value;lim=LIM0;clearTimeout(qT);qT=setTimeout(()=>{const l=$("#lst");if(l)l.innerHTML=listHTML()},docs.length>20000?260:docs.length>5000?160:70)}});
 document.addEventListener("click",e=>{const t=e.target.closest&&e.target.closest("[data-fsec]");if(!t)return;const x=document.getElementById("fsec");if(!x)return;x.hidden=!x.hidden;t.setAttribute("aria-expanded",String(!x.hidden));t.textContent=x.hidden?"Autres actions":"Moins d’actions";if(!x.hidden)try{x.scrollIntoView({block:"nearest",behavior:"smooth"})}catch(err){}});
-document.addEventListener("change",e=>{if(e.target.id==="f_ddir"){dsSrv();return fillDocs()}if(e.target.id==="f_dsrv"||e.target.id==="f_dan")return fillDocs();if(e.target.dataset&&e.target.dataset.dd){const id=e.target.dataset.dd,d=docs.find(z=>z.id===id);if(e.target.checked&&d)DS.set(id,d.intitule+" ("+d.annee+")");else DS.delete(id);return dsSel()}if(e.target.id==="xf")return readXls(e.target.files[0]);if(e.target.id==="rf")return readRest(e.target.files[0]);if(rptChange(e))return;const m={fs:"s",fd:"dir",fv:"srv",fa:"an",ft:"typ",fe:"st"}[e.target.id];if(m){f[m]=e.target.value;lim=LIM0;if(m==="dir"){f.srv="";render()}else $("#lst").innerHTML=listHTML()}});
+document.addEventListener("change",e=>{if(e.target.id==="f_ddir"){dsSrv();return fillDocs()}if(e.target.id==="f_dsrv"||e.target.id==="f_dan")return fillDocs();if(e.target.dataset&&e.target.dataset.dd){const id=e.target.dataset.dd,d=docs.find(z=>z.id===id);if(e.target.checked&&d)DS.set(id,d.intitule+" ("+d.annee+")");else DS.delete(id);return dsSel()}if(e.target.id==="xf")return modOutils(()=>readXls(e.target.files[0]));if(e.target.id==="rf")return readRest(e.target.files[0]);if(rptChange(e))return;const m={fs:"s",fd:"dir",fv:"srv",fa:"an",ft:"typ",fe:"st"}[e.target.id];if(m){f[m]=e.target.value;lim=LIM0;if(m==="dir"){f.srv="";render()}else $("#lst").innerHTML=listHTML()}});
 init();
 

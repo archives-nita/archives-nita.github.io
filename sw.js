@@ -1,4 +1,4 @@
-/* Archives NITA – service worker (v4.99 : polices hébergées par l’application ; v4.93 : page découpée en fichiers css/ et js/ ; v4.5 : notifications, mise à jour forcée des pages anciennes) */
+/* Archives NITA – service worker (v5.02 : modules chargés à la demande, pas mis en cache d’avance ; v4.99 : polices hébergées par l’application ; v4.93 : page découpée en fichiers css/ et js/ ; v4.5 : notifications, mise à jour forcée des pages anciennes) */
 const V = "archives-v4.94";
 const SHELL = ["./", "manifest.json", "icone-192.png", "icone-512.png"];
 /* fichiers du site appelés par la page : « css/app.css?v=… », « js/noyau.js?v=… » (v = début de l'empreinte SHA-256 du contenu) */
@@ -9,7 +9,8 @@ async function conforme(u, r) { try { const h = new Uint8Array(await crypto.subt
 async function garderFic(c, u, r) { if (okToStore(r) && await conforme(u, r)) await c.put(u, r.clone()); }
 /* liste des fichiers mis en cache à l'installation : la page d'accueil, l'icône, le manifeste, puis les fichiers css/js qu'elle appelle */
 self.addEventListener("install", e => { e.waitUntil((async () => { try { const c = await caches.open(V); await c.addAll(SHELL);
-  const page = await (await c.match("./")).text(); for (const f of new Set(page.match(RE_FIC) || [])) { try { const u = new URL(f, self.registration.scope).href; await garderFic(c, u, await fetch(u, { cache: "no-store" })); } catch (x) {} }
+  const page = await (await c.match("./")).text(), mods = new Set((page.match(/rel="nita-module"[^>]*href="[^"]+"/g) || []).map(m => m.match(/href="([^"]+)"/)[1]));   /* 5.02 : modules à la demande non téléchargés d'avance */
+  for (const f of new Set(page.match(RE_FIC) || [])) { if (mods.has(f)) continue; try { const u = new URL(f, self.registration.scope).href; await garderFic(c, u, await fetch(u, { cache: "no-store" })); } catch (x) {} }
 } catch (x) {} })()); self.skipWaiting(); });
 /* après une nouvelle page : les fichiers css/js qu'elle n'appelle plus sont retirés du cache */
 async function purgerFic(c, page) { const garde = new Set((page.match(RE_FIC) || []).map(f => new URL(f, self.registration.scope).href));

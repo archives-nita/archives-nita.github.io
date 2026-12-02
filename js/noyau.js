@@ -733,7 +733,7 @@ const nextNum=(p,a)=>{const y=new Date().getFullYear(),re=new RegExp("^"+p+"-"+y
 async function freeNum(c,p,a){let n=nextNum(p,a);for(let i=0;i<50;i++){const s=await db.doc(c+"/"+hid(n)).get();if(!s||!s.exists)return n;n=n.replace(/\d+$/,k=>String(+k+1).padStart(3,"0"))}return n}
 const fmt=d=>d?esc(String(d).split("-").reverse().join("/")):"–";
 const TYPES=["Chrono","Carton","Chemise","Volume relié"],MODES=["Consultation sur place","Prêt interne","Remise au service"];
-const APP_VER="2 déc. 2026 – Message clair si le navigateur est trop ancien ; bibliothèque de connexion supabase-js 2.120.0 5.01";
+const APP_VER="2 déc. 2026 – GED : dépôt de dossiers 3 à 4 fois plus rapide, résumé avant l’envoi et reprise ; affichage téléphone et tablette ; chargement allégé 5.02";
 document.addEventListener("wheel",e=>{const n=e.target.closest&&e.target.closest(".secnav,.gtabs");if(!n||n.scrollWidth<=n.clientWidth+1||Math.abs(e.deltaX)>Math.abs(e.deltaY))return;n.scrollLeft+=e.deltaY;e.preventDefault()},{passive:false});
 let db=null,docs=[],prets=[],membres=[],destr=[],demandes=[],lots=[],versements=[],controles=[],user=null,P={id:null,name:"",email:"",owner:false,admin:false,write:true},tab="dash",f={q:"",dir:"",an:"",typ:"",s:"",st:""};
 try{const o=new URLSearchParams(location.search).get("ouvrir");if(["dash","team","adm","pret","inv"].includes(o)){tab=o;history.replaceState(null,"",location.pathname+location.hash)}}catch(e){}
@@ -820,7 +820,7 @@ function dash(){
   return `${salut()}${pr?`<div class="card" style="padding:10px 14px"><span class="mu">${esc(pr)}</span></div>`:""}<button type="button" class="qsb" data-a="cmdk" aria-label="Rechercher partout"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span class="qst">Rechercher un document, une cote, un fichier…</span><span class="kb">Ctrl K</span></button>
   <div class="row qa"><button class="pri w" data-a="new">+ Nouvelle entrée</button><button class="w" data-a="lend">Sortie directe</button><button class="rq" data-a="dem" title="Demander une consultation">Consultation</button>${P.arch?"":'<button class="rq" data-a="demcopie" title="Demander une reproduction (copie scannée)" aria-label="Demander une reproduction">Reproduction</button>'}<button class="w" data-a="copie">Reproduction</button></div>
   ${rcCarte()}
-  ${!dashPret()?`<div class="kpis">${'<div class="kpi"><b>…</b><span class="mu">Chargement</span></div>'.repeat(P.stf?4:2)}</div><div style="min-height:110vh"><p class="mu">Chargement des données…</p></div>`:dashCorps(s,by,max)}`;
+  ${!dashPret()?`<div class="skl" aria-busy="true" aria-label="Chargement des données"><div class="kpis">${'<div class="kpi sk" style="height:96px"></div>'.repeat(P.stf?4:2)}</div><div style="min-height:110vh"><div class="sk" style="height:22px;width:40%;margin:20px 0 10px"></div><div class="sk" style="height:52px"></div><div class="sk" style="height:52px"></div><div class="sk" style="height:52px"></div><div class="sk" style="height:140px;margin-top:16px"></div></div></div>`:dashCorps(s,by,max)}`;
 }
 function dashCorps(s,by,max){return `${ready&&!docs.length?'<div class="card"><b>Pour démarrer</b><div class="mu">1. « + Nouvelle entrée » pour saisir un premier document, ou « Importer » (onglet Inventaire) pour charger un fichier Excel.<br>2. Classez chaque entrée dans une catégorie de conservation.<br>3. « Sortie directe » enregistre un prêt ou une consultation.</div></div>':""}<div class="kpis">
   <button class="kpi" data-a="tab" data-v="inv"><b>${docs.length}</b><span class="mu">Entrées d’inventaire</span></button>
@@ -890,11 +890,11 @@ let lmT=0;addEventListener("scroll",()=>{if(lmT||tab!=="inv")return;lmT=requestA
 function inv(){
   const opt=(arr,v,all)=>`<option value="">${all}</option>`+arr.map(x=>`<option ${String(x)===v?"selected":""}>${esc(x)}</option>`).join("");
   const dirs=[...new Set(docs.map(d=>d.direction))].sort(ocmp),srvs=[...new Set(docs.filter(d=>!f.dir||d.direction===f.dir).map(d=>d.service).filter(Boolean))].sort(ocmp),ans=[...new Set(docs.map(d=>String(d.annee)))].sort();
-  return `<div class="row"><input id="q" placeholder="Filtrer l’inventaire : intitulé, cote, mot-clé…" value="${esc(f.q)}">${micB("q")}
-  <button class="pri w" data-a="new">+ Ajouter</button></div>
+  return `<div class="row"><input id="q" aria-label="Filtrer l’inventaire (intitulé, cote, mot-clé…)" placeholder="${matchMedia("(max-width:599px)").matches?"Intitulé, cote, mot-clé…":"Filtrer l’inventaire : intitulé, cote, mot-clé…"}" value="${esc(f.q)}">${micB("q")}
+  <button class="pri w qadd" data-a="new" aria-label="Ajouter une entrée">+<span class="qadd-l"> Ajouter</span></button></div>
   <div class="row tools"><button class="adm" data-a="imp">Importer</button><details class="mnu"><summary>Exporter et imprimer</summary><div class="mnul" role="menu"><button class="adm" data-a="exp">Inventaire Excel</button><button class="w" data-a="labs">Étiquettes</button><button data-a="invpdf">Liste PDF</button><button class="adm" data-a="backup">Sauvegarde Excel</button><button class="adm" data-a="bag" title="Inventaire complet en Dublin Core et CSV, avec empreintes SHA-256 (BagIt, ISO 14721)">Paquet d’archives (BagIt)</button></div></details><span class="ivs" role="group" aria-label="Affichage de l’inventaire"><button type="button" class="${IVUE==="tab"?"on":""}" data-a="ivue" data-v="tab" aria-pressed="${IVUE==="tab"}">Tableau</button><button type="button" class="${IVUE==="tab"?"":"on"}" data-a="ivue" data-v="cartes" aria-pressed="${IVUE!=="tab"}">Cartes</button></span></div>
   <div class="row filt"><select id="fd" aria-label="Filtrer par direction"${f.dir?' class="on"':""}>${opt(dirs,f.dir,"Directions")}</select><select id="fv" aria-label="Filtrer par service"${f.srv?' class="on"':""}>${opt(srvs,f.srv||"","Services")}</select><select id="fa" aria-label="Filtrer par année"${f.an?' class="on"':""}>${opt(ans,f.an,"Années")}</select><select id="ft" aria-label="Filtrer par support"${f.typ?' class="on"':""}>${opt(TYPES,f.typ,"Supports")}</select><select id="fe" aria-label="Filtrer par statut"${f.st?' class="on"':""}><option value="">Statut : tous</option><option value="dispo" ${f.st==="dispo"?"selected":""}>Disponibles</option><option value="sortie" ${f.st==="sortie"?"selected":""}>En sortie</option><option value="detruit" ${f.st==="detruit"?"selected":""}>Détruits</option></select><select id="fs" aria-label="Ordre de tri"><option value="">Tri : groupé</option><option value="cote" ${f.s==="cote"?"selected":""}>Tri : cote</option><option value="recent" ${f.s==="recent"?"selected":""}>Tri : récent</option><option value="titre" ${f.s==="titre"?"selected":""}>Tri : intitulé</option></select>${(f.q||f.dir||f.srv||f.an||f.typ||f.st)?'<button type="button" class="sm lnk frst" data-a="freset">Réinitialiser les filtres</button>':""}</div>
-  <div id="lst">${listHTML()}</div>`;
+  <div id="lst"${docs.length>5000?' class="lourd"':""}>${listHTML()}</div>`;
 }
 
 function pretCard(p){
@@ -924,6 +924,7 @@ let PRL=40,PRO=60;
 let pq="",pv="";
 const pmatch=p=>!pq||norm([p.docLabel,p.demandeur,p.service,p.mode,p.ref].join(" ")).includes(norm(pq));
 function pbody(){
+  if(!ready&&!prets.length)return '<div class="skl" aria-busy="true" aria-label="Chargement des prêts"><div class="sk" style="height:22px;width:35%;margin:16px 0 10px"></div><div class="sk" style="height:64px"></div><div class="sk" style="height:64px"></div><div class="sk" style="height:64px"></div></div>';
   const a=[...prets].filter(pmatch).sort((x,y)=>(y.sortie||"").localeCompare(x.sortie||"")),o=a.filter(p=>p.statut==="en_cours"),og=new Set(o.map(p=>p.grp).filter(Boolean)),h=a.filter(p=>p.statut!=="en_cours"&&!(p.grp&&og.has(p.grp)));
   if(pv==="cours")return pretTable(o);
   return `<h2>En cours (${o.length})</h2>${cards(o,0,PRO)||'<div class="vide"><span class="vdi" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg></span><div><div>Aucune sortie en cours : tous les documents sont rangés.</div><button class="sm w" data-a="lend">Enregistrer une sortie directe</button></div></div>'}
@@ -991,6 +992,15 @@ async function maintRegler(on){try{let msg="",fin=null,prev=true;const dl=d=>new
     const nb=data&&data.prevenus?" · "+data.prevenus+" utilisateur(s) prévenu(s)":"";
     toast((on?"Mode maintenance activé":"Maintenance terminée")+nb+".");
     if(window.maintVerif)await window.maintVerif();render()}catch(e){toast("Impossible : "+(e.message||e))}}
+/* ---- 5.02 : code chargé à la demande (outils d’administration) : un agent ne lit pas ce code au démarrage ----
+   index.html déclare chaque module par <link rel="nita-module" data-mod="…" href="js/….js?v=…" integrity="sha384-…"> :
+   le navigateur ne le télécharge pas ; il est ajouté à la page au premier usage, avec son empreinte SRI. */
+const MODS={};
+function modCharger(nom){if(MODS[nom])return MODS[nom];
+  const l=document.querySelector('link[rel="nita-module"][data-mod="'+nom+'"]');if(!l)return Promise.reject(new Error("module "+nom+" absent"));
+  return MODS[nom]=new Promise((ok,ko)=>{const s=document.createElement("script");s.src=l.getAttribute("href");const ig=l.getAttribute("integrity");if(ig)s.integrity=ig;s.async=false;
+    s.onload=()=>ok(true);s.onerror=()=>{delete MODS[nom];s.remove();ko(new Error("chargement du module "+nom+" impossible"))};document.head.appendChild(s)})}
+async function modOutils(fn){if(typeof doImp!=="function"){toast("Chargement des outils…");try{await modCharger("outils")}catch(e){return toast("Chargement impossible : vérifiez la connexion, puis réessayez.")}}return fn()}
 function render0(){
   if(ready&&docs.length>5000)skPrepare();
   if(tab==="inv"&&document.activeElement&&document.activeElement.id==="q"&&$("#lst")){$("#lst").innerHTML=listHTML();return}
@@ -1008,6 +1018,7 @@ function render0(){
   let nTot=0;document.querySelectorAll("nav button[data-v]").forEach(b=>{b.classList.toggle("on",b.dataset.v===tab);if(!b.dataset.l)b.dataset.l=b.textContent;const n=badge(b.dataset.v);nTot+=n;const h=navH(b,n);if(b._h!==h){b.innerHTML=h;b._h=h}});navMore();navSync();requestAnimationFrame(toolsFade);
   /* pastille sur l’icône de l’application installée (iPhone, Android, ordinateur) */
   if(nTot!==window.__nTot){window.__nTot=nTot;try{if(navigator.setAppBadge)nTot?navigator.setAppBadge(nTot):navigator.clearAppBadge()}catch(e){}}
+  if(P.admin&&!MODS.outils&&!render0.mo){render0.mo=1;setTimeout(()=>(window.requestIdleCallback||setTimeout)(()=>modCharger("outils").catch(()=>{}),{timeout:5000}),6000)}
   if(P.admin&&(!SVG||Date.now()-SVG.t>6e5))svgLoad().then(()=>{if(tab==="dash")render()});
   if(P.admin&&window.PLATFORM_SB&&(!INSC||Date.now()-INSC.t>3e5))inscLoad().then(ch=>{if(ch&&(tab==="dash"||tab==="team"))render()});
   fillNames();if(tab==="dash")countUp();if(tab==="team")inscRender();if(tab==="adm")bkRender();if(tab==="ia"){iaPaint();iaPaintSug()}
