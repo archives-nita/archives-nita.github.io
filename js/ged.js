@@ -453,7 +453,7 @@ async function gRepLoad(){
   const sb=gsb(),R=G.R,per=gPeriod(),sc=gRepScope(),ids=sc.map(s=>s.id);
   if(!ids.length){R.data={per,sc,files:[],jr:[]};return}
   const [files,jr]=await Promise.all([gAll("ged_fichiers","*",q=>q.in("service_id",ids).order("cree_le",{ascending:false}).order("id")),gAll("ged_journal","*",q=>q.in("service_id",ids).gte("t",per.a).lt("t",per.b).order("t",{ascending:false}).order("id"))]);
-  R.data={per,sc,files,jr};
+  R.data={per,sc,files,jr:gjFusion(jr)};
 }
 /* 4.91 : filtre du journal par type d'action */
 const GACTF=[["","Toutes les actions"],["cdd","Consultations, téléchargements et dépôts"],["consultation","Consultations seulement"],["telechargement","Téléchargements seulement"],["depot","Dépôts seulement"],["modif","Modifications seulement"]];
@@ -853,6 +853,14 @@ async function gblob(f,onp,sig,usage){
   const {data,error}=await gsb().storage.from("ged").download(f.chemin);if(error||!data)throw new Error((error&&error.message)||"fichier introuvable");return data}
 function gj0(action,detail){try{console.warn("GED – dépôt refusé :",detail)}catch(e){}}
 /* 4.96 : pour les fichiers du stockage R2, consultations et téléchargements sont inscrits par le serveur au moment où il délivre le lien */
+/* 5.03c : une vérification d'intégrité laisse deux lignes au journal : la lecture, inscrite par le serveur (ged-r2, impossible à contourner),
+   puis le résultat (« · conforme » ou « · NON CONFORME »), inscrit par la page. Le journal garde les deux ; l'affichage n'en montre qu'une,
+   celle du résultat, quand elle suit la lecture du même fichier par la même personne dans les 2 minutes. */
+const GVRES=/ · (conforme|NON CONFORME)$/;
+function gjFusion(L){if(!Array.isArray(L)||!L.length)return L||[];
+  const res=L.filter(j=>j.action==="verification"&&GVRES.test(j.detail||""));if(!res.length)return L;
+  return L.filter(j=>{if(j.action!=="verification"||GVRES.test(j.detail||""))return true;const t=Date.parse(j.t);
+    return !res.some(r=>r.fichier===j.fichier&&r.user_id===j.user_id&&Date.parse(r.t)>=t&&Date.parse(r.t)-t<=120000)})}
 function gj(action,f,detail){if((action==="consultation"||action==="telechargement")&&f&&f.stockage!=="supabase")return;try{gsb().from("ged_journal").insert({action,service_id:f.service_id,fichier:f.id,detail:detail||f.nom}).then(()=>{},()=>{})}catch(e){}}
 /* ---- conversion en PDF ---- */
 async function gUnzip(buf,want){
@@ -1122,7 +1130,7 @@ async function gedHist(fid){
   /* 5.03b : espace et versions du document lui-même (et non de l'espace affiché), pour un document ouvert depuis Récents, Favoris ou la recherche */
   const f=gfile(fid);let rows=[];
   try{if(f){const sb=gsb(),L=await gq(sb.from("ged_fichiers").select("id").eq("lignee",f.lignee)),ids=[...new Set([f.id,...(L||[]).map(x=>x.id)])];
-    rows=await gq(sb.from("ged_journal").select("*").eq("service_id",f.service_id).in("fichier",ids).order("t",{ascending:false}).range(0,299))}}
+    rows=gjFusion(await gq(sb.from("ged_journal").select("*").eq("service_id",f.service_id).in("fichier",ids).order("t",{ascending:false}).range(0,299)))}}
   catch(e){if($("#g_hist"))$("#g_hist").innerHTML='<p class="mu" style="margin-top:10px">Historique indisponible pour le moment. Réessayez.</p>';return}
   const h=(rows||[]).map(j=>`<tr><td class="mu" style="white-space:nowrap;padding:3px 8px 3px 0;vertical-align:top">${gdt(j.t)}</td><td style="padding:3px 8px 3px 0;vertical-align:top"><b>${esc(GACT[j.action]||j.action)}</b><br><span class="mu">${esc(j.nom||"–")}</span></td><td class="mu" style="word-break:break-word">${esc(j.detail)}</td></tr>`).join("")||'<tr><td class="mu">Aucune action enregistrée.</td></tr>';
   if($("#g_hist")){$("#g_hist").innerHTML=`<h3 style="margin-top:10px">Historique du document</h3><table style="width:100%">${h}</table>`;$("#g_hist").scrollIntoView({behavior:"smooth",block:"start"})}

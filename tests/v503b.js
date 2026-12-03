@@ -10,7 +10,7 @@ const erreurs = h => h.errors.filter(e => /pageerror/.test(e));
 (async () => {
   const root = path.resolve(process.argv[2] || path.join(__dirname, '..'));
   const ged = fs.readFileSync(path.join(root, 'js/ged.js'), 'utf8'), noyau = fs.readFileSync(path.join(root, 'js/noyau.js'), 'utf8');
-  ok(/const APP_VER="[^"]*5\.03b"/.test(noyau), 'version 5.03b dans js/noyau.js');
+  ok(/const APP_VER="[^"]*5\.03[b-z]"/.test(noyau), "version 5.03b (ou suivante) dans js/noyau.js");
   ok(/capture:"Tentative de capture d’écran"/.test(ged), 'journal de la GED : libellé « Tentative de capture d’écran »');
   ok(!/eq\("service_id",G\.srv\)\.in\("fichier",G\.F\./.test(ged), 'historique : plus de filtre sur l’espace affiché ni sur la liste chargée');
 

@@ -14,7 +14,7 @@ const erreurs = h => h.errors.filter(e => /pageerror/.test(e));
   const ged = fs.readFileSync(path.join(root, 'js/ged.js'), 'utf8'), noyau = fs.readFileSync(path.join(root, 'js/noyau.js'), 'utf8');
 
   // 1. Code : version, appel du serveur avec ssec = 1, plus aucun lien R2 ouvert directement par le navigateur
-  ok(/const APP_VER="[^"]*5\.03b?"/.test(noyau), 'version 5.03 (ou 5.03b) dans js/noyau.js');
+  ok(/const APP_VER="[^"]*5\.03[a-z]?"/.test(noyau), "version 5.03 (ou correctif) dans js/noyau.js");
   ok(/functions\.invoke\("ged-r2",\{body:Object\.assign\(\{action,ssec:1\},o\)\}\)/.test(ged), 'chaque appel à ged-r2 annonce ssec = 1');
   ok(!/a\.href=url/.test(ged) && !/window\.open\(url,"_blank","noopener"\);const d=b\.closest/.test(ged), 'plus de téléchargement ni d’ouverture par lien direct (impossible avec un fichier chiffré)');
   ok(/headers:Object\.assign\(\{Range:`bytes=\$\{a\}-\$\{b-1\}`\},h\)/.test(ged) && /url=d\.url;h=d\.entetes\|\|\{\};continue/.test(ged), 'lecture page par page : en-têtes de clé sur chaque plage, renouvelés avec le lien');
