@@ -11,7 +11,7 @@ const gMaxF=()=>gTel()?GMAX_TEL:GMAX_PC,GMAX=GMAX_TEL;
 const GR={deposant:1,lecteur:2,contributeur:3,responsable:4},GRN=[null,"deposant","lecteur","contributeur","responsable"];
 const GNIV={admin:"Administrateur (tous les droits)",archiviste:"Archiviste (tous les espaces)",deposant:"Déposant (voit seulement ses propres dépôts)",lecteur:"Lecture seule",contributeur:"Lecture et dépôt",responsable:"Lecture, dépôt et modification"};
 const GROLE={admin:"Administrateur",archiviste:"Archiviste",responsable:"Responsable de service",demandeur:"Demandeur",lecteur:"Lecteur",observateur:"Observateur"};
-const GACT={depot:"Dépôt",nouvelle_version:"Nouvelle version",consultation:"Consultation",telechargement:"Téléchargement",verification:"Vérification d’intégrité",corbeille:"Mise à la corbeille",restauration:"Restauration",archivage:"Archivage",desarchivage:"Retrait des archives",gel:"Gel",degel:"Levée du gel",renommage:"Renommage",deplacement:"Déplacement",fiche:"Fiche modifiée",suppression_definitive:"Suppression définitive"};
+const GACT={depot:"Dépôt",nouvelle_version:"Nouvelle version",consultation:"Consultation",telechargement:"Téléchargement",verification:"Vérification d’intégrité",corbeille:"Mise à la corbeille",restauration:"Restauration",archivage:"Archivage",desarchivage:"Retrait des archives",gel:"Gel",degel:"Levée du gel",renommage:"Renommage",deplacement:"Déplacement",fiche:"Fiche modifiée",suppression_definitive:"Suppression définitive",chiffrement:"Chiffrement (clé NITA)"};
 const GCONS=["consultation","telechargement","verification"];
 const gext=n=>((String(n).match(/\.([a-z0-9]+)$/i)||[])[1]||"").toLowerCase();
 const gkind=f=>{const e=gext(f.nom);return e==="pdf"?"PDF":/^(png|jpe?g|webp)$/.test(e)?"IMG":/^docx?$/.test(e)?"DOC":/^(xlsx?|csv)$/.test(e)?"XLS":/^pptx?$/.test(e)?"PPT":"TXT"};
@@ -203,7 +203,7 @@ async function ixFichier(f,deja){
   const k=gkind(f),say=t=>{IX.msg=f.nom+" — "+t;ixPaint()};
   if(k==="PDF"){
     const L=await gPdfLib();let doc;
-    if(f.stockage==="r2"){const {url}=await gR2("lien",{chemin:f.chemin,lecture:true,usage:"index"});doc=await gRangeDoc(L,f,url,null,"index")}
+    if(f.stockage==="r2"){const d=await gR2("lien",{chemin:f.chemin,lecture:true,usage:"index"});doc=await gRangeDoc(L,f,d.url,null,"index",d.entetes)}
     else doc=await L.getDocument({data:new Uint8Array(await (await gblob(f,null,null,"index")).arrayBuffer()),isEvalSupported:false,enableXfa:false,standardFontDataUrl:PJ+"standard_fonts/",cMapUrl:PJ+"cmaps/",cMapPacked:true,wasmUrl:PJ+"wasm/",iccUrl:PJ+"iccs/"}).promise;
     try{const N=doc.numPages;let meth=(deja&&deja.methode)||"texte",lot=[],plein=!!(deja&&deja.etat==="en_cours"&&deja.pages_faites>0);
       await ixSave(f,[],{pages_total:N,pages_faites:(deja&&deja.pages_faites)||0,etat:"en_cours",methode:meth});
@@ -720,7 +720,7 @@ async function gedUpload0(items,meta,prev,opt){
     const sha=await gsha(buf);if(doublon(sha,lab))return 2;
     const dos=await dossier(rel);
     const dep=await gR2("depot",{service_id:G.srv,mime,taille:buf.byteLength}),path=dep.chemin;
-    const up=await gPut(dep.url,new Blob([buf],{type:mime}),mime,pc=>{if(L.length===1)say("Envoi : "+lab+" — "+pc+" %")},t=>say(t||"Connexion perdue : l’envoi reprendra automatiquement dès son retour"));
+    const up=await gPut(dep.url,new Blob([buf],{type:mime}),mime,pc=>{if(L.length===1)say("Envoi : "+lab+" — "+pc+" %")},t=>say(t||"Connexion perdue : l’envoi reprendra automatiquement dès son retour"),dep.entetes);
     if(!up.ok)throw new Error("envoi refusé par le stockage ("+up.status+")");
     const vr=await gR2("verifier",{chemin:path,mime,taille:f.size,nom:f.name,sha256:sha||""});if(vr&&vr.ancien)anc++;
     await enregistrer(ligne(f,mime,sha,path,dos),path);return 1};
@@ -793,7 +793,7 @@ async function gEnvoiMorceaux(f,mime,srv,onp,info){
   const garde=e=>{e.preventDefault();e.returnValue=""};addEventListener("beforeunload",garde);
   const un=async i=>{const b=f.slice(i*P,Math.min(f.size,(i+1)*P));
     for(let essai=1;essai<=6;essai++){await gAttendreReseau(info&&(()=>info("Connexion perdue : l’envoi reprendra automatiquement dès son retour")));
-      const r=await gPut1(dep.urls[i],b,"",(pc,lu)=>{charge[i]=lu||0;maj()});
+      const r=await gPut1(dep.urls[i],b,"",(pc,lu)=>{charge[i]=lu||0;maj()},dep.entetes);
       if(r.ok){charge[i]=b.size;maj();return}charge[i]=0;maj();
       if(!r.reseau&&r.status!==500&&r.status!==503)throw new Error("le stockage a refusé le morceau "+(i+1)+" / "+n+" ("+r.status+")");
       if(essai<6){if(info)info("Connexion instable : nouvel essai du morceau "+(i+1)+" / "+n+"…");await new Promise(z=>setTimeout(z,[0,2000,5000,10000,20000,30000][essai]))}}
@@ -808,15 +808,21 @@ async function gEnvoiMorceaux(f,mime,srv,onp,info){
   finally{removeEventListener("beforeunload",garde);try{wl&&wl.release()}catch(x){}}
 }
 const GLOURD=200*1024*1024,gLourd=f=>(+f.taille||0)>GLOURD;
-/* Ouverture et téléchargement directs pour les gros fichiers (le navigateur lit le fichier lui-même, sans le charger dans la page) */
-async function gLienDirect(f,dl,usage){const {url}=await gR2("lien",dl?{chemin:f.chemin,telecharger:f.nom}:{chemin:f.chemin,usage:usage||"consultation"});return url}
-async function gedOuvrirLourd(f){toast("Préparation…");const url=await gLienDirect(f,false);gj("consultation",f);
-  gDlg(`<h2>${esc(f.nom)}</h2><p>Fichier volumineux (${gsz(+f.taille||0)}) : il s’ouvre dans un nouvel onglet, avec le lecteur de votre navigateur.</p><div class="acts"><button class="pri" id="g_lien_ouvrir">Ouvrir le document</button><button data-a="close">Fermer</button></div><p class="mu" style="font-size:12px">Le lien est valable 5 minutes.</p>`);
-  const b=document.getElementById("g_lien_ouvrir");if(b)b.onclick=()=>{window.open(url,"_blank","noopener");const d=b.closest("dialog");if(d)d.close()}}
-async function gedTelechargerLourd(f){toast("Préparation du téléchargement…");const url=await gLienDirect(f,true);gj("telechargement",f);const a=document.createElement("a");a.href=url;a.rel="noopener";document.body.appendChild(a);a.click();a.remove();toast("Téléchargement lancé ("+gsz(+f.taille||0)+") : suivez-le dans votre navigateur.")}
-async function gedVerifierLourd(f){const url=await gLienDirect(f,false,"verification"),r=await fetch(url,{cache:"no-store"});if(!r.ok||!r.body)throw new Error("fichier introuvable");
-  const rd=r.body.getReader(),sh=new Sha256(),T=+f.taille||1;let n=0,last=-1;for(;;){const {done,value}=await rd.read();if(done)break;sh.update(value);n+=value.length;const pc=Math.floor(n/T*100);if(pc!==last&&pc%5===0){last=pc;toast("Vérification… "+pc+" %")}}
-  return sh.hex()}
+/* 5.03 : les fichiers chiffrés ne s'ouvrent qu'avec leur clé, envoyée dans les en-têtes : plus de lien direct ouvert par le navigateur.
+   Gros fichiers (> 200 Mo) : lecture en flux, écrite directement sur le disque quand le navigateur le permet (Chrome, Edge),
+   sinon rassemblée en mémoire puis proposée à l'enregistrement. */
+async function gLienDirect(f,usage){const d=await gR2("lien",{chemin:f.chemin,usage:usage||"consultation"});return {url:d.url,h:d.entetes||{}}}
+async function gedOuvrirLourd(f){
+  gDlg(`<h2>${esc(f.nom)}</h2><p>Fichier volumineux (${gsz(+f.taille||0)}) : il ne peut pas être affiché dans l’application. Téléchargez-le pour l’ouvrir avec le logiciel adapté.</p><div class="acts"><button class="pri" data-g="dl" data-id="${esc(f.id)}">Télécharger</button><button data-a="close">Fermer</button></div>`)}
+async function gedTelechargerLourd(f){
+  const T=+f.taille||0;let fh=null;
+  if(window.showSaveFilePicker&&!gTel()){try{fh=await window.showSaveFilePicker({suggestedName:f.nom})}catch(e){if(e&&e.name==="AbortError")return;fh=null}}
+  toast("Préparation du téléchargement…");const {url,h}=await gLienDirect(f,"telechargement");
+  const r=await fetch(url,{headers:h,cache:"no-store"});if(!r.ok||!r.body)throw new Error("fichier introuvable ("+r.status+")");
+  let last=-1;const pr=n=>{const pc=T?Math.min(99,Math.floor(n/T*100)):-1;if(pc!==last&&pc%5===0){last=pc;toast("Téléchargement… "+pc+" % ("+gsz(n)+" / "+gsz(T)+") — gardez la page ouverte")}};
+  if(fh){const w=await fh.createWritable();try{const rd=r.body.getReader();let n=0;for(;;){const {done,value}=await rd.read();if(done)break;await w.write(value);n+=value.length;pr(n)}
+      if(T&&n!==T)throw new Error("téléchargement incomplet");await w.close();toast("Fichier enregistré ("+gsz(n)+").")}catch(e){try{await w.abort()}catch(x){}throw e}return}
+  const b=await gLire(r,T,(pc,n)=>pr(n),f.mime);if(T&&b.size!==T)throw new Error("téléchargement incomplet");return gOffer(b,f.nom,"Téléchargement")}
 /* Envoi direct vers le stockage avec suivi de la progression (les gros fichiers prennent plusieurs minutes en 4G) */
 /* 4.72 – réseau : profil d'envoi selon l'appareil et la connexion (téléphone, 2G/3G, économiseur de données : petits morceaux, 2 à la fois) */
 function gProfilEnvoi(){const c=navigator.connection||{},lent=gTel()||!!c.saveData||/(^|-)2g|3g/.test(c.effectiveType||"")||(c.downlink>0&&c.downlink<0.7);
@@ -827,15 +833,15 @@ function gAttendreReseau(info){if(navigator.onLine!==false)return Promise.resolv
 /* écran maintenu allumé pendant un envoi (un téléphone en veille coupe le réseau de la page) */
 async function gEveil(){try{if(navigator.wakeLock&&document.visibilityState==="visible")return await navigator.wakeLock.request("screen")}catch(e){}return null}
 /* un PUT vers le stockage, interrompu s'il ne progresse plus pendant 45 s (connexion figée) */
-function gPut1(url,blob,mime,onp){return new Promise(res=>{const x=new XMLHttpRequest();let last=-1,vu=Date.now(),fige=false;x.open("PUT",url);if(mime)x.setRequestHeader("content-type",mime);
+function gPut1(url,blob,mime,onp,h){return new Promise(res=>{const x=new XMLHttpRequest();let last=-1,vu=Date.now(),fige=false;x.open("PUT",url);if(mime)x.setRequestHeader("content-type",mime);if(h)for(const k in h)x.setRequestHeader(k,h[k]);
   const w=setInterval(()=>{if(Date.now()-vu>45000){fige=true;x.abort()}},5000),fin=v=>{clearInterval(w);res(v)};
   x.upload.onprogress=e=>{vu=Date.now();if(!e.lengthComputable||!onp)return;const p=Math.floor(e.loaded/e.total*100);if(p!==last){last=p;onp(p,e.loaded)}};
   x.onload=()=>fin({ok:x.status>=200&&x.status<300,status:x.status,reseau:false});x.onerror=()=>fin({ok:false,status:"réseau interrompu",reseau:true});
   x.onabort=()=>fin({ok:false,status:fige?"connexion figée":"envoi interrompu",reseau:true});x.ontimeout=()=>fin({ok:false,status:"délai dépassé",reseau:true});x.send(blob)})}
 /* envoi simple avec reprise : jusqu'à 4 essais en cas de coupure réseau (le lien signé reste valable 1 h) */
-async function gPut(url,blob,mime,onp,info){let r;for(let essai=1;essai<=4;essai++){await gAttendreReseau(info);r=await gPut1(url,blob,mime,onp);
+async function gPut(url,blob,mime,onp,info,h){let r;for(let essai=1;essai<=4;essai++){await gAttendreReseau(info);r=await gPut1(url,blob,mime,onp,h);
   if(r.ok||!r.reseau)return r;if(essai<4){if(info)info("Connexion instable : nouvel essai ("+(essai+1)+" / 4)…");await new Promise(z=>setTimeout(z,[0,2000,6000,15000][essai]))}}return r}
-async function gR2(action,o){if(action==="lien"&&o&&G.AV&&(G.F||[]).some(x=>x.chemin===o.chemin&&gAvBloque(x)))throw new Error("ce fichier a été bloqué par l’antivirus (virus détecté). Seul un administrateur peut le supprimer.");const {data,error}=await gsb().functions.invoke("ged-r2",{body:Object.assign({action},o)});
+async function gR2(action,o){if(action==="lien"&&o&&G.AV&&(G.F||[]).some(x=>x.chemin===o.chemin&&gAvBloque(x)))throw new Error("ce fichier a été bloqué par l’antivirus (virus détecté). Seul un administrateur peut le supprimer.");const {data,error}=await gsb().functions.invoke("ged-r2",{body:Object.assign({action,ssec:1},o)});
   if(error){let m=error.message||"service indisponible";try{const j=await error.context.json();if(j&&j.erreur)m=j.erreur}catch(e){}throw new Error(m)}
   if(data&&data.erreur)throw new Error(data.erreur);return data}
 /* lecture d'une réponse avec pourcentage (onp(pc,octets,total)) */
@@ -843,7 +849,7 @@ async function gLire(r,T,onp,mime){if(!onp||!r.body)return await r.blob();T=+r.h
   const rd=r.body.getReader(),parts=[];let n=0,last=-1;for(;;){const {done,value}=await rd.read();if(done)break;parts.push(value);n+=value.length;const pc=T?Math.min(99,Math.floor(n/T*100)):-1;if(pc!==last){last=pc;onp(pc,n,T)}}
   return new Blob(parts,{type:mime||r.headers.get("content-type")||""})}
 async function gblob(f,onp,sig,usage){
-  if(f.stockage!=="supabase"){try{const {url}=await gR2("lien",{chemin:f.chemin,usage:usage||"consultation"});const r=await fetch(url,{cache:"no-store",signal:sig});if(r.ok)return await gLire(r,+f.taille,onp);if(f.stockage==="r2")throw new Error("fichier introuvable ("+r.status+")")}catch(e){if(f.stockage==="r2")throw e}}
+  if(f.stockage!=="supabase"){try{const d=await gR2("lien",{chemin:f.chemin,usage:usage||"consultation"});const r=await fetch(d.url,{cache:"no-store",signal:sig,headers:d.entetes||{}});if(r.ok)return await gLire(r,+f.taille,onp);if(f.stockage==="r2")throw new Error("fichier introuvable ("+r.status+")")}catch(e){if(f.stockage==="r2")throw e}}
   const {data,error}=await gsb().storage.from("ged").download(f.chemin);if(error||!data)throw new Error((error&&error.message)||"fichier introuvable");return data}
 function gj0(action,detail){try{console.warn("GED – dépôt refusé :",detail)}catch(e){}}
 /* 4.96 : pour les fichiers du stockage R2, consultations et téléchargements sont inscrits par le serveur au moment où il délivre le lien */
@@ -919,7 +925,7 @@ async function gVerifDlg(f){
   const maj=(pc,n,T)=>{const t=$("#g_vft"),p=$("#g_vfp");if(t)t.textContent=pc>=0?`Lecture… ${pc} % (${gsz(n)} / ${gsz(T)})`:`Lecture… ${gsz(n)}`;if(p&&pc>=0)p.value=pc};
   let h="";
   try{
-    if(f.stockage!=="supabase"){const {url}=await gR2("lien",{chemin:f.chemin,usage:"verification"}),r=await fetch(url,{cache:"no-store",signal:ac.signal});if(!r.ok||!r.body)throw new Error("fichier introuvable ("+r.status+")");
+    if(f.stockage!=="supabase"){const d=await gR2("lien",{chemin:f.chemin,usage:"verification"}),r=await fetch(d.url,{cache:"no-store",signal:ac.signal,headers:d.entetes||{}});if(!r.ok||!r.body)throw new Error("fichier introuvable ("+r.status+")");
       const rd=r.body.getReader(),sh=new Sha256(),T=+f.taille||0;let n=0;for(;;){const {done,value}=await rd.read();if(done)break;sh.update(value);n+=value.length;maj(T?Math.min(99,Math.floor(n/T*100)):-1,n,T)}h=sh.hex()}
     else{const b=await gblob(f,maj,ac.signal,"verification");h=await gsha(await b.arrayBuffer())}
   }catch(x){if(ac.signal.aborted)return;const t=$("#g_vft");if(t){t.textContent="Vérification impossible : "+(x.message||x);t.classList.remove("mu")}const p=$("#g_vfp");if(p)p.remove();const c=$("#g_vfx");if(c)c.textContent="Fermer";return}
@@ -947,14 +953,14 @@ function gPdfLib(){
 }
 /* Lecture page par page : seuls les morceaux nécessaires à la page affichée sont téléchargés (Range HTTP).
    La première page s'affiche sans attendre le fichier entier, même pour plusieurs centaines de Mo. */
-async function gRangeDoc(L,f,url,onp,usage){
+async function gRangeDoc(L,f,url,onp,usage,h){h=h||{};
   const T=+f.taille,C=65536,NC=Math.ceil(T/C),M=new Map();let lu=0,neuf=false,act=0;const fileQ=[];
   // un seul téléchargement à la fois par morceau, 6 lectures simultanées au plus
   const slot=()=>act<6?(act++,Promise.resolve()):new Promise(z=>fileQ.push(z)),libre=()=>{const z=fileQ.shift();z?z():act--};
-  const fetchR=async(a,b)=>{await slot();try{if(mort)throw new Error("fermé");for(let i=0;;i++){try{const r=await fetch(url,{headers:{Range:`bytes=${a}-${b-1}`},cache:"no-store"});
+  const fetchR=async(a,b)=>{await slot();try{if(mort)throw new Error("fermé");for(let i=0;;i++){try{const r=await fetch(url,{headers:Object.assign({Range:`bytes=${a}-${b-1}`},h),cache:"no-store"});
       if(r.status===206)return new Uint8Array(await r.arrayBuffer());
       if(r.status===200)return new Uint8Array(await r.arrayBuffer()).subarray(a,b);
-      if((r.status===403||r.status===400)&&!neuf){neuf=true;url=(await gR2("lien",{chemin:f.chemin,lecture:true,usage:usage||"consultation"})).url;continue}
+      if((r.status===403||r.status===400)&&!neuf){neuf=true;const d=await gR2("lien",{chemin:f.chemin,lecture:true,usage:usage||"consultation"});url=d.url;h=d.entetes||{};continue}
       throw new Error("lecture refusée ("+r.status+")")}catch(e){if(i>=3)throw e;await new Promise(z=>setTimeout(z,600*(i+1)))}}}finally{libre()}};
   const tr=new L.PDFDataRangeTransport(T,null);
   // morceaux c0..c1-1 lus en une requête et transmis au lecteur
@@ -990,7 +996,7 @@ async function gPdfView(el,src){
     const L=await gPdfLib(),en=!(src instanceof Blob);let info=null;
     const onp=(pc,n,T,e)=>{if(e){const m=el.querySelector("#gpv_net");if(m)m.textContent="Connexion interrompue : faites défiler pour réessayer";return}
       const t=`${gsz(n)} lus sur ${gsz(T)}`,m=el.querySelector("#gpv_net")||el.querySelector("#gpv_ld");if(m)m.textContent=info?t:"Chargement… "+t};
-    const doc=en?await gRangeDoc(L,src.f,src.url,onp):await L.getDocument({data:new Uint8Array(await src.arrayBuffer()),isEvalSupported:false,enableXfa:false,standardFontDataUrl:PJ+"standard_fonts/",cMapUrl:PJ+"cmaps/",cMapPacked:true,wasmUrl:PJ+"wasm/",iccUrl:PJ+"iccs/"}).promise;
+    const doc=en?await gRangeDoc(L,src.f,src.url,onp,undefined,src.h):await L.getDocument({data:new Uint8Array(await src.arrayBuffer()),isEvalSupported:false,enableXfa:false,standardFontDataUrl:PJ+"standard_fonts/",cMapUrl:PJ+"cmaps/",cMapPacked:true,wasmUrl:PJ+"wasm/",iccUrl:PJ+"iccs/"}).promise;
     info=1;const dl=el.closest("dialog");if(dl)dl.addEventListener("close",()=>{try{doc.destroy()}catch(e){}},{once:true});
     el.innerHTML=`<div class="gpvb"><span class="mu">${doc.numPages} page${doc.numPages>1?"s":""}</span>${en?'<span class="mu" id="gpv_net" style="font-size:12px;margin-left:6px"></span>':""}<span style="flex:1"></span><button class="sm" type="button" data-z="-" aria-label="Réduire">−</button><button class="sm" type="button" data-z="+" aria-label="Agrandir">+</button></div><div class="gpv" tabindex="0"></div>`;
     const box=el.querySelector(".gpv");let z=1,io=null;
@@ -1042,7 +1048,7 @@ async function gPdfAMake(f,silencieux){
     if(!silencieux)toast("Création de la copie PDF/A…");
     const bytes=await gPdfABuild(f,(i,n)=>{if(!silencieux&&(i===1||i%5===0))toast("Copie PDF/A : page "+i+" / "+n+"…")}),sha=await gsha(bytes.buffer);
     const dep=await gR2("depot_pdfa",{fichier_id:f.id,taille:bytes.byteLength});
-    const up=await fetch(dep.url,{method:"PUT",body:new Blob([bytes],{type:"application/pdf"}),headers:{"content-type":"application/pdf"}});if(!up.ok)throw new Error("envoi refusé par le stockage ("+up.status+")");
+    const up=await fetch(dep.url,{method:"PUT",body:new Blob([bytes],{type:"application/pdf"}),headers:Object.assign({"content-type":"application/pdf"},dep.entetes||{})});if(!up.ok)throw new Error("envoi refusé par le stockage ("+up.status+")");
     await gR2("valider_pdfa",{fichier_id:f.id,chemin:dep.chemin,sha256:sha});
     toast("Copie de conservation PDF/A créée et vérifiée.");return true;
   }catch(e){if(!silencieux)toast("Copie PDF/A : "+(e.message||e));else console.warn("PDF/A",e);return false}
@@ -1058,14 +1064,16 @@ async function gPdfAInfo(f){
 const GVUE=24*1048576;
 async function gedOpen(f){
   const k=gkind(f),e=gext(f.nom),acts=`<div class="acts"><button class="pri" data-g="dl" data-id="${esc(f.id)}">Télécharger</button>${k==="PDF"?"":`<button data-g="pdf" data-id="${esc(f.id)}">Télécharger en PDF</button>`}<button data-g="det" data-id="${esc(f.id)}">Détails</button><button data-a="close">Fermer</button></div>`;
-  if(k==="PDF"&&f.stockage==="r2"&&+f.taille>0){
+  if(k==="PDF"&&f.stockage==="r2"&&+f.taille>0)pdfr:{
     // PDF du stockage : affichage progressif (le navigateur ou la visionneuse ne lit que les pages consultées)
-    const {url}=await gR2("lien",{chemin:f.chemin,lecture:true});gj("consultation",f);
+    const d=await gR2("lien",{chemin:f.chemin,lecture:true}),url=d.url,h=d.entetes||{},chf=Object.keys(h).length>0;gj("consultation",f);
     // ordinateur, fichier moyen : lecteur du navigateur (recherche, impression) ; gros fichier ou téléphone : visionneuse page par page
+    // 5.03 : un fichier chiffré ne peut pas être donné au lecteur du navigateur par son lien : il est d'abord lu avec sa clé (voie générale)
+    if(!gMob()&&+f.taille<=GVUE&&chf)break pdfr;
     if(!gMob()&&+f.taille<=GVUE){gDlg(`<h2>${esc(f.nom)}</h2><iframe title="Aperçu" src="${esc(url)}#toolbar=0&navpanes=0" referrerpolicy="no-referrer" style="width:100%;height:68vh;border:0;border-radius:10px;background:#fff"></iframe>${acts}`,true);gProteger(f);return}
-    gDlg(`<h2>${esc(f.nom)}</h2><div id="gpvw"></div>${acts.replace('<button data-a="close">',gMob()?'<button data-a="close">':'<button id="g_nav">Lecteur du navigateur</button><button data-a="close">')}`,true);
+    gDlg(`<h2>${esc(f.nom)}</h2><div id="gpvw"></div>${acts.replace('<button data-a="close">',gMob()||chf?'<button data-a="close">':'<button id="g_nav">Lecteur du navigateur</button><button data-a="close">')}`,true);
     const nb=document.getElementById("g_nav");if(nb)nb.onclick=()=>window.open(url,"_blank","noopener");
-    gProteger(f);return gPdfView(document.getElementById("gpvw"),{f,url});
+    gProteger(f);return gPdfView(document.getElementById("gpvw"),{f,url,h});
   }
   const ac=new AbortController(),T=+f.taille||0;
   gDlg(`<h2>${esc(f.nom)}</h2><div id="g_ld" style="padding:18px 4px"><div class="mu" id="g_ldt">Ouverture…</div><progress id="g_ldp" max="100" style="width:100%;margin-top:8px"></progress></div>${acts}`,true);
@@ -1184,7 +1192,7 @@ async function gedAct(g,id){
     /* 4.96 : suppression faite par le serveur (fiche, fichier du stockage et copie de secours, avec reprise) ; un reste éventuel est signalé */
     const r=await gR2("purger",{fichier_id:id});toast(r&&r.stockage===false?"Document supprimé de la GED. Le fichier sera effacé du stockage lors du nettoyage de cette nuit.":"Document supprimé définitivement.");return gAfter()}
   if(g==="pdfa_mk"){if(!f)return;const ok=await gPdfAMake(f);if(ok)gPdfAInfo(f);return}
-  if(g==="pdfa_dl"){if(!f)return;try{toast("Préparation…");const {url}=await gR2("lien_pdfa",{fichier_id:f.id});const r=await fetch(url,{cache:"no-store"});if(!r.ok)throw new Error("copie introuvable");return gOffer(new Blob([await r.blob()],{type:"application/pdf"}),f.nom.replace(/\.[^.]+$/,"")+" (PDF-A).pdf")}catch(e){return toast(e.message||String(e))}}
+  if(g==="pdfa_dl"){if(!f)return;try{toast("Préparation…");const d=await gR2("lien_pdfa",{fichier_id:f.id});const r=await fetch(d.url,{cache:"no-store",headers:d.entetes||{}});if(!r.ok)throw new Error("copie introuvable");return gOffer(new Blob([await r.blob()],{type:"application/pdf"}),f.nom.replace(/\.[^.]+$/,"")+" (PDF-A).pdf")}catch(e){return toast(e.message||String(e))}}
   if(g==="verif")return gVerifDlg(f);
 }
 document.addEventListener("click",async e=>{const b=e.target.closest&&e.target.closest("[data-g]");if(!b)return;const lg=b.dataset.g==="verif"||b.dataset.g==="dl"||b.dataset.g==="depot-stop";if(G.act&&!lg)return;if(!lg)G.act=true;try{await gedAct(b.dataset.g,b.dataset.id||"")}catch(x){toast("Erreur : "+((x&&x.message)||x))}if(!lg)G.act=false});
