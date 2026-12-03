@@ -733,7 +733,7 @@ const nextNum=(p,a)=>{const y=new Date().getFullYear(),re=new RegExp("^"+p+"-"+y
 async function freeNum(c,p,a){let n=nextNum(p,a);for(let i=0;i<50;i++){const s=await db.doc(c+"/"+hid(n)).get();if(!s||!s.exists)return n;n=n.replace(/\d+$/,k=>String(+k+1).padStart(3,"0"))}return n}
 const fmt=d=>d?esc(String(d).split("-").reverse().join("/")):"–";
 const TYPES=["Chrono","Carton","Chemise","Volume relié"],MODES=["Consultation sur place","Prêt interne","Remise au service"];
-const APP_VER="3 déc. 2026 – GED : fichiers chiffrés avec la clé NITA (dépôt, lecture, téléchargement) ; gros fichiers lus en flux 5.03";
+const APP_VER="3 déc. 2026 – GED : historique d’un document ouvert depuis Récents, Favoris ou la recherche 5.03b";
 document.addEventListener("wheel",e=>{const n=e.target.closest&&e.target.closest(".secnav,.gtabs");if(!n||n.scrollWidth<=n.clientWidth+1||Math.abs(e.deltaX)>Math.abs(e.deltaY))return;n.scrollLeft+=e.deltaY;e.preventDefault()},{passive:false});
 let db=null,docs=[],prets=[],membres=[],destr=[],demandes=[],lots=[],versements=[],controles=[],user=null,P={id:null,name:"",email:"",owner:false,admin:false,write:true},tab="dash",f={q:"",dir:"",an:"",typ:"",s:"",st:""};
 try{const o=new URLSearchParams(location.search).get("ouvrir");if(["dash","team","adm","pret","inv"].includes(o)){tab=o;history.replaceState(null,"",location.pathname+location.hash)}}catch(e){}
@@ -969,7 +969,7 @@ document.addEventListener("change",e=>{const t=e.target;if(!t.matches||!t.matche
     b.innerHTML=`<div><b>Un problème est survenu</b><div class="mu">L’action n’a peut-être pas abouti : vous pouvez réessayer${window.PLATFORM_SB?", et signaler le problème pour qu’il soit corrigé":""}.</div></div><div class="eb-a">${window.PLATFORM_SB?'<button class="sm pri" type="button" data-k="sig">Signaler</button>':""}<button class="sm" type="button" data-k="no">Fermer</button></div>`;
     document.body.appendChild(b);const fermer=()=>b.remove();b.querySelector('[data-k="no"]').onclick=fermer;setTimeout(fermer,20000);
     const s=b.querySelector('[data-k="sig"]');if(s)s.onclick=async()=>{if(env>=3){toast("Déjà signalé : merci.");return fermer()}env++;s.disabled=true;
-      try{const ecran=((typeof tab!=="undefined"?tab:"")+" · v"+APP_VER.slice(-4)+" · "+((navigator.userAgent.match(/iPhone|iPad|Android|Windows|Mac OS X|Linux/)||[""])[0])).slice(0,80);
+      try{const ecran=((typeof tab!=="undefined"?tab:"")+" · v"+APP_VER.split(" ").pop()+" · "+((navigator.userAgent.match(/iPhone|iPad|Android|Windows|Mac OS X|Linux/)||[""])[0])).slice(0,80);
         const {error}=await gsb().rpc("suggestion_envoyer",{p_type:"probleme",p_texte:("Erreur détectée automatiquement par l’application : "+msg+(pile?"\n"+pile:"")).slice(0,1900),p_ecran:ecran});if(error)throw error;
         toast("Merci : le problème a été transmis au Service Archivage.")}catch(x){toast("Signalement impossible : "+(x.message||x))}fermer()}}
   addEventListener("error",e=>{const m=String(e.message||"");if(!m||IGN.test(m))return;if(e.filename&&e.filename.indexOf(location.origin)!==0)return;montrer(m,String(e.error&&e.error.stack||"").split("\n").slice(0,4).join("\n"))});

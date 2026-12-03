@@ -24,7 +24,7 @@ async function releve(root, mobile) {
   for (const mobile of [false, true]) {
     const app = mobile ? 'téléphone' : 'ordinateur';
     const n = await releve(root, mobile);
-    ok(/\d+\.\d\d$/.test(n.info.ver), app + ' : version ' + (n.info.ver || '').split(' ').pop() + ' chargée');
+    ok(/\d+\.\d\d[a-z]?$/.test(n.info.ver), app + ' : version ' + (n.info.ver || '').split(' ').pop() + ' chargée');
     ok(n.info.integres === 0, app + ' : aucun script intégré dans la page');
     ok(n.files.filter(l => !/\/js\/outils\.js\?v=/.test(l)).length === 9 && ['css/app.css', 'js/navigateur.js', 'js/demarrage.js', 'js/ecran.js', 'js/noyau.js', 'js/archives.js', 'js/admin.js', 'js/ged.js', 'js/complements.js'].every(f => n.files.some(l => l.includes('/' + f + '?v='))), app + ' : les 9 fichiers chargés avec leur numéro de version (' + n.files.length + ', outils d’administration à la demande compris)');
     ok(!n.info.csp.length, app + ' : aucune violation de la CSP ' + JSON.stringify(n.info.csp.slice(0, 3)));

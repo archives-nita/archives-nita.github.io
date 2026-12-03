@@ -11,7 +11,7 @@ const gMaxF=()=>gTel()?GMAX_TEL:GMAX_PC,GMAX=GMAX_TEL;
 const GR={deposant:1,lecteur:2,contributeur:3,responsable:4},GRN=[null,"deposant","lecteur","contributeur","responsable"];
 const GNIV={admin:"Administrateur (tous les droits)",archiviste:"Archiviste (tous les espaces)",deposant:"Déposant (voit seulement ses propres dépôts)",lecteur:"Lecture seule",contributeur:"Lecture et dépôt",responsable:"Lecture, dépôt et modification"};
 const GROLE={admin:"Administrateur",archiviste:"Archiviste",responsable:"Responsable de service",demandeur:"Demandeur",lecteur:"Lecteur",observateur:"Observateur"};
-const GACT={depot:"Dépôt",nouvelle_version:"Nouvelle version",consultation:"Consultation",telechargement:"Téléchargement",verification:"Vérification d’intégrité",corbeille:"Mise à la corbeille",restauration:"Restauration",archivage:"Archivage",desarchivage:"Retrait des archives",gel:"Gel",degel:"Levée du gel",renommage:"Renommage",deplacement:"Déplacement",fiche:"Fiche modifiée",suppression_definitive:"Suppression définitive",chiffrement:"Chiffrement (clé NITA)"};
+const GACT={depot:"Dépôt",nouvelle_version:"Nouvelle version",consultation:"Consultation",telechargement:"Téléchargement",verification:"Vérification d’intégrité",corbeille:"Mise à la corbeille",restauration:"Restauration",archivage:"Archivage",desarchivage:"Retrait des archives",gel:"Gel",degel:"Levée du gel",renommage:"Renommage",deplacement:"Déplacement",fiche:"Fiche modifiée",suppression_definitive:"Suppression définitive",chiffrement:"Chiffrement (clé NITA)",capture:"Tentative de capture d’écran"};
 const GCONS=["consultation","telechargement","verification"];
 const gext=n=>((String(n).match(/\.([a-z0-9]+)$/i)||[])[1]||"").toLowerCase();
 const gkind=f=>{const e=gext(f.nom);return e==="pdf"?"PDF":/^(png|jpe?g|webp)$/.test(e)?"IMG":/^docx?$/.test(e)?"DOC":/^(xlsx?|csv)$/.test(e)?"XLS":/^pptx?$/.test(e)?"PPT":"TXT"};
@@ -1119,8 +1119,12 @@ function gedEditDlg(f){
 }
 async function gedHist(fid){
   const z=$("#g_hist");if(z){z.innerHTML='<p class="mu" style="margin-top:10px">Chargement de l’historique…</p>';z.scrollIntoView({behavior:"smooth",block:"start"})}
-  const f=gfile(fid),rows=await gq(gsb().from("ged_journal").select("*").eq("service_id",G.srv).in("fichier",G.F.filter(x=>f&&x.lignee===f.lignee).map(x=>x.id)).order("t",{ascending:false}).range(0,299));
-  const h=rows.map(j=>`<tr><td class="mu" style="white-space:nowrap;padding:3px 8px 3px 0;vertical-align:top">${gdt(j.t)}</td><td style="padding:3px 8px 3px 0;vertical-align:top"><b>${esc(GACT[j.action]||j.action)}</b><br><span class="mu">${esc(j.nom||"–")}</span></td><td class="mu" style="word-break:break-word">${esc(j.detail)}</td></tr>`).join("")||'<tr><td class="mu">Aucune action enregistrée.</td></tr>';
+  /* 5.03b : espace et versions du document lui-même (et non de l'espace affiché), pour un document ouvert depuis Récents, Favoris ou la recherche */
+  const f=gfile(fid);let rows=[];
+  try{if(f){const sb=gsb(),L=await gq(sb.from("ged_fichiers").select("id").eq("lignee",f.lignee)),ids=[...new Set([f.id,...(L||[]).map(x=>x.id)])];
+    rows=await gq(sb.from("ged_journal").select("*").eq("service_id",f.service_id).in("fichier",ids).order("t",{ascending:false}).range(0,299))}}
+  catch(e){if($("#g_hist"))$("#g_hist").innerHTML='<p class="mu" style="margin-top:10px">Historique indisponible pour le moment. Réessayez.</p>';return}
+  const h=(rows||[]).map(j=>`<tr><td class="mu" style="white-space:nowrap;padding:3px 8px 3px 0;vertical-align:top">${gdt(j.t)}</td><td style="padding:3px 8px 3px 0;vertical-align:top"><b>${esc(GACT[j.action]||j.action)}</b><br><span class="mu">${esc(j.nom||"–")}</span></td><td class="mu" style="word-break:break-word">${esc(j.detail)}</td></tr>`).join("")||'<tr><td class="mu">Aucune action enregistrée.</td></tr>';
   if($("#g_hist")){$("#g_hist").innerHTML=`<h3 style="margin-top:10px">Historique du document</h3><table style="width:100%">${h}</table>`;$("#g_hist").scrollIntoView({behavior:"smooth",block:"start"})}
 }
 async function gedAct(g,id){

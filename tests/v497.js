@@ -26,6 +26,6 @@ ok(appels.every(a => a.includes('isEvalSupported:false') && a.includes('enableXf
 ok(appels.every(a => a.includes('wasmUrl:PJ+"wasm/"') && a.includes('iccUrl:PJ+"iccs/"')), 'toutes les ouvertures : wasmUrl et iccUrl fournis (pdf.js 6)');
 // 5. repère de version identique dans la page et dans le script
 const v1 = (html.match(/const APP_VER="([^"]+)"/) || [])[1], v2 = (noyau.match(/const APP_VER="([^"]+)"/) || [])[1];
-ok(v1 && v1 === v2 && / \d+\.\d+$/.test(v1), 'version identique dans index.html et js/noyau.js');
+ok(v1 && v1 === v2 && / \d+\.\d+[a-z]?$/.test(v1), 'version identique dans index.html et js/noyau.js');
 console.log(`\n${pass} réussis, ${fail} échecs`);
 process.exit(fail ? 1 : 0);
