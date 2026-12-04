@@ -14,7 +14,7 @@ const erreurs = h => h.errors.filter(e => /pageerror/.test(e));
   const ged = fs.readFileSync(path.join(root, 'js/ged.js'), 'utf8'), noyau = fs.readFileSync(path.join(root, 'js/noyau.js'), 'utf8');
 
   // 1. Code : version, appel du serveur avec ssec = 1, plus aucun lien R2 ouvert directement par le navigateur
-  ok(/const APP_VER="[^"]*5\.03[a-z]?"/.test(noyau), "version 5.03 (ou correctif) dans js/noyau.js");
+  ok(/const APP_VER="[^"]*5\.(0[3-9]|[1-9]\d)[a-z]?"/.test(noyau), "version 5.03 ou suivante dans js/noyau.js");
   ok(/functions\.invoke\("ged-r2",\{body:Object\.assign\(\{action,ssec:1\},o\)\}\)/.test(ged), 'chaque appel à ged-r2 annonce ssec = 1');
   ok(!/a\.href=url/.test(ged) && !/window\.open\(url,"_blank","noopener"\);const d=b\.closest/.test(ged), 'plus de téléchargement ni d’ouverture par lien direct (impossible avec un fichier chiffré)');
   ok(/headers:Object\.assign\(\{Range:`bytes=\$\{a\}-\$\{b-1\}`\},h\)/.test(ged) && /url=d\.url;h=d\.entetes\|\|\{\};continue/.test(ged), 'lecture page par page : en-têtes de clé sur chaque plage, renouvelés avec le lien');
@@ -57,11 +57,12 @@ const erreurs = h => h.errors.filter(e => /pageerror/.test(e));
   ok(!!r3 && r3.taille === TAILLE && r3.nom === 'gros.pdf', 'gros fichier : lu en flux avec la clé puis proposé à l’enregistrement (' + JSON.stringify(r3) + ')');
   ok(corpsGedR2.some(b => b.action === 'lien' && b.usage === 'telechargement'), 'gros fichier : téléchargement inscrit au journal par le serveur (usage « telechargement »)');
 
-  // 5. PDF chiffré sur ordinateur : aperçu à partir du fichier lu avec la clé (jamais le lien R2 dans un cadre)
+  // 5. PDF chiffré : visionneuse page par page avec progression, ouverte avant même la demande du lien ; jamais le lien R2 dans un cadre
+  // (le banc d'essai n'a pas accès à pdf.js : la visionneuse affiche alors « Aperçu impossible », ce qui suffit ici)
   await p.evaluate(async () => { await gedOpen({ id: 'f1', stockage: 'r2', chemin: 'srv1/aaaaaaaa-0000-4000-8000-000000000006', taille: 300000, nom: 'contrat.pdf', mime: 'application/pdf', service_id: 'srv1' }) });
   await p.waitForTimeout(800);
-  const ifr = await p.evaluate(() => { const f = document.querySelector('#dlg iframe'); return f ? f.getAttribute('src') : '' });
-  ok(/^blob:/.test(ifr) && !/r2\.cloudflarestorage/.test(ifr), 'PDF chiffré : aperçu à partir du fichier lu avec la clé (' + ifr.slice(0, 20) + '…)');
+  const vw = await p.evaluate(() => { const f = document.querySelector('#dlg iframe'), w = document.querySelector('#dlg #gpvw'); return { ifr: f ? f.getAttribute('src') : '', vue: !!w } });
+  ok(vw.vue && !/r2\.cloudflarestorage/.test(vw.ifr) && corpsGedR2.some(b => b.action === 'lien' && b.lecture === true), 'PDF chiffré : visionneuse progressive (lien de lecture), jamais le lien R2 dans un cadre');
   await p.evaluate(() => { const d = document.getElementById('dlg'); if (d.open) d.close() });
 
   // 6. Copie PDF/A : téléchargement avec la clé
