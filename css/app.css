@@ -712,3 +712,8 @@ body.fabc #fab{transform:translateY(160%) scale(.9);opacity:0;pointer-events:non
 /* 5.02 – Inventaire de plus de 5 000 fiches : le navigateur ne dessine que les cartes visibles à l'écran */
 #lst.lourd>.card,#lst.lourd>h3,#lst.lourd>h4,#lst.lourd>h5{content-visibility:auto;contain-intrinsic-size:auto 190px}
 #lst.lourd>h3,#lst.lourd>h4,#lst.lourd>h5{contain-intrinsic-size:auto 34px}
+/* 5.09 : glissement de la liste de la GED à l’entrée ou à la sortie d’un dossier */
+@media(prefers-reduced-motion:no-preference){#glist.gsl-f,#gcont.gsl-f{animation:gslf .2s cubic-bezier(.2,.8,.2,1)}#glist.gsl-b,#gcont.gsl-b{animation:gslb .2s cubic-bezier(.2,.8,.2,1)}}
+@keyframes gslf{from{opacity:.2;transform:translateX(18px)}to{opacity:1;transform:none}}
+@keyframes gslb{from{opacity:.2;transform:translateX(-18px)}to{opacity:1;transform:none}}
+#toast .tact{pointer-events:auto;cursor:pointer}

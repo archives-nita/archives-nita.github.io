@@ -68,6 +68,18 @@ async function gedLoad(){
   catch(e){G.err=e.message||String(e)}
   G.busy=false;G.ready=true;G.t=Date.now();if(tab==="ged")render();
 }
+/* 5.07 : après une action, la page est redessinée tout de suite avec la modification déjà appliquée sur place ;
+   l'espace est relu en arrière-plan et redessiné seulement s'il a changé et si l'utilisateur n'est pas en train de saisir */
+const gSig=c=>c?c.F.map(f=>f.id+f.statut+(f.gel?1:0)+(f.modifie_le||"")+f.nom+(f.dossier||"")+f.courant).join()+"|"+c.D.map(d=>d.id+d.nom+(d.parent||"")).join():"";
+function gRemplace(row){if(!row||!row.id)return;const m=a=>{if(!a)return;const i=a.findIndex(x=>x.id===row.id);if(i>=0)a[i]=Object.assign({},a[i],row)};Object.values(G.cache).forEach(c=>m(c.F));m(G.RC);m(G.FV);m(G.SR)}
+/* 5.09 : glissement de la liste à l'entrée (vers la gauche) ou à la sortie (vers la droite) d'un dossier */
+function gGlisse(sens){try{if(matchMedia("(prefers-reduced-motion: reduce)").matches)return;["glist","gcont"].forEach(i=>{const e=document.getElementById(i);if(!e)return;e.classList.remove("gsl-f","gsl-b");void e.offsetWidth;e.classList.add("gsl-"+sens)})}catch(e){}}
+function gRedessin(){if(tab!=="ged")return;const y=window.scrollY;render();if(Math.abs(window.scrollY-y)>2)window.scrollTo(0,y)}
+let gFondT=null;
+function gAfterFond(){clearTimeout(gFondT);gFondT=setTimeout(async()=>{const id=G.srv,av=gSig(G.cache[id]);try{const [,rs]=await Promise.all([gedSrvLoad(id),gq(gsb().rpc("ged_resume"))]);G.res={};(rs||[]).forEach(r=>{G.res[r.service_id]=r})}catch(e){return}
+  G.R.data=null;if(G.srv!==id)return;const libre=()=>!$("#dlg").open&&!/^(INPUT|SELECT|TEXTAREA)$/.test((document.activeElement||{}).tagName||"");gUse();
+  if(gSig(G.cache[id])!==av){if(libre())gRedessin();else if($("#dlg").open)$("#dlg").addEventListener("close",()=>setTimeout(()=>{if(G.srv===id&&!$("#dlg").open)gRedessin()},50),{once:true})}},350)}
+async function gAfterVite(){gUse();G.R.data=null;gRedessin();gAfterFond()}
 async function gAfter(){const sb=gsb();try{const [,rs]=await Promise.all([gedSrvLoad(G.srv),gq(sb.rpc("ged_resume"))]);G.res={};(rs||[]).forEach(r=>{G.res[r.service_id]=r})}catch(e){toast("Actualisation impossible : "+(e.message||e))}gUse();G.R.data=null;if(tab==="ged")render()}
 function gedCard(f,showPath){
   const k=gkind(f),tr=f.statut==="corbeille",fn=gfin(f),p=showPath?gpath(f.dossier).map(d=>d.nom).join(" › "):"",i=ginfo(f);
@@ -121,7 +133,7 @@ function gedView(){
   if(!gsb())return '<div class="card"><b>GED</b><div class="mu">La GED est disponible dans la version en ligne de l’application.</div></div>';
   if(!G.ready){gedLoad();return '<div class="sk" style="height:52px;margin-bottom:12px"></div><div class="kpis"><div class="sk" style="height:84px"></div><div class="sk" style="height:84px"></div><div class="sk" style="height:84px"></div><div class="sk" style="height:84px"></div></div><div class="sk" style="height:76px"></div><div class="sk" style="height:76px"></div><div class="sk" style="height:76px"></div>'}
   if(Date.now()-G.t>180000&&!G.busy){G.t=Date.now();gedBoot().then(()=>{if(tab==="ged"&&G.view==="docs"&&!$("#dlg").open&&document.activeElement.id!=="gq")render()},()=>{})}
-  if(!G.seen){G.seen=true;G.prevVu=gVu();gVuSet();window.GNEW=0;const nb=document.querySelector('nav button[data-v="ged"]');if(nb&&window.navH){nb.innerHTML=navH(nb,0);nb._h=nb.innerHTML}}
+  gR2Pre();gPdfPrechauffe();if(!G.seen){G.seen=true;G.prevVu=gVu();gVuSet();window.GNEW=0;const nb=document.querySelector('nav button[data-v="ged"]');if(nb&&window.navH){nb.innerHTML=navH(nb,0);nb._h=nb.innerHTML}}
   if(G.view==="acces"&&!P.admin)G.view="docs";if(G.view==="journal"&&!gJ())G.view="docs";
   const tb=(v,l)=>`<button class="gtab ${G.view===v?"on":""}" data-g="view" data-id="${esc(v)}">${l}</button>`;
   const head=`<div class="ghd"><div><h2 class="ptit" style="margin:0">GED</h2><div class="mu">Gestion électronique des documents</div></div><div class="gtabs">${tb("docs","Documents")}${tb("recent","Récents")}${gJ()?tb("journal","Journal et rapports"):""}${P.admin?tb("acces","Gestion des accès"):""}</div></div>`;
@@ -204,7 +216,7 @@ async function ixFichier(f,deja){
   if(k==="PDF"){
     const L=await gPdfLib();let doc;
     if(f.stockage==="r2"){const d=await gR2("lien",{chemin:f.chemin,lecture:true,usage:"index"});doc=await gRangeDoc(L,f,d.url,null,"index",d.entetes)}
-    else doc=await L.getDocument({data:new Uint8Array(await (await gblob(f,null,null,"index")).arrayBuffer()),isEvalSupported:false,enableXfa:false,standardFontDataUrl:PJ+"standard_fonts/",cMapUrl:PJ+"cmaps/",cMapPacked:true,wasmUrl:PJ+"wasm/",iccUrl:PJ+"iccs/"}).promise;
+    else doc=await L.getDocument({data:new Uint8Array(await (await gblob(f,null,null,"index")).arrayBuffer()),worker:gPdfWk(L),isEvalSupported:false,enableXfa:false,standardFontDataUrl:PJ+"standard_fonts/",cMapUrl:PJ+"cmaps/",cMapPacked:true,wasmUrl:PJ+"wasm/",iccUrl:PJ+"iccs/"}).promise;
     try{const N=doc.numPages;let meth=(deja&&deja.methode)||"texte",lot=[],plein=!!(deja&&deja.etat==="en_cours"&&deja.pages_faites>0);
       await ixSave(f,[],{pages_total:N,pages_faites:(deja&&deja.pages_faites)||0,etat:"en_cours",methode:meth});
       for(let p=((deja&&deja.pages_faites)||0)+1;p<=N;p++){
@@ -844,7 +856,13 @@ function gPut1(url,blob,mime,onp,h){return new Promise(res=>{const x=new XMLHttp
 /* envoi simple avec reprise : jusqu'à 4 essais en cas de coupure réseau (le lien signé reste valable 1 h) */
 async function gPut(url,blob,mime,onp,info,h){let r;for(let essai=1;essai<=4;essai++){await gAttendreReseau(info);r=await gPut1(url,blob,mime,onp,h);
   if(r.ok||!r.reseau)return r;if(essai<4){if(info)info("Connexion instable : nouvel essai ("+(essai+1)+" / 4)…");await new Promise(z=>setTimeout(z,[0,2000,6000,15000][essai]))}}return r}
-async function gR2(action,o){if(action==="lien"&&o&&G.AV&&(G.F||[]).some(x=>x.chemin===o.chemin&&gAvBloque(x)))throw new Error("ce fichier a été bloqué par l’antivirus (virus détecté). Seul un administrateur peut le supprimer.");const {data,error}=await gsb().functions.invoke("ged-r2",{body:Object.assign({action,ssec:1},o)});
+/* 5.07 : lien de lecture d'un document gardé 4 minutes en mémoire (jamais sur l'appareil) : rouvrir le même document est immédiat.
+   Le serveur n'inscrit de toute façon qu'une consultation par document et par période de 10 minutes. */
+const GLIENS=new Map(),gLienCle=(a,o)=>a==="lien"&&o&&o.chemin&&!o.telecharger&&(!o.usage||o.usage==="consultation")?o.chemin+"|"+(o.lecture?1:0):"";
+const gLienOubli=ch=>{for(const k of [...GLIENS.keys()])if(k.startsWith(ch+"|"))GLIENS.delete(k)};
+let gR2pc=0;function gR2Pre(){if(gR2pc++)return;try{const l=document.createElement("link");l.rel="preconnect";l.href="https://f92edec61ff92d382d5b06cca034e830.r2.cloudflarestorage.com";l.crossOrigin="anonymous";document.head.appendChild(l)}catch(e){}}
+async function gR2(action,o){const kL=gLienCle(action,o),mL=kL&&GLIENS.get(kL);if(mL&&Date.now()-mL.t<240000)return mL.d;if(kL)GLIENS.delete(kL);const d=await gR2Brut(action,o);if(kL&&d&&d.url){GLIENS.set(kL,{t:Date.now(),d});if(GLIENS.size>40)GLIENS.delete(GLIENS.keys().next().value)}return d}
+async function gR2Brut(action,o){if(action==="lien"&&o&&G.AV&&(G.F||[]).some(x=>x.chemin===o.chemin&&gAvBloque(x)))throw new Error("ce fichier a été bloqué par l’antivirus (virus détecté). Seul un administrateur peut le supprimer.");const {data,error}=await gsb().functions.invoke("ged-r2",{body:Object.assign({action,ssec:1},o)});
   if(error){let m=error.message||"service indisponible";try{const j=await error.context.json();if(j&&j.erreur)m=j.erreur}catch(e){}throw new Error(m)}
   if(data&&data.erreur)throw new Error(data.erreur);return data}
 /* lecture d'une réponse avec pourcentage (onp(pc,octets,total)) */
@@ -982,6 +1000,11 @@ function gOffer(blob,fn,titre){
    chargés depuis le même dossier vérifié (wasmUrl, iccUrl). */
 const PJ="https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/",PJS="sha384-8Nzt4NtLKsO5Ksqwrdc+JzLh0297H8590bi0lcBPKcMRxReio/DNZsRsiBMZydqe",PJW="sha384-h2OX4gf3I6e1sZFfB/7wpAKzqaygzUba1e7GWT5x1gZqWrNDRIrSERQHlEFPSfu+";let _pj=null;
 const gMob=()=>matchMedia("(pointer:coarse)").matches||/iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
+/* 5.08 : un seul moteur de lecture PDF (« worker ») pour toute la session, préparé dès l'affichage de la GED :
+   les ouvertures suivantes n'ont plus à relire les 1,3 Mo du moteur. Il n'est pas détruit à la fermeture d'un document. */
+let _pw=null;function gPdfWk(L){try{if(!_pw||_pw.destroyed)_pw=new L.PDFWorker({name:"nita-pdf"})}catch(e){_pw=null}return _pw||undefined}
+const gEco=()=>{const c=navigator.connection||{};return !!c.saveData||/(^|-)2g/.test(c.effectiveType||"")};
+let _pwPre=0;function gPdfPrechauffe(){if(_pwPre++||gEco())return;const go=()=>gPdfLib().then(L=>{const w=gPdfWk(L);return w&&w.promise}).catch(()=>{_pwPre=0});(window.requestIdleCallback||(f=>setTimeout(f,1200)))(go,{timeout:4000})}
 function gPdfLib(){
   return _pj=_pj||new Promise((ok,ko)=>{if(window.pdfjsLib)return ok(window.pdfjsLib);const s=document.createElement("script");s.type="module";s.src=PJ+"legacy/build/pdf.min.mjs";s.integrity=PJS;s.crossOrigin="anonymous";s.referrerPolicy="no-referrer";s.onload=()=>window.pdfjsLib?ok(window.pdfjsLib):ko(new Error("lecteur PDF indisponible"));s.onerror=()=>ko(new Error("lecteur PDF indisponible : vérifiez la connexion"));document.head.appendChild(s)})
   .then(async L=>{if(!L.GlobalWorkerOptions.workerSrc){const r=await fetch(PJ+"legacy/build/pdf.worker.min.mjs",{integrity:PJW,mode:"cors",credentials:"omit",referrerPolicy:"no-referrer"});if(!r.ok)throw new Error("lecteur PDF indisponible");L.GlobalWorkerOptions.workerSrc=URL.createObjectURL(new Blob([await r.text()],{type:"text/javascript"}))}return L})
@@ -1000,7 +1023,7 @@ async function gRangeDoc(L,f,url,onp,usage,h,ctl){h=h||{};
   const fetchR=async(a,b,tk)=>{await slot(tk||{hi:true});try{if(mort)throw new Error("fermé");for(let i=0;;i++){try{const r=await fetch(url,{headers:Object.assign({Range:`bytes=${a}-${b-1}`},h),cache:"no-store"});
       if(r.status===206)return new Uint8Array(await r.arrayBuffer());
       if(r.status===200)return new Uint8Array(await r.arrayBuffer()).subarray(a,b);
-      if((r.status===403||r.status===400)&&!neuf){neuf=true;const d=await gR2("lien",{chemin:f.chemin,lecture:true,usage:usage||"consultation"});url=d.url;h=d.entetes||{};continue}
+      if((r.status===403||r.status===400)&&!neuf){neuf=true;gLienOubli(f.chemin);const d=await gR2("lien",{chemin:f.chemin,lecture:true,usage:usage||"consultation"});url=d.url;h=d.entetes||{};continue}
       throw new Error("lecture refusée ("+r.status+")")}catch(e){if(i>=3)throw e;await new Promise(z=>setTimeout(z,600*(i+1)))}}}finally{libre()}};
   const tr=new L.PDFDataRangeTransport(T,null);
   // morceaux c0..c1-1 lus en une requête et transmis au lecteur
@@ -1035,7 +1058,7 @@ async function gRangeDoc(L,f,url,onp,usage,h,ctl){h=h||{};
     kids=[...km[1].matchAll(/(\d+)\s+\d+\s+R/g)].map(x=>off[+x[1]]).filter(x=>x!==undefined).slice(0,5000);
     for(const o of kids)want(o,Math.min(T,o+2048)).catch(()=>{});
   }catch(e){}})();
-  return L.getDocument({range:tr,length:T,rangeChunkSize:C,disableAutoFetch:true,disableStream:true,isEvalSupported:false,enableXfa:false,standardFontDataUrl:PJ+"standard_fonts/",cMapUrl:PJ+"cmaps/",cMapPacked:true,wasmUrl:PJ+"wasm/",iccUrl:PJ+"iccs/"}).promise;
+  return L.getDocument({range:tr,length:T,rangeChunkSize:C,disableAutoFetch:true,disableStream:true,worker:gPdfWk(L),isEvalSupported:false,enableXfa:false,standardFontDataUrl:PJ+"standard_fonts/",cMapUrl:PJ+"cmaps/",cMapPacked:true,wasmUrl:PJ+"wasm/",iccUrl:PJ+"iccs/"}).promise;
 }
 async function gPdfView(el,src){
   if(!el)return;const en=!(src instanceof Blob);
@@ -1050,7 +1073,7 @@ async function gPdfView(el,src){
       if(pc>=100){fini=true;majP(100,n,T,"Document entièrement chargé ("+gsz(T)+")");const p=el.querySelector("#gpv_p");if(p)setTimeout(()=>{p.hidden=true},1500);const nb=el.querySelector("#gpv_nav");if(nb)nb.hidden=false;return}
       majP(pc,n,T,aLaDemande&&pret?`Pages chargées à la demande · ${gsz(n)} lus sur ${gsz(T)}`:null)};
     if(en)majP(0,0,+src.f.taille||0);
-    const doc=en?await gRangeDoc(L,src.f,src.url,onp,undefined,src.h,ctl):await L.getDocument({data:new Uint8Array(await src.arrayBuffer()),isEvalSupported:false,enableXfa:false,standardFontDataUrl:PJ+"standard_fonts/",cMapUrl:PJ+"cmaps/",cMapPacked:true,wasmUrl:PJ+"wasm/",iccUrl:PJ+"iccs/"}).promise;
+    const doc=en?await gRangeDoc(L,src.f,src.url,onp,undefined,src.h,ctl):await L.getDocument({data:new Uint8Array(await src.arrayBuffer()),worker:gPdfWk(L),isEvalSupported:false,enableXfa:false,standardFontDataUrl:PJ+"standard_fonts/",cMapUrl:PJ+"cmaps/",cMapPacked:true,wasmUrl:PJ+"wasm/",iccUrl:PJ+"iccs/"}).promise;
     const dl=el.closest("dialog");if(dl)dl.addEventListener("close",()=>{try{ctl.stop&&ctl.stop()}catch(e){}try{doc.destroy()}catch(e){}},{once:true});
     const bar=el.querySelector(".gpvb"),nbp=el.querySelector("#gpv_nb");if(nbp)nbp.textContent=doc.numPages+" page"+(doc.numPages>1?"s":"");
     if(!en){const p=el.querySelector("#gpv_p"),t=el.querySelector("#gpv_net");if(p)p.hidden=true;if(t)t.textContent=""}
@@ -1093,7 +1116,7 @@ async function gPdfABuild(f,prog){
     const bm=await createImageBitmap(blob),c=document.createElement("canvas");c.width=bm.width;c.height=bm.height;const x=c.getContext("2d",{alpha:false});x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);x.drawImage(bm,0,0);
     const sc=Math.min(595.28/c.width,841.89/c.height,72/150);await add(await gcv2jpg(c),c.width*sc,c.height*sc);
   }else{
-    const L=await gPdfLib(),doc=await L.getDocument({data:new Uint8Array(await blob.arrayBuffer()),isEvalSupported:false,enableXfa:false,standardFontDataUrl:PJ+"standard_fonts/",cMapUrl:PJ+"cmaps/",cMapPacked:true,wasmUrl:PJ+"wasm/",iccUrl:PJ+"iccs/"}).promise;
+    const L=await gPdfLib(),doc=await L.getDocument({data:new Uint8Array(await blob.arrayBuffer()),worker:gPdfWk(L),isEvalSupported:false,enableXfa:false,standardFontDataUrl:PJ+"standard_fonts/",cMapUrl:PJ+"cmaps/",cMapPacked:true,wasmUrl:PJ+"wasm/",iccUrl:PJ+"iccs/"}).promise;
     if(doc.numPages>500)throw new Error("Document trop long pour une conversion sur l’appareil (500 pages maximum).");
     for(let i=1;i<=doc.numPages;i++){if(prog)prog(i,doc.numPages);const pg=await doc.getPage(i),v0=pg.getViewport({scale:1}),v=pg.getViewport({scale:200/72}),c=document.createElement("canvas");
       c.width=Math.ceil(v.width);c.height=Math.ceil(v.height);const x=c.getContext("2d",{alpha:false});x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);
@@ -1195,22 +1218,22 @@ async function gedHist(fid){
   if($("#g_hist")){$("#g_hist").innerHTML=`<h3 style="margin-top:10px">Historique du document</h3><table style="width:100%">${h}</table>`;$("#g_hist").scrollIntoView({behavior:"smooth",block:"start"})}
 }
 async function gedAct(g,id){
-  const sb=gsb(),f=id?gfile(id):null,upd=async(p,msg)=>{await gq(sb.from("ged_fichiers").update(p).eq("id",id));gClose();toast(msg);await gAfter()};
+  const sb=gsb(),f=id?gfile(id):null,upd=async(p,msg,ann)=>{const r=await gq(sb.from("ged_fichiers").update(p).eq("id",id).select(GCOLS));(r||[]).forEach(gRemplace);gClose();if(ann)toastAct(msg,"Annuler",()=>gedAct(ann,id).catch(e=>toast("Annulation impossible : "+(e.message||e))));else toast(msg);if(navigator.vibrate&&gTel())try{navigator.vibrate(12)}catch(e){}return gAfterVite()};
   if(g==="view"){G.view=id;if(id==="recent"){G.RC=null;G.FV=null}const ae=document.activeElement;if(ae&&ae.blur&&/^(INPUT|SELECT|TEXTAREA)$/.test(ae.tagName))ae.blur();return render()}
   if(g==="goto"){const f=gfile(id);if(!f)return;G.view="docs";await gedAct("srv",f.service_id);G.dos=f.dossier||null;return render()}
   if(g==="zip")return gedZip();
   if(g==="fav")return gedFav(id);
   if(g==="srv"){if(id===G.srv&&G.view==="docs")return;{const ae=document.activeElement;if(ae&&ae.id==="gq")ae.blur()}G.srv=id;G.dos=null;G.q="";G.typ="";G.vue="actif";G.lim=150;G.view="docs";const c=G.cache[id];
-    if(c){gUse();render();if(Date.now()-c.t>60000)gedSrvLoad(id).then(()=>{if(G.srv===id&&tab==="ged"&&!$("#dlg").open){gUse();render()}},()=>{});return}
+    if(c){gUse();renderNow();gGlisse("f");if(Date.now()-c.t>60000)gedSrvLoad(id).then(()=>{if(G.srv===id&&tab==="ged"&&!$("#dlg").open){gUse();render()}},()=>{});return}
     G.sload=true;render();try{await gedSrvLoad(id)}finally{G.sload=false}gUse();return render()}
-  if(g==="dos"){G.dos=id||null;G.q="";G.typ="";G.lim=150;return render()}
+  if(g==="dos"){const av=G.dos,dn=id?G.D.find(x=>x.id===id):null,sens=dn&&dn.parent===(av||null)?"f":"b";G.dos=id||null;G.q="";G.typ="";G.lim=150;renderNow();return gGlisse(sens)}
   if(g==="more"){G.lim+=300;return render()}
   if(g==="vue"){G.vue=G.vue==="corbeille"?"actif":"corbeille";G.lim=150;return render()}
   if(g==="refresh"){G.ready=false;G.cache={};G.an=null;G.R.data=null;return render()}
-  if(g==="newdos"){const n=(await askText("Nom du nouveau dossier","")||"").trim();if(!n)return;await gq(sb.from("ged_dossiers").insert({service_id:G.srv,parent:G.dos,nom:n}));toast("Dossier créé.");return gAfter()}
-  if(g==="rendos"){const d=G.D.find(x=>x.id===G.dos);if(!d)return;const n=(await askText("Nouveau nom du dossier",d.nom)||"").trim();if(!n||n===d.nom)return;await gq(sb.from("ged_dossiers").update({nom:n}).eq("id",d.id));toast("Dossier renommé.");return gAfter()}
+  if(g==="newdos"){const n=(await askText("Nom du nouveau dossier","")||"").trim();if(!n)return;const r=await gq(sb.from("ged_dossiers").insert({service_id:G.srv,parent:G.dos,nom:n}).select());if(r&&r[0]&&!G.D.some(x=>x.id===r[0].id)){G.D.push(r[0]);G.D.sort((a,b)=>ocmp(a.nom,b.nom))}toast("Dossier créé.");return gAfterVite()}
+  if(g==="rendos"){const d=G.D.find(x=>x.id===G.dos);if(!d)return;const n=(await askText("Nouveau nom du dossier",d.nom)||"").trim();if(!n||n===d.nom)return;await gq(sb.from("ged_dossiers").update({nom:n}).eq("id",d.id));d.nom=n;G.D.sort((a,b)=>ocmp(a.nom,b.nom));toast("Dossier renommé.");return gAfterVite()}
   if(g==="deldos"){const d=G.D.find(x=>x.id===G.dos);if(!d)return;if(G.D.some(x=>x.parent===d.id)||G.F.some(x=>x.dossier===d.id))return toast("Suppression impossible : le dossier contient encore des documents (y compris en corbeille ou en anciennes versions) ou des sous-dossiers.");
-    if(!await ask("Supprimer le dossier « "+d.nom+" » ?","Supprimer"))return;await gq(sb.from("ged_dossiers").delete().eq("id",d.id));G.dos=d.parent||null;toast("Dossier supprimé.");return gAfter()}
+    if(!await ask("Supprimer le dossier « "+d.nom+" » ?","Supprimer"))return;await gq(sb.from("ged_dossiers").delete().eq("id",d.id));{const c=G.cache[G.srv];if(c)c.D=c.D.filter(x=>x.id!==d.id)}G.dos=d.parent||null;toast("Dossier supprimé.");return gAfterVite()}
   if(g==="depot")return gedDepotDlg(null);
   if(g==="depotdir")return gedDepotDlg(null,true);
   if(g==="ver"&&f)return gedDepotDlg(f);
@@ -1254,14 +1277,15 @@ async function gedAct(g,id){
   if(g==="edit-go"){const nom=$("#g_nom").value.replace(GBIDI,"").replace(/[\/\\]+/g,"-").trim(),an=+$("#g_an").value||null;if(!nom)return toast("Le nom est obligatoire.");if(an&&(an<1900||an>2100))return toast("Année invalide.");
     if(gext(nom)!==gext(f.nom))return toast("L’extension du fichier ne peut pas changer (."+gext(f.nom)+").");
     return upd({nom,description:$("#g_desc").value.trim(),annee:an,cat:$("#g_cat").value,dossier:$("#g_dos").value||null,confidentiel:$("#g_conf").checked},"Fiche enregistrée.")}
-  if(g==="trash"){if(!await ask("Mettre « "+f.nom+" » à la corbeille ? Il pourra être restauré.","Corbeille"))return;return upd({statut:"corbeille"},"Document mis à la corbeille.")}
-  if(g==="restore")return upd({statut:"actif"},"Document restauré.");
+  if(g==="trash"){if(!await ask("Mettre « "+f.nom+" » à la corbeille ? Il pourra être restauré.","Corbeille"))return;return upd({statut:"corbeille"},"Document mis à la corbeille.","restore")}
+  if(g==="restore")return upd({statut:"actif"},"Document restauré.",f&&f.statut==="corbeille"?"trash-ok":null);
+  if(g==="trash-ok")return upd({statut:"corbeille"},"Document remis à la corbeille.");
   if(g==="arch"){if(!f.cat)return toast("Indiquez d’abord la catégorie de conservation (Modifier la fiche).");if(!await ask("Classer « "+f.nom+" » comme archive ? Le service ne pourra plus le modifier ni le supprimer.","Archiver"))return;await upd({statut:"archive"},"Document classé comme archive.");const k=gkind(f);if(k==="PDF"||k==="IMG")gPdfAMake(f,true).then(ok=>{if(ok)toast("Copie de conservation PDF/A créée.")});return}
   if(g==="unarch"){if(!await ask("Retirer « "+f.nom+" » des archives ?","Confirmer"))return;return upd({statut:"actif"},"Document retiré des archives.")}
   if(g==="gel")return upd({gel:!f.gel},f.gel?"Gel levé.":"Document gelé : aucune suppression possible.");
   if(g==="purge"){if(!await ask("Supprimer définitivement « "+f.nom+" » (v"+f.version+") ? Cette action est irréversible et reste inscrite au journal.","Supprimer définitivement"))return;
     /* 4.96 : suppression faite par le serveur (fiche, fichier du stockage et copie de secours, avec reprise) ; un reste éventuel est signalé */
-    const r=await gR2("purger",{fichier_id:id});toast(r&&r.stockage===false?"Document supprimé de la GED. Le fichier sera effacé du stockage lors du nettoyage de cette nuit.":"Document supprimé définitivement.");return gAfter()}
+    if(f)gLienOubli(f.chemin);const r=await gR2("purger",{fichier_id:id});toast(r&&r.stockage===false?"Document supprimé de la GED. Le fichier sera effacé du stockage lors du nettoyage de cette nuit.":"Document supprimé définitivement.");return gAfter()}
   if(g==="pdfa_mk"){if(!f)return;const ok=await gPdfAMake(f);if(ok)gPdfAInfo(f);return}
   if(g==="pdfa_dl"){if(!f)return;try{toast("Préparation…");const d=await gR2("lien_pdfa",{fichier_id:f.id});const r=await fetch(d.url,{cache:"no-store",headers:d.entetes||{}});if(!r.ok)throw new Error("copie introuvable");return gOffer(new Blob([await r.blob()],{type:"application/pdf"}),f.nom.replace(/\.[^.]+$/,"")+" (PDF-A).pdf")}catch(e){return toast(e.message||String(e))}}
   if(g==="verif")return gVerifDlg(f);

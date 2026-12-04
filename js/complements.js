@@ -208,6 +208,21 @@ try{
       if(!P.id||!refSrv.length){if(++essais<10)setTimeout(pre,1000);return}gedLoad()}catch(e){}};
     const idle=window.requestIdleCallback||(f=>setTimeout(f,1));setTimeout(()=>idle(pre,{timeout:1500}),1500)}
 })();
+/* ---- 5.09 : sur téléphone, une fenêtre ouverte en panneau se ferme en la tirant vers le bas (depuis le haut du panneau) ----
+   Seulement si la fenêtre propose « Fermer » (un dépôt en cours, sans bouton Fermer, ne peut pas être interrompu ainsi). */
+(function(){
+  if(!("ontouchstart" in window))return;
+  let d=null,y0=0,dy=0,t0=0;
+  const btn=g=>{const b=g.querySelector('[data-a="close"]');return b&&!b.hidden&&!b.disabled&&b.offsetParent!==null?b:null};
+  document.addEventListener("touchstart",e=>{const g=e.target.closest&&e.target.closest("dialog[open]");d=null;
+    if(!g||g.classList.contains("ask")||g.classList.contains("cmdk")||!matchMedia("(max-width:599px)").matches||e.touches.length!==1||g.scrollTop>0||!btn(g))return;
+    const r=g.getBoundingClientRect();if(e.touches[0].clientY-r.top>64||e.target.closest("input,textarea,select,canvas,iframe"))return;
+    d=g;y0=e.touches[0].clientY;dy=0;t0=Date.now();d.style.transition="none"},{passive:true});
+  document.addEventListener("touchmove",e=>{if(!d)return;dy=Math.max(0,e.touches[0].clientY-y0);d.style.transform=dy?"translateY("+dy+"px)":""},{passive:true});
+  document.addEventListener("touchend",()=>{if(!d)return;const g=d;d=null;const vite=dy>40&&Date.now()-t0<250;g.style.transition="transform .18s ease-out";
+    if(dy>120||vite){g.style.transform="translateY(100%)";setTimeout(()=>{g.style.transform="";g.style.transition="";const b=btn(g);if(b)b.click();else if(g.open)g.close()},170)}
+    else{g.style.transform="";setTimeout(()=>{g.style.transition=""},200)}},{passive:true});
+})();
 /* ---- Confirmation par mot de passe avant les actions sensibles (valable 10 minutes) ---- */
 (function(){
   if(!window.PLATFORM_SB)return;

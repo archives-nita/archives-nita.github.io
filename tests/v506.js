@@ -32,7 +32,7 @@ function pdfEssai(n) {
 (async () => {
   const root = path.resolve(process.argv[2] || path.join(__dirname, '..'));
   const ged = fs.readFileSync(path.join(root, 'js/ged.js'), 'utf8'), noyau = fs.readFileSync(path.join(root, 'js/noyau.js'), 'utf8');
-  ok(/const APP_VER="[^"]*5\.06"/.test(noyau), 'version 5.06 dans js/noyau.js');
+  ok(/const APP_VER="[^"]*5\.(0[6-9]|[1-9]\d)[a-z]?"/.test(noyau), 'version 5.06 ou suivante dans js/noyau.js');
   ok(/gDlg\(`<h2>\$\{esc\(f\.nom\)\}<\/h2><div id="gpvw">\$\{gPdfAttente\(\)\}<\/div>/.test(ged), 'la fenêtre s’ouvre avant la demande du lien');
   ok(/ctl\.remplir=async\(\)=>/.test(ged) && /ctl\.tout=async\(\)=>/.test(ged), 'lecture du reste du fichier en arrière-plan, puis fichier complet');
 
