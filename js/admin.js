@@ -463,9 +463,18 @@ const CL={actif:false,t:0,val:[]};
 /* ---- Intégrité du journal : registre de preuves chaîné et scellé chaque jour (vérifié par le serveur) ---- */
 const PV={r:null,enc:false};
 /* ---- Santé du système : contrôle automatique chaque matin (sauvegarde, restauration, journal, tâches, e-mails, capacité, comptes) ---- */
-const SA={r:null,t:0,enc:"",msg:""};
+const SA={r:null,t:0,enc:"",msg:"",bu:null};
 async function saLoad(force){if(!window.PLATFORM_SB||!P.admin||!gsb())return;if(!force&&Date.now()-SA.t<60000)return;SA.t=Date.now();
-  try{const {data,error}=await gsb().rpc("sante_etat");if(error)throw error;SA.r=data||{};if(tab==="adm")render()}catch(e){}}
+  try{const [{data,error},b]=await Promise.all([gsb().rpc("sante_etat"),gsb().rpc("bulletin_etat")]);if(error)throw error;SA.r=data||{};SA.bu=(b&&b.data)||null;if(tab==="adm")render()}catch(e){}}
+/* 5.10 : bulletin technique de la semaine (santé, erreurs des utilisateurs, temps de réponse, activité), envoyé chaque lundi */
+async function saBull(){if(SA.enc)return;SA.enc="bull";SA.msg="";render();
+  try{const {data,error}=await gsb().rpc("bulletin_envoyer");if(error)throw error;SA.bu=data||SA.bu;await saLoad(true);SA.msg="Bulletin envoyé par e-mail (et sur téléphone si les notifications sont activées)."}catch(e){SA.msg="Envoi impossible : "+((e&&e.message)||e)}SA.enc="";render()}
+function saBullHTML(){const b=SA.bu;if(!b)return `<div class="mu" style="margin-top:10px"><b>Bulletin technique</b> : le premier sera envoyé lundi à 8 h 03.</div>`;
+  const nv={rouge:["🔴","point(s) à traiter"],orange:["🟠","à surveiller"],vert:["🟢","tout va bien"]}[b.niveau]||["",""],E=b.erreurs||[],Q=((b.perf||{}).requetes||[]),A=b.activite||{};
+  return `<details style="margin-top:10px"><summary><b>Bulletin technique</b> ${nv[0]} ${esc(nv[1])} <span class="mu">– ${esc(b.le||"")}</span></summary>
+  <div style="margin-top:6px"><b>Erreurs rencontrées par les utilisateurs (7 jours)</b>${E.length?`<ul style="margin:4px 0 0 18px">${E.map(x=>`<li>${esc(String(x.nb))} fois (${esc(String(x.personnes))} pers.) : ${esc(x.message)} <span class="mu">${esc(x.ecran||"")}</span></li>`).join("")}</ul>`:`<div class="mu">Aucune erreur inattendue.</div>`}</div>
+  <div style="margin-top:6px"><b>Temps de réponse du serveur</b>${Q.length?`<ul style="margin:4px 0 0 18px">${Q.map(q=>`<li>${esc(q.nom)} : ${esc(String(q.appels))} appels, ${esc(String(q.moy_ms))} ms en moyenne${q.moy_ms>500&&q.appels>=10&&!q.outil?" ⚠":""}</li>`).join("")}</ul>`:`<div class="mu">Mesure disponible la semaine prochaine.</div>`}</div>
+  <div style="margin-top:6px"><b>Activité de la semaine</b><div class="mu">${esc(String(A.comptes_actifs??"–"))} compte(s) connecté(s) · ${esc(String(A.fiches_modifiees??"–"))} fiche(s) modifiée(s) · GED : ${esc(String(A.depots_ged??"–"))} dépôt(s), ${esc(String(A.consultations_ged??"–"))} consultation(s) · base ${esc(String(A.base_mo??"–"))} Mo / 500</div></div></details>`}
 async function saCtrl(){if(SA.enc)return;SA.enc="ctrl";SA.msg="";render();
   try{const {error}=await gsb().rpc("sante_controle",{p_notifier:false});if(error)throw error;await saLoad(true);SA.msg="Contrôle effectué."}catch(e){SA.msg="Contrôle impossible : "+((e&&e.message)||e)}SA.enc="";render()}
 async function saRest(){if(SA.enc)return;SA.enc="rest";SA.msg="Relecture de la dernière sauvegarde en cours (jusqu’à 2 minutes)…";render();
@@ -670,11 +679,12 @@ function saHTML(){
   const tete=!s?`<div class="mu">Le contrôle automatique s’exécute chaque matin à 7 h 43. Lancez-le maintenant pour voir l’état de l’application.</div>`
     :s.alertes?`<div><b style="color:var(--er)">⚠ ${s.alertes} point(s) à vérifier</b> <span class="mu">– contrôle du ${esc(s.le||"")}</span></div>`
     :`<div><b style="color:var(--ok)">✔ Tout fonctionne normalement</b> <span class="mu">– contrôle du ${esc(s.le||"")}</span></div>`;
-  return `<h2 style="margin-top:16px">Santé du système</h2><div class="card"><div class="top stk"><span><b>Supervision</b></span><span class="acts" style="margin:0"><button class="sm" data-a="sactrl"${SA.enc?" disabled":""}>${SA.enc==="ctrl"?"Contrôle…":"Contrôler maintenant"}</button><button class="sm" data-a="sarest"${SA.enc?" disabled":""}>${SA.enc==="rest"?"Test en cours…":"Tester la restauration"}</button><button class="sm" data-a="saveille"${SA.enc?" disabled":""}>${SA.enc==="veille"?"Vérification…":"Vérifier les failles"}</button></span></div>${tete}
+  return `<h2 style="margin-top:16px">Santé du système</h2><div class="card"><div class="top stk"><span><b>Supervision</b></span><span class="acts" style="margin:0"><button class="sm" data-a="sactrl"${SA.enc?" disabled":""}>${SA.enc==="ctrl"?"Contrôle…":"Contrôler maintenant"}</button><button class="sm" data-a="sarest"${SA.enc?" disabled":""}>${SA.enc==="rest"?"Test en cours…":"Tester la restauration"}</button><button class="sm" data-a="saveille"${SA.enc?" disabled":""}>${SA.enc==="veille"?"Vérification…":"Vérifier les failles"}</button><button class="sm" data-a="sabull"${SA.enc?" disabled":""}>${SA.enc==="bull"?"Envoi…":"Envoyer le bulletin"}</button></span></div>${tete}
   ${pts.map(x=>`<div style="margin-top:6px">${ic[x.etat]||""} <b>${esc(x.n)}</b><div class="mu">${esc(x.detail||"")}</div></div>`).join("")}
   ${SA.msg?`<div class="mu" style="margin-top:8px">${esc(SA.msg)}</div>`:""}
+  ${saBullHTML()}
   ${SA.vei&&(SA.vei.failles||[]).length?`<div class="tb" style="margin-top:8px"><table><thead><tr><th>Bibliothèque</th><th>Faille</th><th>Gravité</th><th>Corrigée en</th></tr></thead><tbody>${SA.vei.failles.map(f=>`<tr><td>${esc(f.paquet)} ${esc(f.version)}</td><td>${esc(f.cve||f.id)}<div class="mu">${esc(f.resume||"")}</div></td><td>${esc(f.gravite||"–")}</td><td>${esc(f.corrige||"version hors npm")}</td></tr>`).join("")}</tbody></table></div>`:""}
-  <div class="mu" style="margin-top:8px">En cas de problème, un e-mail est envoyé chaque matin aux administrateurs. Le test de restauration relit automatiquement la dernière sauvegarde chaque dimanche. Chaque lundi, la veille des failles vérifie les versions des bibliothèques publiées dans la base publique OSV ; une nouvelle faille déclenche un e-mail et une notification. L’application n’est jamais modifiée automatiquement.</div></div>`}
+  <div class="mu" style="margin-top:8px">En cas de problème, un e-mail est envoyé chaque matin aux administrateurs. Le test de restauration relit automatiquement la dernière sauvegarde chaque dimanche. Chaque lundi, la veille des failles vérifie les versions des bibliothèques publiées dans la base publique OSV ; une nouvelle faille déclenche un e-mail et une notification. Chaque lundi à 8 h 03, le bulletin technique récapitule la santé, les erreurs rencontrées par les utilisateurs, les temps de réponse et l’activité de la semaine. L’application n’est jamais modifiée automatiquement.</div></div>`}
 /* hygiène des comptes : indications sur les fiches des membres */
 const PERSO=/@(gmail|yahoo|hotmail|outlook|live|icloud)\.[a-z.]+$/i;
 function cptAlerte(an){if(!an||!an.email)return "";const t=[];

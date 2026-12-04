@@ -733,7 +733,7 @@ const nextNum=(p,a)=>{const y=new Date().getFullYear(),re=new RegExp("^"+p+"-"+y
 async function freeNum(c,p,a){let n=nextNum(p,a);for(let i=0;i<50;i++){const s=await db.doc(c+"/"+hid(n)).get();if(!s||!s.exists)return n;n=n.replace(/\d+$/,k=>String(+k+1).padStart(3,"0"))}return n}
 const fmt=d=>d?esc(String(d).split("-").reverse().join("/")):"–";
 const TYPES=["Chrono","Carton","Chemise","Volume relié"],MODES=["Consultation sur place","Prêt interne","Remise au service"];
-const APP_VER="4 déc. 2026 – GED plus rapide et plus moderne : liens gardés, actions sans attente, lecteur PDF préparé, gestes 5.09";
+const APP_VER="4 déc. 2026 – bulletin technique du lundi : erreurs des utilisateurs, temps de réponse, santé 5.10";
 document.addEventListener("wheel",e=>{const n=e.target.closest&&e.target.closest(".secnav,.gtabs");if(!n||n.scrollWidth<=n.clientWidth+1||Math.abs(e.deltaX)>Math.abs(e.deltaY))return;n.scrollLeft+=e.deltaY;e.preventDefault()},{passive:false});
 let db=null,docs=[],prets=[],membres=[],destr=[],demandes=[],lots=[],versements=[],controles=[],user=null,P={id:null,name:"",email:"",owner:false,admin:false,write:true},tab="dash",f={q:"",dir:"",an:"",typ:"",s:"",st:""};
 try{const o=new URLSearchParams(location.search).get("ouvrir");if(["dash","team","adm","pret","inv"].includes(o)){tab=o;history.replaceState(null,"",location.pathname+location.hash)}}catch(e){}
@@ -963,8 +963,13 @@ function pgMaj(k,haut){const f=PGR[k.split(":")[0]];if(f)f();else render();
 document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("button[data-pgk]");if(!b||b.disabled)return;e.preventDefault();const k=b.dataset.pgk,s=PG[k];if(!s)return;s.p+=b.dataset.pgv==="next"?1:-1;pgMaj(k,true)});
 document.addEventListener("change",e=>{const t=e.target;if(!t.matches||!t.matches("select[data-pgk]"))return;const k=t.dataset.pgk,s=PG[k];if(!s)return;s.n=+t.value||50;s.p=0;pgMaj(k,true)});
 /* ---- 4.74 : erreurs inattendues : message discret, signalement en un geste au Service Archivage ---- */
-(function(){let vu=0,env=0;const IGN=/ResizeObserver|Script error|AbortError|TimeoutError|NetworkError|Failed to fetch|Load failed|cancel|NotAllowedError|play\(\)|JWT|session/i;
-  function montrer(msg,pile){const t=Date.now();if(t-vu<60000||document.getElementById("errbx"))return;vu=t;
+(function(){let vu=0,env=0,nt=0;const NT={};
+  /* 5.10 : chaque erreur inattendue est aussi notée discrètement pour le bulletin technique du lundi (5 fois au plus par message, 20 par session) */
+  function noter(msg,pile){try{if(!window.PLATFORM_SB||typeof gsb!=="function"||!gsb()||nt>=20)return;const k=msg.slice(0,120);NT[k]=(NT[k]||0)+1;if(NT[k]>5)return;nt++;
+    const ecran=((typeof tab!=="undefined"?tab:"")+" · v"+APP_VER.split(" ").pop()+" · "+((navigator.userAgent.match(/iPhone|iPad|Android|Windows|Mac OS X|Linux/)||[""])[0])).slice(0,80);
+    gsb().rpc("erreur_noter",{p_message:msg.slice(0,300),p_pile:(pile||"").slice(0,800),p_ecran:ecran,p_version:APP_VER.split(" ").pop()}).then(()=>{},()=>{})}catch(e){}}
+  const IGN=/ResizeObserver|Script error|AbortError|TimeoutError|NetworkError|Failed to fetch|Load failed|cancel|NotAllowedError|play\(\)|JWT|session/i;
+  function montrer(msg,pile){noter(msg,pile);const t=Date.now();if(t-vu<60000||document.getElementById("errbx"))return;vu=t;
     const b=document.createElement("div");b.id="errbx";b.setAttribute("role","alert");
     b.innerHTML=`<div><b>Un problème est survenu</b><div class="mu">L’action n’a peut-être pas abouti : vous pouvez réessayer${window.PLATFORM_SB?", et signaler le problème pour qu’il soit corrigé":""}.</div></div><div class="eb-a">${window.PLATFORM_SB?'<button class="sm pri" type="button" data-k="sig">Signaler</button>':""}<button class="sm" type="button" data-k="no">Fermer</button></div>`;
     document.body.appendChild(b);const fermer=()=>b.remove();b.querySelector('[data-k="no"]').onclick=fermer;setTimeout(fermer,20000);
