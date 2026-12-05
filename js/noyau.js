@@ -143,10 +143,37 @@ try{
     location.reload();
   }
   window.fastOut=fastOut;
+  /* 5.11 : écran « Vérifier un document » (QR code des documents imprimés) ; accessible sans compte */
+  function verifView(code0){
+    return new Promise(res=>{
+      const o=overlay(`<h2 style="margin:4px 0 6px;color:var(--pr,#2B3A8C)">Vérifier un document</h2><p class="mu" style="margin:0 0 10px">Contrôle de l’authenticité d’un document imprimé ou d’un PDF émis par le Service Archivage de NITA SA.</p>
+        <label for="vf_code">Code d’authenticité</label><input id="vf_code" autocomplete="off" autocapitalize="characters" placeholder="XXXX-XXXX-XXXX-XXXX" value="${esc2(code0)}">
+        <label for="vf_pdf">Comparer avec le fichier PDF (facultatif)</label><input id="vf_pdf" type="file" accept="application/pdf,.pdf">
+        <div class="acts"><button class="pri" id="vf_go">Vérifier</button></div><div id="vf_res" aria-live="polite" style="margin-top:8px"></div>
+        <div class="acts"><button id="vf_app">Continuer vers l’application</button></div>`);
+      const R=o.querySelector("#vf_res"),fin=()=>{try{history.replaceState(null,"",location.pathname+location.hash)}catch(e){}const x=$$("#sbauth");if(x)x.remove();res()};
+      const go=async()=>{const c=(o.querySelector("#vf_code").value||"").trim(),fi=(o.querySelector("#vf_pdf").files||[])[0];if(!c){R.innerHTML='<div class="mu">Saisissez le code imprimé sous le QR code.</div>';return}
+        R.innerHTML='<div class="mu">Vérification…</div>';let sha=null;
+        try{if(fi)sha=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",await fi.arrayBuffer())),b=>b.toString(16).padStart(2,"0")).join("");
+          const {data:d,error}=await sb.rpc("verifier_document",{p_code:c,p_sha256:sha});if(error)throw error;
+          if(d&&d.erreur){R.innerHTML=`<div class="em-note">${esc2(d.erreur)}</div>`;return}
+          if(!d||!d.trouve){R.innerHTML='<div style="border-left:4px solid #b3261e;padding:8px 10px;background:rgba(179,38,30,.08)"><b style="color:#b3261e">✗ Code inconnu</b><div class="mu">Aucun document n’a été émis avec ce code. Vérifiez la saisie ; si le code est correct, le document n’est pas authentique.</div></div>';return}
+          const ok=!d.revoque&&d.fichier_identique!==false,col=ok?"#1e7a3c":"#b3261e",kv=Object.entries(d.resume||{}).map(([k,v])=>`<div><span class="mu">${esc2(k)} :</span> ${esc2(v)}</div>`).join("");
+          R.innerHTML=`<div style="border-left:4px solid ${col};padding:8px 10px;background:${ok?"rgba(30,122,60,.08)":"rgba(179,38,30,.08)"}"><b style="color:${col}">${d.revoque?"✗ Document annulé":d.fichier_identique===false?"✗ Le fichier ne correspond pas":"✓ Document authentique"}</b>
+            ${d.revoque?`<div>Annulé le ${esc2(d.revoque_le||"")}${d.revoque_motif?" : "+esc2(d.revoque_motif):""}.</div>`:""}
+            ${d.fichier_identique===true?"<div>Le fichier PDF fourni est identique, à l’octet près, à celui émis.</div>":d.fichier_identique===false?"<div>Le fichier PDF fourni a été modifié ou n’est pas celui émis avec ce code.</div>":""}
+            <div style="margin-top:6px"><b>${esc2(d.titre)}</b>${d.ref?" · "+esc2(d.ref):""}</div><div class="mu">${esc2(d.type)} · émis le ${esc2(d.emis_le)} par ${esc2(d.emis_par)}${d.pages?" · "+d.pages+" page(s)":""}</div>${kv?`<div style="margin-top:6px;font-size:13px">${kv}</div>`:""}
+            <div class="mu" style="margin-top:6px;font-size:12px">Comparez ces informations avec le document en votre possession. Code ${esc2(d.code)}.</div></div>`}
+        catch(e){R.innerHTML=`<div class="em-note">Vérification impossible pour le moment : ${esc2((e&&e.message)||String(e))}</div>`}};
+      o.querySelector("#vf_go").onclick=go;o.querySelector("#vf_app").onclick=fin;o.querySelector("#vf_code").addEventListener("keydown",e=>{if(e.key==="Enter")go()});
+      if(code0)go();
+    });
+  }
   function loginView(msg){
     return new Promise(res=>{
       const o=overlay(`<label for="sb_em">Adresse e-mail</label><input id="sb_em" type="email" autocomplete="username" inputmode="email"><label for="sb_pw">Mot de passe</label><input id="sb_pw" type="password" autocomplete="current-password"><div id="sb_msg" class="mu" style="color:var(--er,#b3261e);min-height:20px;margin:8px 0">${esc(msg||"")}</div><div class="acts"><button class="pri" id="sb_go">Se connecter</button></div>${PK_OK()?`<div class="pkor"><span>ou</span></div><button id="sb_pk" class="pkb" type="button"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" d="M12 11v3m-4.5-5.5A6 6 0 0 1 18 12c0 2.5-.4 4.6-1.2 6.4M6 12a6 6 0 0 0 .2 1.6M9 12a3 3 0 0 1 6 0c0 3-.6 5.6-1.8 7.8M9 14.8c-.2 1.9-.8 3.6-1.8 5M4.8 7.8A9 9 0 0 1 21 12"/></svg> Face ID / empreinte</button>`:""}<p style="margin:14px 0 0"><a href="#" id="sb_forgot" style="color:var(--ac,#25348A)">Mot de passe oublié ?</a></p>${typeof appInstallee==="function"&&appInstallee()?"":`<p style="margin:10px 0 0"><a href="#" id="sb_inst" class="sbinst"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-3px;margin-right:6px"><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M12 18h.01M12 7v6m-2.5-2.5L12 13l2.5-2.5"/></svg>Télécharger l’application</a></p>`}<p style="margin:10px 0 0;padding-top:10px;border-top:1px solid var(--bd,#e3e6f0)">Pas encore de compte ? <a href="#" id="sb_insc" style="color:var(--ac,#25348A);font-weight:600">Demander un accès</a></p>`);
       const msgEl=o.querySelector("#sb_msg");
+      try{const v=document.createElement("div");v.style.cssText="text-align:center;margin-top:14px;font-size:13px";v.innerHTML='<a href="./?verifier=" style="color:var(--mu,#5b6178)">Vérifier l’authenticité d’un document</a>';(o.firstElementChild||o).appendChild(v)}catch(x){}
       try{sb.rpc("maintenance_etat").then(({data:e})=>{if(!e||!e.actif)return;const d=document.createElement("div");d.className="em-note";d.style.margin="0 0 12px";d.innerHTML="<b>Maintenance en cours</b>"+(e.fin?" jusqu’à "+esc2(maintFin(e)):"")+" : seuls les administrateurs peuvent se connecter."+(e.message?"<br>"+esc2(e.message):"");const f=o.querySelector('label[for="sb_em"]');if(f)f.parentNode.insertBefore(d,f)},()=>{})}catch(x){}
       const go=async()=>{
         const email=o.querySelector("#sb_em").value.trim(),password=o.querySelector("#sb_pw").value;
@@ -663,6 +690,8 @@ try{
     window.GEDSB=()=>sb;window.SBME=()=>ME;
     sb.auth.onAuthStateChange(ev=>{if(ev==="SIGNED_IN")try{sessionStorage.removeItem("nita_exp")}catch(e){}if(ev==="SIGNED_IN"&&window.verMaj)window.verMaj("connexion");if(ev==="PASSWORD_RECOVERY")newPwdView();if(ev==="SIGNED_OUT"&&ME)location.reload()});
     if(window.__nitaExp&&window.localWipe)try{window.localWipe()}catch(e){}
+    /* 5.11 : vérification publique d'un document imprimé (QR code), avant toute connexion */
+    try{const vq=new URLSearchParams(location.search);if(vq.has("verifier"))await verifView(vq.get("verifier")||"")}catch(e){}
     let {data:{session}}=await sb.auth.getSession();
     if(location.hash.includes("type=recovery")){return}   // l'écran de nouveau mot de passe est géré par l'évènement ci-dessus
     if(session){let t=0;try{t=+localStorage.getItem(IDLE_KEY)||0}catch(e){}
@@ -733,7 +762,7 @@ const nextNum=(p,a)=>{const y=new Date().getFullYear(),re=new RegExp("^"+p+"-"+y
 async function freeNum(c,p,a){let n=nextNum(p,a);for(let i=0;i<50;i++){const s=await db.doc(c+"/"+hid(n)).get();if(!s||!s.exists)return n;n=n.replace(/\d+$/,k=>String(+k+1).padStart(3,"0"))}return n}
 const fmt=d=>d?esc(String(d).split("-").reverse().join("/")):"–";
 const TYPES=["Chrono","Carton","Chemise","Volume relié"],MODES=["Consultation sur place","Prêt interne","Remise au service"];
-const APP_VER="4 déc. 2026 – bulletin technique du lundi : erreurs des utilisateurs, temps de réponse, santé 5.10";
+const APP_VER="5 déc. 2026 – QR d’authenticité sur les documents imprimés, numérisation au téléphone dans la GED, liste d’un emplacement ouverte à l’écran 5.11";
 document.addEventListener("wheel",e=>{const n=e.target.closest&&e.target.closest(".secnav,.gtabs");if(!n||n.scrollWidth<=n.clientWidth+1||Math.abs(e.deltaX)>Math.abs(e.deltaY))return;n.scrollLeft+=e.deltaY;e.preventDefault()},{passive:false});
 let db=null,docs=[],prets=[],membres=[],destr=[],demandes=[],lots=[],versements=[],controles=[],user=null,P={id:null,name:"",email:"",owner:false,admin:false,write:true},tab="dash",f={q:"",dir:"",an:"",typ:"",s:"",st:""};
 try{const o=new URLSearchParams(location.search).get("ouvrir");if(["dash","team","adm","pret","inv"].includes(o)){tab=o;history.replaceState(null,"",location.pathname+location.hash)}}catch(e){}
@@ -1131,6 +1160,8 @@ const grpOf=k=>prets.filter(p=>(p.grp||p.id)===k);
 const fmtR=d=>d?String(d).split("-").reverse().join("/"):"–";
 function pdfBuild(o){
   const W=595.28,H=841.89,M=40,CW=W-2*M,pages=[];let cur,y;
+  /* 5.11 : QR code d'authenticité en bas de chaque page (place réservée au-dessus du pied de page) */
+  const BOT=H-M-14-(o.qr?34:0);
   const HW=[278,278,355,556,556,889,667,191,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,278,278,584,584,584,556,1015,667,667,722,722,667,611,778,722,278,500,667,556,833,722,778,667,778,722,667,611,722,667,944,667,667,611,278,278,278,469,556,333,556,556,500,556,556,278,556,556,222,222,500,222,833,556,556,556,556,333,500,278,556,500,722,500,500,500,334,260,334,584];
   const SPC={"’":0x92,"‘":0x91,"“":0x93,"”":0x94,"–":0x96,"—":0x97,"…":0x85,"œ":0x9C,"›":0x3E,"‹":0x3C,"€":0x80};
   const cw=(c,b)=>{let k=c.charCodeAt(0);if(k<32||k>126){const n=c.normalize("NFD")[0].charCodeAt(0);k=n>=32&&n<=126?n:(c==="’"?39:109)}return HW[k-32]*(b?1.06:1)};
@@ -1142,15 +1173,15 @@ function pdfBuild(o){
   const T=(t,x,yy,sz,b,c,al,w)=>{if(!t)return;if(al==="c")x+=(w-tw(t,sz,b))/2;else if(al==="r")x+=w-tw(t,sz,b);cur.push(`BT /${b?"F2":"F1"} ${sz} Tf ${col(c||"#111111")} rg ${x.toFixed(2)} ${(H-yy-sz*0.8).toFixed(2)} Td (${enc(t)}) Tj ET`)};
   const R=(x,yy,w,h,c)=>cur.push(`${col(c)} rg ${x.toFixed(2)} ${(H-yy-h).toFixed(2)} ${w.toFixed(2)} ${h.toFixed(2)} re f`);
   const L=(x1,y1,x2,y2,c,lw)=>cur.push(`${lw||0.5} w ${col(c||"#999999")} RG ${x1.toFixed(2)} ${(H-y1).toFixed(2)} m ${x2.toFixed(2)} ${(H-y2).toFixed(2)} l S`);
-  const need=h=>{if(y+h>H-M-14)np()};
+  const need=h=>{if(y+h>BOT)np()};
   const par=(t,sz,b,c,gap)=>{const ls=wrap(t,CW,sz,b);ls.forEach(l=>{need(sz*1.3);T(l,M,y,sz,b,c);y+=sz*1.3});y+=gap||0};
   const table=(cols,head,rows)=>{
     const sz=8.5,pd=3,draw=(cells,bold,fill,hdr)=>{const ls=cells.map((c,i)=>wrap(c,cols[i].w-2*pd,sz,bold)),h=Math.max(...ls.map(a=>a.length))*sz*1.25+2*pd;need(h+(hdr?0:0));
       if(fill)R(M,y,CW,h,fill);let x=M;cells.forEach((c,i)=>{ls[i].forEach((l,j)=>T(l,x+pd,y+pd+j*sz*1.25,sz,bold,"#111111",cols[i].al,cols[i].w-2*pd));x+=cols[i].w});
       L(M,y+h,M+CW,y+h,"#999999",0.4);let xx=M;for(let i=0;i<=cols.length;i++){L(xx,y,xx,y+h,"#999999",0.4);xx+=(cols[i]||{}).w||0}L(M,y,M+CW,y,"#999999",0.4);y+=h};
     const hd=()=>draw(head,true,"#E6E9F7");hd();
-    rows.forEach(r=>{if(r.band){const h=sz*1.25+2*pd;if(y+h*2>H-M-14){np();hd()}R(M,y,CW,h,"#F3F4F9");T(r.band,M+pd,y+pd,sz,true,"#2B3A8C");L(M,y+h,M+CW,y+h,"#999999",0.4);L(M,y,M,y+h,"#999999",0.4);L(M+CW,y,M+CW,y+h,"#999999",0.4);y+=h}
-      else{const ls=r.map((c,i)=>wrap(c,cols[i].w-2*pd,sz,false)),h=Math.max(...ls.map(a=>a.length))*sz*1.25+2*pd;if(y+h>H-M-14){np();hd()}draw(r,false)}})};
+    rows.forEach(r=>{if(r.band){const h=sz*1.25+2*pd;if(y+h*2>BOT){np();hd()}R(M,y,CW,h,"#F3F4F9");T(r.band,M+pd,y+pd,sz,true,"#2B3A8C");L(M,y+h,M+CW,y+h,"#999999",0.4);L(M,y,M,y+h,"#999999",0.4);L(M+CW,y,M+CW,y+h,"#999999",0.4);y+=h}
+      else{const ls=r.map((c,i)=>wrap(c,cols[i].w-2*pd,sz,false)),h=Math.max(...ls.map(a=>a.length))*sz*1.25+2*pd;if(y+h>BOT){np();hd()}draw(r,false)}})};
   np();
   let hx=M;if(o.logo){try{const lh=34,lw=lh*o.logo.w/o.logo.h;cur.push(`q ${lw.toFixed(2)} 0 0 ${lh} ${M} ${(H-y-lh).toFixed(2)} cm /Im1 Do Q`);hx=M+lw+10}catch(e){}}
   T("NITA SA – Service Archivage",hx,y+4,10,true,"#555555");T("Niamey, le "+fmtR(today()),hx,y+18,9,false,"#555555");y+=44;
@@ -1171,7 +1202,10 @@ function pdfBuild(o){
   if(o.obs){need(30);par("Observations : "+o.obs,9.5,false,"#111111",6)}
   if(o.note){par(o.note,9.5,false,"#444444",8)}
   need(90);y+=30;const sw=CW/o.sign.length;o.sign.forEach((s2,i)=>{L(M+i*sw+8,y,M+(i+1)*sw-8,y,"#333333",0.7);wrap(s2,sw-16,9,false).forEach((l,j)=>T(l,M+i*sw,y+4+j*11,9,false,"#111111","c",sw))});
-  const N=pages.length;pages.forEach((pg,i)=>{cur=pg;T("NITA SA – Service Archivage · "+o.ref+" · Page "+(i+1)+" / "+N,M,H-M+8,8,false,"#777777","c",CW)});
+  const N=pages.length;o._pages=N;pages.forEach((pg,i)=>{cur=pg;
+    if(o.qr){const q=o.qr,S=44,X=W-M-S,Y=H-M-30,u=S/q.n;cur.push("0 0 0 rg");for(let r=0;r<q.n;r++)for(let c=0;c<q.n;c++)if(q.m[r*q.n+c])cur.push(`${(X+c*u).toFixed(2)} ${(H-Y-(r+1)*u).toFixed(2)} ${(u+0.02).toFixed(2)} ${(u+0.02).toFixed(2)} re f`);
+      L(M,Y-4,W-M,Y-4,"#DDDDDD",0.4);T("Authenticité de ce document",M,Y+2,8.5,true,"#2B3A8C");T("Scannez le QR code ou saisissez le code sur archives-nita.github.io (« Vérifier un document ») :",M,Y+13,7.5,false,"#555555");T("Code : "+q.code,M,Y+24,9,true,"#111111")}
+    T("NITA SA – Service Archivage · "+o.ref+" · Page "+(i+1)+" / "+N,M,H-M+8,8,false,"#777777","c",o.qr?CW-56:CW)});
   // assemblage
   const out=[],off=[];let len=0;const push=t=>{out.push(t);len+=t.length};const obj=(i,t)=>{off[i]=len;push(i+" 0 obj\n"+t+"\nendobj\n")};
   push("%PDF-1.4\n%\xE2\xE3\xCF\xD3\n");const hasImg=!!o.logo,base=hasImg?7:6,kids=pages.map((_,i)=>(base+2*i)+" 0 R").join(" ");
@@ -1182,6 +1216,42 @@ function pdfBuild(o){
   const tot=base+2*N,xr=len;push(`xref\n0 ${tot}\n0000000000 65535 f \n`);for(let i=1;i<tot;i++)push(String(off[i]).padStart(10,"0")+" 00000 n \n");push(`trailer\n<< /Size ${tot} /Root 1 0 R >>\nstartxref\n${xr}\n%%EOF`);
   const s3=out.join(""),u=new Uint8Array(s3.length);for(let i=0;i<s3.length;i++)u[i]=s3.charCodeAt(i)&255;return new Blob([u],{type:"application/pdf"});
 }
+/* 5.11 : document officiel authentifié – un code unique est enregistré au serveur avec l'empreinte du PDF ;
+   le QR imprimé ouvre la vérification (application, sans connexion). En cas d'échec (hors connexion…), le PDF est produit sans QR. */
+const AUTH_URL="https://archives-nita.github.io/?verifier=";
+async function pdfAuth(o,type){
+  try{if(!window.PLATFORM_SB||typeof gsb!=="function"||!gsb())throw 0;await libQ();if(!window.qrcode)throw 0;
+    const resume={};(o.meta||[]).slice(0,6).forEach(m=>{const k=String(m[0]||"").slice(0,60),v=String(m[1]==null?"":m[1]).slice(0,160);if(k&&v&&!/^[.…\s]*$/.test(v))resume[k]=v});
+    const lignes=o.items&&o.items.length?o.items.length:(o.sections||[]).reduce((n,x)=>n+((x.rows||[]).length),0);if(lignes)resume["Lignes du document"]=String(lignes);
+    const {data:code,error}=await gsb().rpc("authentifier_reserver",{p_type:String(type||o.titre||"Document"),p_titre:String(o.titre||"Document"),p_ref:String(o.ref||""),p_resume:resume});
+    if(error||!code)throw error||0;
+    const q=qrcode(0,"M");q.addData(AUTH_URL+encodeURIComponent(code));q.make();const n=q.getModuleCount(),m=new Uint8Array(n*n);for(let r=0;r<n;r++)for(let c=0;c<n;c++)m[r*n+c]=q.isDark(r,c)?1:0;
+    o.qr={code,n,m};const blob=pdfBuild(o);
+    const sha=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",await blob.arrayBuffer())),b=>b.toString(16).padStart(2,"0")).join("");
+    const f=await gsb().rpc("authentifier_finaliser",{p_code:code,p_sha256:sha,p_pages:o._pages||null});if(f.error)console.warn("authentification",f.error.message);
+    return blob}
+  catch(e){delete o.qr;return pdfBuild(o)}
+}
+/* 5.11 : aperçu d'un PDF dans l'application (sans téléchargement), avec Imprimer et Partager */
+let VOIR=null;
+async function pdfVoir(blob,titre,fn){
+  VOIR={blob,fn:fn||"document.pdf",titre:titre||"Document"};const L2=$("#dlg");L2.classList.add("wide");
+  L2.innerHTML=`<h2>${esc(VOIR.titre)}</h2><div class="acts" style="margin-top:0"><button class="pri" data-a="voirprint">Imprimer</button><button data-a="voirshare">Partager ou enregistrer</button><button data-a="close">Fermer</button></div><div id="voir_p" class="mu" aria-live="polite">Ouverture…</div><div id="voir_pg" style="display:flex;flex-direction:column;gap:10px;align-items:center;margin-top:8px"></div>`;
+  if(!L2.open)L2.showModal();L2.addEventListener("close",()=>{L2.classList.remove("wide");VOIR=null},{once:true});
+  try{const Lb=await gPdfLib(),doc=await Lb.getDocument({data:new Uint8Array(await blob.arrayBuffer()),worker:gPdfWk(Lb),isEvalSupported:false}).promise,box=$("#voir_pg");if(!box)return;
+    const wmax=Math.min(820,(box.clientWidth||600));
+    for(let p=1;p<=doc.numPages;p++){if(!$("#voir_pg")||VOIR.blob!==blob)break;const pg=await doc.getPage(p),v1=pg.getViewport({scale:1}),sc=wmax/v1.width,dpr=Math.min(2,window.devicePixelRatio||1),vp=pg.getViewport({scale:sc*dpr}),c=document.createElement("canvas");
+      c.width=Math.floor(vp.width);c.height=Math.floor(vp.height);c.style.cssText=`width:${Math.floor(vp.width/dpr)}px;max-width:100%;height:auto;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.25)`;c.setAttribute("aria-label","Page "+p);box.appendChild(c);
+      await pg.render({canvasContext:c.getContext("2d"),viewport:vp}).promise;const m=$("#voir_p");if(m)m.textContent=doc.numPages+" page(s)"}
+  }catch(e){const m=$("#voir_p");if(m)m.textContent="Aperçu impossible sur cet appareil : utilisez « Partager ou enregistrer » pour l’ouvrir. ("+((e&&e.message)||e)+")"}
+}
+async function voirPrint(){if(!VOIR)return;const tel=/iPhone|iPad|Android/i.test(navigator.userAgent),f=new File([VOIR.blob],VOIR.fn,{type:"application/pdf"});
+  if(tel&&navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f],title:VOIR.titre});return}catch(e){if(e&&e.name==="AbortError")return}}
+  try{const u=URL.createObjectURL(VOIR.blob),fr=document.createElement("iframe");fr.style.cssText="position:fixed;width:1px;height:1px;opacity:0;border:0;right:0;bottom:0";fr.src=u;
+    fr.onload=()=>{try{fr.contentWindow.focus();fr.contentWindow.print()}catch(e){window.open(u,"_blank")}setTimeout(()=>{fr.remove();URL.revokeObjectURL(u)},60000)};document.body.appendChild(fr)}catch(e){toast("Impression impossible : "+((e&&e.message)||e))}}
+async function voirShare(){if(!VOIR)return;const f=new File([VOIR.blob],VOIR.fn,{type:"application/pdf"});
+  if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f],title:VOIR.titre});return}catch(e){if(e&&e.name==="AbortError")return}}
+  const u=URL.createObjectURL(VOIR.blob),l=document.createElement("a");l.href=u;l.download=VOIR.fn;document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),4000)}
 function pdfLogo(){
   try{const im=document.querySelector(".hd img");if(!im||!im.complete||!im.naturalWidth)return null;const w=im.naturalWidth,h=im.naturalHeight,c=document.createElement("canvas");c.width=w;c.height=h;const x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,w,h);x.drawImage(im,0,0);const d=atob(c.toDataURL("image/jpeg",0.92).split(",")[1]);return {w,h,data:d}}catch(e){return null}
 }
@@ -1189,7 +1259,7 @@ let BON=null;
 function pdfDialog(titre,fn,blob,subject,body){
   BON={blob,fn,subject,body};let em="";try{em=localStorage.getItem("bonMail")||""}catch(e){}
   $("#dlg").innerHTML=`<h2>${esc(titre)}</h2><p>Le PDF est prêt : <b>${esc(fn)}</b> (${Math.max(1,Math.round(blob.size/1024))} Ko).</p>
-  <div class="acts"><button class="pri" data-a="pdfdl">Télécharger le PDF</button></div>
+  <div class="acts"><button class="pri" data-a="pdfvoir">Ouvrir le PDF</button><button data-a="pdfdl">Télécharger le PDF</button></div>
   <label for="f_mail">Envoyer par e-mail (adresse du destinataire)</label><input id="f_mail" type="email" placeholder="nom@exemple.com" value="${esc(em)}">
   <div class="acts"><button class="w" data-a="pdfmail">Envoyer par e-mail</button><button data-a="close">Fermer</button></div>
   <p class="mu" style="font-size:12px">Sur téléphone, un menu de partage s’ouvre (Gmail, WhatsApp…) avec le PDF en pièce jointe. Sur ordinateur, le PDF est téléchargé puis votre messagerie s’ouvre : joignez le fichier téléchargé.</p>`;
@@ -1209,17 +1279,17 @@ async function pdfMail(){
 }
 const bonItems=(L,etat)=>L.map(p=>{const d=docs.find(x=>x.id===p.docId)||{},dir=p.direction||d.direction||"",sv=p.dservice||d.service||"";return {titre:p.titre||d.intitule||p.docLabel,type:p.type||d.type||"",annee:p.annee||d.annee||"",cote:p.cote||d.cote||"",loc:dir+(sv?" > "+sv:""),etat:etat||(p.statut==="rendu"?"Rendu "+fmtR(p.retour):"Sorti")}});
 const recapT=its=>{const c={};its.forEach(i=>{const t=i.type||"Autre";c[t]=(c[t]||0)+1});return Object.entries(c).sort((a,b)=>{const i=TYPES.indexOf(a[0]),j=TYPES.indexOf(b[0]);return (i<0?99:i)-(j<0?99:j)}).map(([k,n])=>n+" "+k).join(", ")};
-function bonSortie(k,list){
+async function bonSortie(k,list){
   const L=list||grpOf(k);if(!L.length)return;const p0=L[0],ref=p0.ref||("BS-"+p0.id.slice(0,6)),items=bonItems(L);
-  const blob=pdfBuild({titre:"BON DE SORTIE DE DOCUMENTS",ref,logo:pdfLogo(),types:TYPES,items,recapType:recapT(items),
+  const blob=await pdfAuth({titre:"BON DE SORTIE DE DOCUMENTS",ref,logo:pdfLogo(),types:TYPES,items,recapType:recapT(items),
     meta:[["Emprunteur",p0.demandeur],["Service",p0.service],["Modalité",p0.mode],["Validée par",p0.valide||"–"],["Date de sortie",fmtR(p0.sortie)],["Retour prévu",p0.prevu?fmtR(p0.prevu):"Non précisé"],["Établi par",P.name||"–"]],
     note:"L’emprunteur s’engage à restituer l’intégralité des documents ci-dessus au Service Archivage en bon état"+(p0.prevu?".":", à une date à convenir avec le Service Archivage."),
     sign:["L’emprunteur\n"+p0.demandeur,"Validation\n"+(p0.valide||"Chef de service"),"Archiviste","Chef du Service Archivage"]});
   pdfDialog("Bon de sortie "+ref,"bon-de-sortie-"+ref.replace(/[^\w-]+/g,"_")+".pdf",blob,"Bon de sortie "+ref+" – NITA SA Archivage",`Bonjour,\n\nVeuillez trouver le bon de sortie ${ref} : ${items.length} document(s) (${recapT(items)}) remis à ${p0.demandeur} (${p0.service}) le ${fmtR(p0.sortie)}.\nRetour prévu : ${p0.prevu?fmtR(p0.prevu):"non précisé"}.\n\nCordialement,\n${P.name||"Service Archivage"}\nNITA SA – Service Archivage`);
 }
-function bonEntree(ref,list){
+async function bonEntree(ref,list){
   const L=list||prets.filter(p=>p.refEntree===ref);if(!L.length)return;const p0=L[0],items=bonItems(L,"Rentré"),d=p0.retour||today();
-  const blob=pdfBuild({titre:"BON D’ENTRÉE DE DOCUMENTS",ref,logo:pdfLogo(),types:TYPES,items,recapType:recapT(items),
+  const blob=await pdfAuth({titre:"BON D’ENTRÉE DE DOCUMENTS",ref,logo:pdfLogo(),types:TYPES,items,recapType:recapT(items),
     meta:[["Rendu par",p0.entreeRendu||p0.demandeur],["Service",p0.service],["Date d’entrée",fmtR(d)],["Reçu par",p0.entreeRecu||P.name||"–"],["Sortie d’origine",p0.ref||"–"],["Date de sortie",fmtR(p0.sortie)]],
     obs:p0.entreeObs||"",note:"Le Service Archivage atteste avoir reçu les documents ci-dessus et les a replacés en rayonnage.",
     sign:["Le déposant\n"+(p0.entreeRendu||p0.demandeur),"Archiviste (réception)\n"+(p0.entreeRecu||""),"Chef du Service Archivage"]});
@@ -1262,10 +1332,10 @@ function psBarHtml(){
   :(open>1?`<div class="acts psh" style="margin:6px 0"><button class="sm" data-a="psall">Sélectionner les ${open} sorties individuelles en cours</button><span class="mu" style="font-size:12px;align-self:center">ou cochez les cases pour faire un rapport groupé</span></div>`:"");
 }
 function psSel(){return [...PS].map(id=>prets.find(x=>x.id===id)).filter(Boolean)}
-function psRapport(){
+async function psRapport(){
   const L=psSel();if(!L.length)return;const u=(f)=>[...new Set(L.map(f).filter(Boolean))],items=bonItems(L),sd=L.map(p=>p.sortie).filter(Boolean).sort(),pv=u(p=>p.prevu?fmtR(p.prevu):""),ou=L.filter(p=>p.statut==="en_cours").length;
   const ref="RG-"+today().replace(/-/g,"")+"-"+String(L.length).padStart(2,"0");
-  const blob=pdfBuild({titre:"RAPPORT GROUPÉ DE SORTIES",ref,logo:pdfLogo(),types:TYPES,items,recapType:recapT(items),
+  const blob=await pdfAuth({titre:"RAPPORT GROUPÉ DE SORTIES",ref,logo:pdfLogo(),types:TYPES,items,recapType:recapT(items),
     meta:[["Emprunteur(s)",u(p=>p.demandeur).join(", ")],["Service(s)",u(p=>p.service).join(", ")],["Modalité",u(p=>p.mode).join(", ")],["Validée par",u(p=>p.valide).join(", ")||"–"],["Date(s) de sortie",sd.length?(sd[0]===sd[sd.length-1]?fmtR(sd[0]):fmtR(sd[0])+" au "+fmtR(sd[sd.length-1])):"–"],["Retour prévu",pv.length?pv.join(", "):"Non précisé"],["Situation",ou+" en cours, "+(L.length-ou)+" rendu(s)"],["Établi par",P.name||"–"]],
     sign:["L’emprunteur","Validation","Archiviste","Chef du Service Archivage"]});
   pdfDialog("Rapport groupé ("+L.length+" documents)","rapport-groupe-"+today()+"-"+L.length+"-documents.pdf",blob,"Rapport de sorties groupé – NITA SA Archivage",`Bonjour,\n\nVeuillez trouver le rapport groupé de ${L.length} document(s) (${recapT(items)}) sortis par ${u(p=>p.demandeur).join(", ")}.\n\nCordialement,\n${P.name||"Service Archivage"}\nNITA SA – Service Archivage`);

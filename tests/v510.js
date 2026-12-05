@@ -55,7 +55,7 @@ function pdfEssai(n) {
 
   // (2) panneau Santé du système
   await p.evaluate(() => { tab = 'adm'; render() }); let vu = false;
-  for (let i = 0; i < 30 && !vu; i++) { await p.waitForTimeout(100); vu = await p.evaluate(() => /Bulletin technique/.test(document.getElementById('app').textContent) && !!document.querySelector('[data-a="sabull"]')) }
+  for (let i = 0; i < 30 && !vu; i++) { await p.waitForTimeout(100); vu = await p.evaluate(() => /Bulletin technique/.test(document.getElementById('app').textContent) && /TypeError: essai/.test(document.getElementById('app').textContent) && !!document.querySelector('[data-a="sabull"]')) }
   ok(vu, 'bulletin affiché dans Santé du système, avec le bouton « Envoyer le bulletin »');
   const txt = await p.evaluate(() => document.getElementById('app').textContent);
   ok(/TypeError: essai/.test(txt) && /ged_demarrage/.test(txt) && /933 ms/.test(txt), 'erreurs et temps de réponse repris du bulletin');

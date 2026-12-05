@@ -198,7 +198,7 @@ async function saveVers(){
 }
 const NCOL=new Intl.Collator('fr',{numeric:true,sensitivity:'base'}),MOISN=['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'],MRX=/(?:^|[^a-zà-ÿ0-9])(?:(\d{1,2})(?:er)?\s+)?(janv(?:ier)?|f[ée]vr?(?:ier)?|mars|avr(?:il)?|mai|juin|juil(?:let)?|ao[uû]t|sept(?:embre)?|oct(?:obre)?|nov(?:embre)?|d[ée]c(?:embre)?)\.?(?![a-zà-ÿ])/,mNum=w=>{w=String(w).normalize('NFD').replace(/[\u0300-\u036f]/g,'');return w.startsWith('janv')?1:w.startsWith('f')?2:w==='mars'?3:w.startsWith('avr')?4:w==='mai'?5:w==='juin'?6:w.startsWith('juil')?7:w.startsWith('ao')?8:w.startsWith('sept')?9:w.startsWith('oct')?10:w.startsWith('nov')?11:12},dParts=t=>{const s=String(t||'').toLowerCase(),m=s.match(MRX);if(m)return [mNum(m[2]),+m[1]||0];const n=s.match(/[^0-9](\d{1,2})\/\d{4}/);return n&&+n[1]>=1&&+n[1]<=12?[+n[1],0]:[0,0]},dKey=t=>{const s=String(t||''),y=(s.match(/(?:19|20)\d{2}/)||[])[0],[mo,dy]=dParts(s);return mo&&y?+y*10000+mo*100+dy:0},TKC=new WeakMap(),tkOf=d=>{let v=TKC.get(d);if(v!==undefined)return v;const [mo,dy]=dParts(d.intitule),mm=mo||(MOISN.indexOf(String(d.mois||'').toLowerCase())+1)||(MOIS.map(z=>z.toLowerCase()).indexOf(String(d.mois||'').toLowerCase())+1);v=(+d.annee||0)*10000+mm*100+dy;TKC.set(d,v);return v},tcmp=(x,y)=>{const a=tkOf(x),b=tkOf(y);return (a!==b?a-b:0)||NCOL.compare(String(x.intitule),String(y.intitule))},lignesAZ=v=>{const sp=lineSup(v),r=t=>{const i=TYPES.indexOf(t);return i<0?99:i};return [...v.lignes].sort((a,b)=>{const ka=dKey(a[0]),kb=dKey(b[0]);return r(sp(a))-r(sp(b))||(ka&&kb&&ka!==kb?ka-kb:NCOL.compare(String(a[0]),String(b[0])))})};
 const lineSup=v=>{const m=new Map();docs.forEach(d=>{if(d.service===v.service&&d.direction===v.direction&&!m.has(d.intitule))m.set(d.intitule,d.type)});const pure=TYPES.includes(v.type)?v.type:"";return l=>l[3]||m.get(l[0])||pure||""};
-function invPdf(){
+async function invPdf(){
   const a=filtered().sort((x,y)=>ocmp(x.direction,y.direction)||ocmp(x.service,y.service)||x.annee-y.annee||tcmp(x,y));
   if(!a.length)return toast("Aucun document à exporter avec ces filtres.");
   const act={};prets.forEach(p=>{if(p.statut==="en_cours"&&p.docId)act[p.docId]=p});
@@ -208,20 +208,20 @@ function invPdf(){
     n++;u+=+d.nb||1;if(d.statut==="en_pret")sorti++;else if(d.statut!=="detruit")dispo++;
     rows.push([String(n),d.intitule+(d.mois?" ("+d.mois+")":""),String(d.annee||""),d.type||"",String(d.nb||1),etat(d)])});
   const dirs=[...new Set(a.map(d=>d.direction))],srvs=[...new Set(a.map(d=>d.service))];
-  const blob=pdfBuild({titre:"LISTE DES DOCUMENTS ARCHIVÉS",ref:"Inventaire du "+fmtR(new Date().toISOString().slice(0,10)),logo:pdfLogo(),types:TYPES,items:[],recapType:"",
+  const blob=await pdfAuth({titre:"LISTE DES DOCUMENTS ARCHIVÉS",ref:"Inventaire du "+fmtR(new Date().toISOString().slice(0,10)),logo:pdfLogo(),types:TYPES,items:[],recapType:"",
     meta:[["Direction",f.dir||(dirs.length===1?dirs[0]:"Toutes ("+dirs.length+")")],["Service",f.srv||(srvs.length===1?srvs[0]:"Tous ("+srvs.length+")")],["Année",f.an||"Toutes"],["Support",f.typ||"Tous"],["Recherche",f.q||"–"],["Documents",a.length+" ("+u+" unité(s))"],["Disponibles",String(dispo)],["En sortie",String(sorti)],["Établi par",P.name||"–"]],
     sections:[{titre:"Liste des documents ("+a.length+")",cols:[{w:24,al:"r"},{w:170},{w:40},{w:54},{w:24,al:"r"},{w:203.28}],head:["N°","Document","Année","Support","Nb","État"],rows}],
     sign:["Archiviste","Chef du Service Archivage"]});
   const nom=[f.dir,f.srv].filter(Boolean).join("-")||"inventaire";
   pdfDialog("Liste des documents","liste-documents-"+nom.normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^\w]+/g,"_").slice(0,50)+".pdf",blob,"Liste des documents – NITA SA Archivage",`Bonjour,\n\nVeuillez trouver la liste des documents (${a.length} entrée(s), ${sorti} en sortie).\n\nCordialement,\n${P.name||"Service Archivage"}\nNITA SA – Service Archivage`);
 }
-function versPdf(id){
+async function versPdf(id){
   const v=versements.find(x=>x.id===id);if(!v)return;const an=v.lignes.filter(l=>l[2]),n=v.lignes.reduce((t,l)=>t+(+l[1]||1),0);
   const st=v.statut==="accepte"?"Accepté"+(v.accepteLe?" le "+fmtR(v.accepteLe):""):(VSTAT[v.statut]||"À contrôler");
   const sec=[];
   if(an.length)sec.push({titre:"Anomalies signalées ("+an.length+")",cols:[{w:240},{w:275.28}],head:["Dossier","Anomalie"],rows:an.map(l=>[l[0],l[2]])});
   const sup=lineSup(v);sec.push({titre:"Liste des dossiers ("+v.lignes.length+")",cols:[{w:30,al:"r"},{w:285},{w:70},{w:75},{w:55.28,al:"r"}],head:["N°","Intitulé","Date","Support","Nb"],rows:(()=>{const out=[],A=lignesAZ(v),ts=[...new Set(A.map(sup))];let n=0;ts.forEach(t=>{const g=A.filter(l=>sup(l)===t);if(ts.length>1)out.push({band:(t||"Autre").toUpperCase()+" — "+g.length+" dossier(s)"});g.forEach(l=>{n++;out.push([String(n),l[0],perDoc(l[4]),sup(l),String(l[1]||1)])})});return out})()});
-  const blob=pdfBuild({titre:"RAPPORT DE VERSEMENT",ref:v.num,logo:pdfLogo(),types:TYPES,items:[],recapType:"",
+  const blob=await pdfAuth({titre:"RAPPORT DE VERSEMENT",ref:v.num,logo:pdfLogo(),types:TYPES,items:[],recapType:"",
     meta:[["Direction",v.direction],["Service",v.service],["Type",v.type],["Période",v.periode||String(v.annee)],["Prise en charge",v.date?fmtR(v.date):"Non renseignée (régularisation historique)"],["Emplacement",v.empl||"–"],["Statut",st],["Dossiers",v.lignes.length+(n!==v.lignes.length?" ("+n+" unités)":"")],["Anomalies",String(an.length)],["Établi par",P.name||"–"]],
     obs:v.obs||"",sections:sec,sign:["Service versant","Archiviste","Chef du Service Archivage"]});
   pdfDialog("Rapport du versement "+v.num,"rapport-versement-"+v.num.replace(/[^\w-]+/g,"_")+".pdf",blob,"Rapport de versement "+v.num+" – NITA SA Archivage",`Bonjour,\n\nVeuillez trouver le rapport du versement ${v.num} (${v.direction} › ${v.service}) : ${v.lignes.length} dossier(s) ${v.type}, ${an.length} anomalie(s) signalée(s).\n\nCordialement,\n${P.name||"Service Archivage"}\nNITA SA – Service Archivage`);
@@ -760,8 +760,19 @@ ${window.PLATFORM_SB?`<div class="adm"><h2 style="margin-top:16px">Demandes d’
   <label for="ps">${window.PLATFORM_SB?"Rechercher un compte par e-mail ou nom":"Rechercher une personne par nom"}</label><input id="ps" placeholder="${window.PLATFORM_SB?"E-mail…":"Nom…"}" autocomplete="off"><div id="pres"></div>
   ${window.PLATFORM_SB?`<p class="mu">Seuls les comptes déjà créés et sans fonction apparaissent. Sans fonction, un compte ne voit rien.</p>${(a=>a.length?`<h2 style="margin-top:16px">Comptes sans fonction</h2><p class="mu">Ces comptes peuvent se connecter mais ne voient rien. Ajoutez-les à l’équipe ou supprimez-les.</p>${a.map(x=>`<div class="card top"><div><b>${esc(((x.prenom||"")+" "+(x.nom||"")).trim()||x.email||"compte")}</b><div class="mu">${esc(x.email||"")}${x.derniere_connexion?" · dernière connexion "+esc(new Date(x.derniere_connexion).toLocaleDateString("fr-FR")):" · jamais connecté"}</div></div>${x.user_id!==P.id?`<button class="sm" style="color:var(--er);border-color:var(--er)" data-a="cptdel" data-v="${esc(x.user_id)}">Supprimer définitivement</button>`:""}</div>`).join("")}`:"")((annu||[]).filter(x=>!membres.some(m=>m.uid===x.user_id)))}`:`<p class="mu">La fonction décrit le rôle dans le service. Pour donner l’accès à la page, utilisez aussi le menu Partager.</p>`}</div>`;
 }
+/* 5.11 : registre des documents authentifiés par QR code (recherche, annulation d'un document émis par erreur ou remplacé) */
+const AU={l:null,q:"",t:0,enc:false};
+async function auLoad(force){if(!window.PLATFORM_SB||!P.admin||AU.enc||(!force&&AU.l&&Date.now()-AU.t<60000))return;AU.enc=true;
+  try{const {data,error}=await gsb().rpc("authentifications_liste",{p_q:AU.q||null,p_limite:30});if(error)throw error;AU.l=data||[];AU.t=Date.now()}catch(e){AU.l=AU.l||[]}AU.enc=false;if(tab==="adm")render()}
+function auHTML(){if(!window.PLATFORM_SB||!P.admin)return "";auLoad();const L=AU.l;
+  return `<h2 style="margin-top:16px">Documents authentifiés (QR code)</h2><div class="card"><div class="mu">Chaque bon, fiche, rapport et registre imprimé porte un QR code. En le scannant, n’importe qui vérifie que le document a bien été émis ici et qu’il n’a pas été modifié. Annulez un document émis par erreur ou remplacé : sa vérification l’indiquera.</div>
+  <div class="row" style="margin-top:8px"><input id="au_q" placeholder="Code, titre ou référence…" value="${esc(AU.q)}" autocomplete="off"><button class="sm" data-a="auq">Rechercher</button></div>
+  ${L===null?`<div class="mu">Chargement…</div>`:!L.length?`<div class="mu">Aucun document authentifié${AU.q?" pour cette recherche":""}.</div>`:`<div class="tb" style="margin-top:8px"><table><thead><tr><th>Code</th><th>Document</th><th>Émis</th><th>Vérif.</th><th></th></tr></thead><tbody>${L.map(x=>`<tr><td style="white-space:nowrap;font-family:monospace">${esc(x.code)}</td><td>${esc(x.titre)}<div class="mu">${esc(x.ref||"")}</div></td><td>${esc(x.emis_le)}<div class="mu">${esc(x.emis_par||"")}</div></td><td>${esc(String(x.nb_verif||0))}</td><td>${x.revoque?`<span class="mu" style="color:var(--er)">Annulé</span>`:`<button class="sm" data-a="aurev" data-v="${esc(x.code)}">Annuler</button>`}</td></tr>`).join("")}</tbody></table></div>`}</div>`}
+function auRev(code){$("#dlg").innerHTML=`<h2>Annuler un document authentifié</h2><p>Code <b>${esc(code)}</b>. La vérification indiquera désormais « Document annulé » avec le motif ci-dessous. Cette action est définitive.</p><label for="au_m">Motif (obligatoire)</label><input id="au_m" maxlength="300" placeholder="Ex. : remplacé par une nouvelle version, émis par erreur…"><div class="acts"><button class="pri" data-a="aurevok" data-v="${esc(code)}">Annuler le document</button><button data-a="close">Fermer</button></div>`;if(!$("#dlg").open)$("#dlg").showModal()}
+async function auRevOk(code){const m=(($("#au_m")||{}).value||"").trim();if(m.length<5)return toast("Indiquez le motif (5 caractères au moins).");
+  try{const {error}=await gsb().rpc("authentification_revoquer",{p_code:code,p_motif:m});if(error)throw error;$("#dlg").close();toast("Document annulé.");await auLoad(true)}catch(e){toast("Annulation impossible : "+((e&&e.message)||e))}}
 function adminView(){loadAnnu();
-  return `${saHTML()}
+  return `${saHTML()}${auHTML()}
   ${maintHTML()}${sgHTML()}${acHTML()}
   ${rmHTML()}
   ${pvHTML()}

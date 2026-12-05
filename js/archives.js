@@ -102,7 +102,7 @@ async function demPdf(id){
   if(x.valLe)meta.push(["Validée le",fmtR(x.valLe)+(nm[x.valPar]?" par "+nm[x.valPar]:"")+(x.exception?" (validation exceptionnelle)":"")]);if(x.exception)meta.push(["Motif de l’exception",x.motifException||"–"]);
   if(pr)meta.push(["Sortie",fmtR(pr.sortie)+" · retour prévu "+(pr.prevu?fmtR(pr.prevu):"non précisé")+" · "+(pr.statut==="rendu"?"rendu le "+fmtR(pr.retour):pr.statut==="annule"?"annulée":"en cours")]);
   if(x.statut==="annulee")meta.push(["Annulée le",fmtR(x.annuleLe)+(nm[x.annulePar]?" par "+nm[x.annulePar]:"")]);
-  const blob=pdfBuild({titre:"FICHE DE DEMANDE DE CONSULTATION",ref,logo:pdfLogo(),types:TYPES,items,simple:true,recapType:"",meta,obs:"Objet : "+(x.objet||"–")+(x.motif&&x.mode==="Copie scannée"?" · Motif : "+x.motif:"")+((x.motifRefus||(x.mode!=="Copie scannée"&&x.motif))?" · Motif du refus : "+(x.motifRefus||x.motif):""),sign:["Le demandeur\n"+(nm[x.par]||""),"Validation (chef de service / directeur)\n"+(nm[x.valPar]||""),"Archiviste"]});
+  const blob=await pdfAuth({titre:"FICHE DE DEMANDE DE CONSULTATION",ref,logo:pdfLogo(),types:TYPES,items,simple:true,recapType:"",meta,obs:"Objet : "+(x.objet||"–")+(x.motif&&x.mode==="Copie scannée"?" · Motif : "+x.motif:"")+((x.motifRefus||(x.mode!=="Copie scannée"&&x.motif))?" · Motif du refus : "+(x.motifRefus||x.motif):""),sign:["Le demandeur\n"+(nm[x.par]||""),"Validation (chef de service / directeur)\n"+(nm[x.valPar]||""),"Archiviste"]});
   pdfDialog("Demande "+ref,"demande-"+ref+".pdf",blob,"Fiche de demande "+ref+" – NITA SA Archivage",`Bonjour,\n\nVeuillez trouver la fiche de la demande de consultation ${ref} (${items.length>1?items.length+" documents":items[0].titre}), demandeur : ${nm[x.par]||"–"} (${x.srv}).\nStatut : ${DST[x.statut]||x.statut}.\n\nCordialement,\n${P.name||"Service Archivage"}\nNITA SA – Service Archivage`);
 }
 async function demCancel(id){
@@ -129,13 +129,13 @@ function actRange(per,ref){
   else{a=d.getFullYear()+"-01-01";b=d.getFullYear()+"-12-31";lab="Année "+d.getFullYear();code="A-"+d.getFullYear()}
   return {a,b,lab,code};
 }
-function actRapport(){
+async function actRapport(){
   const per=$("#ra_per").value,ref=$("#ra_date").value||today(),r=actRange(per,ref);
   const L=journal.filter(j=>{if(!j.t)return false;const d=ymd(new Date(j.t));return d>=r.a&&d<=r.b}).sort((x,y)=>(x.t||"").localeCompare(y.t||""));
   const cnt=f=>{const c={};L.forEach(j=>{const k=f(j)||"?";c[k]=(c[k]||0)+1});return Object.entries(c).sort((x,y)=>y[1]-x[1]||x[0].localeCompare(y[0],"fr")).map(([k,n])=>[k,String(n)])};
   const hm=t=>{const d=new Date(t);return fmtR(ymd(d))+" "+String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0")};
   const ref2="RA-"+r.code;
-  const blob=pdfBuild({titre:"RAPPORT D’ACTIVITÉ ET DE MODIFICATIONS",ref:ref2,logo:pdfLogo(),types:TYPES,items:[],recapType:"",
+  const blob=await pdfAuth({titre:"RAPPORT D’ACTIVITÉ ET DE MODIFICATIONS",ref:ref2,logo:pdfLogo(),types:TYPES,items:[],recapType:"",
     meta:[["Période",r.lab],["Du / au",fmtR(r.a)+" au "+fmtR(r.b)],["Nombre d’actions",String(L.length)],["Établi par",P.name||"–"]],
     sections:[
       {titre:"Synthèse par utilisateur",cols:[{w:380},{w:135.28,al:"r"}],head:["Utilisateur","Actions"],rows:cnt(j=>j.nom)},
@@ -353,14 +353,22 @@ function repAudit(D){
   {titre:"Recommandations",head:["Constat","Action recommandée"],w:[0.4,0.6],rows:rec},
   {titre:"Visa et approbation",head:VISA[0],rows:VISA.slice(1)}]};
 }
-function repPdf(){
-  if(!rp.rep&&rp.t!=="audit")rp.rep=RMAKE[rp.t]();const r=rp.rep;if(!r)return toast("Générez d’abord le rapport.");const CW=515.28;
+/* 5.11 : rapport → options du générateur PDF (partagé par les rapports et la liste d'un emplacement) */
+function repOpts(r,sign){const CW=515.28;
   const sections=r.sections.filter(x=>x.titre!=="Visa et approbation").map(x=>{
     if(!x.head)return {titre:x.titre,cols:[{w:CW}],head:[" "],rows:[[String(x.text||"")]]};
     const n=x.head.length,w0=n===1?CW:n===2?CW*0.62:n===3?CW*0.42:n===4?CW*0.31:CW*0.24,W=x.w?x.w.map(f=>f*CW):x.head.map((_,i)=>i?(CW-w0)/(n-1):w0);
     return {titre:x.titre,cols:W.map(w=>({w})),head:x.head.map(h=>String(h)),rows:(x.rows||[]).map(l=>l.map(c=>c==null?"":String(c)))};
   });
-  const blob=pdfBuild({titre:r.titre.toUpperCase(),ref:r.ref,logo:pdfLogo(),types:TYPES,items:[],recapType:"",meta:(r.meta||[]).map(m=>[String(m[0]),String(m[1])]),sections,sign:["Rédacteur","Chef du Service Archivage","Directeur"]});
+  return {titre:r.titre.toUpperCase(),ref:r.ref,logo:pdfLogo(),types:TYPES,items:[],recapType:"",meta:(r.meta||[]).map(m=>[String(m[0]),String(m[1])]),sections,sign:sign||["Rédacteur","Chef du Service Archivage","Directeur"]};
+}
+/* 5.11 : liste de contrôle d'un emplacement – le PDF s'ouvre directement à l'écran (Imprimer, Partager), sans téléchargement */
+async function locPdf(loc){const r=repEmpl(loc),o=repOpts(r,["Contrôle effectué par","Chef du Service Archivage"]);
+  o.sections.forEach(sc=>{if(sc.head.length===6)sc.cols=[{w:70},{w:215.28},{w:45},{w:45},{w:45},{w:95}].map((c,i)=>i===3?{w:45,al:"r"}:c)});
+  pdfVoir(pdfBuild(o),r.titre,(r.ref+"-"+loc).replace(/[^\w-]+/g,"_")+".pdf")}
+async function repPdf(){
+  if(!rp.rep&&rp.t!=="audit")rp.rep=RMAKE[rp.t]();const r=rp.rep;if(!r)return toast("Générez d’abord le rapport.");
+  const blob=await pdfAuth(repOpts(r),"Rapport");
   pdfDialog(r.titre,(r.ref||"rapport").replace(/[^\w-]+/g,"_")+".pdf",blob,r.titre+" – NITA SA Archivage",`Bonjour,\n\nVeuillez trouver ci-joint le document « ${r.titre} » (réf. ${r.ref}).\n\nCordialement,\n${P.name||"Service Archivage"}\nNITA SA – Service Archivage`);
 }
 const MOIS=["Janv.","Févr.","Mars","Avril","Mai","Juin","Juil.","Août","Sept.","Oct.","Nov.","Déc."];
@@ -1032,14 +1040,14 @@ function cjCorps(){
     ${r.sensible||r.hors_perimetre||r.refus_nb||r.lecture_seule?`<div class="mu">${r.lecture_seule?'<span class="b wa">Lecture seule</span> ':r.sensible?'<span class="b wa">Confidentiel</span> ':""}${r.refus_nb?`<span class="b er">${r.refus_nb} tentative(s) refusée(s)</span> `:""}${r.hors_perimetre?`<span class="b er">Hors périmètre</span> ${esc(r.motif||"")}`:""}</div>`:""}
     ${r.jeton?`<div class="mu">${r.dernier_appareil?"Dernière ouverture : "+esc(dtFr(r.dernier_telecharge))+" · "+esc(r.dernier_appareil)+" · ":""}<button class="sm" data-cjc="${esc(r.id)}">Voir les consultations</button></div><div id="cjc_${esc(r.id)}"></div>`:""}</div>`},50)}${L.length>200?`<p class="mu">200 premières lignes affichées sur ${L.length} : exportez en Excel pour tout voir.</p>`:""}`}
 /* 4.99 : registre des reproductions en PDF (période et filtres affichés), avec synthèse par service */
-function cjPdf(){
+async function cjPdf(){
   const L=cjFiltre();if(!L.length)return toast("Rien à imprimer sur cette période.");
   const [du,au]=cjBornes(),per=du||au?(du?"du "+fmtR(du):"depuis le début")+" "+(au?"au "+fmtR(au):"à aujourd’hui"):"toutes les dates";
   const qui=CJ.qui?(L[0]&&L[0].demandeur)||"":"",lien=L.filter(r=>r.jeton),ouv=lien.filter(r=>r.telecharge_nb>0).length;
   const par=new Map();L.forEach(r=>{const k=r.service||r.direction||"Sans service";const x=par.get(k)||{n:0,o:0};x.n++;if(r.telecharge_nb>0)x.o++;par.set(k,x)});
   const d=t=>t?new Date(t).toLocaleDateString("fr-FR",{day:"2-digit",month:"2-digit",year:"numeric"}):"";
   const rows=[...L].sort((a,b)=>String(a.cree_le).localeCompare(String(b.cree_le))).map((r,i)=>[String(i+1),d(r.cree_le),r.demandeur+(r.service?" ("+r.service+")":""),r.piece,r.chrono||"",r.canal||"",cjStatut(r)[0]+(r.lecture_seule?" · lecture seule":r.sensible?" · confidentiel":"")+(r.hors_perimetre?" · hors périmètre":"")]);
-  const blob=pdfBuild({titre:"REGISTRE DES REPRODUCTIONS DÉLIVRÉES",ref:"REPRO-"+(du||"debut")+"-"+(au||today()),logo:pdfLogo(),types:[],items:[],recapType:"",
+  const blob=await pdfAuth({titre:"REGISTRE DES REPRODUCTIONS DÉLIVRÉES",ref:"REPRO-"+(du||"debut")+"-"+(au||today()),logo:pdfLogo(),types:[],items:[],recapType:"",
     meta:[["Période",per],["Reproductions",String(L.length)],["Destinataires",String(new Set(L.map(cjQui)).size)],["Liens ouverts",lien.length?ouv+" / "+lien.length:"–"],["Filtre",[qui&&"destinataire : "+qui,CJ.q&&"recherche : « "+CJ.q+" »"].filter(Boolean).join(" · ")||"aucun"],["Établi par",P.name||"–"]],
     sections:[{titre:"Synthèse par service",cols:[{w:300},{w:110,al:"r"},{w:105.28,al:"r"}],head:["Service","Reproductions","Ouvertes"],rows:[...par.entries()].sort((a,b)=>b[1].n-a[1].n).map(([k,x])=>[k,String(x.n),String(x.o)])},
       {titre:"Détail des reproductions ("+L.length+")",cols:[{w:24,al:"r"},{w:52},{w:105},{w:120},{w:84},{w:46},{w:84.28}],head:["N°","Date","Destinataire (service)","Pièce","Chrono","Canal","Statut"],rows}],
