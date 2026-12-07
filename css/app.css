@@ -717,3 +717,25 @@ body.fabc #fab{transform:translateY(160%) scale(.9);opacity:0;pointer-events:non
 @keyframes gslf{from{opacity:.2;transform:translateX(18px)}to{opacity:1;transform:none}}
 @keyframes gslb{from{opacity:.2;transform:translateX(-18px)}to{opacity:1;transform:none}}
 #toast .tact{pointer-events:auto;cursor:pointer}
+/* 5.13 – onglet « Reçus » */
+.rcseg{flex-wrap:wrap}
+.rch{font-size:15px;margin:0 0 8px}
+.rc2{display:grid;grid-template-columns:1fr;gap:0 12px}
+@media(min-width:900px){.rc2{grid-template-columns:1fr 1fr}}
+.rc3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:8px}.rc3 div{display:flex;flex-direction:column}.rc3 b{font-size:20px}
+.rcbar{display:grid;grid-template-columns:minmax(90px,38%) 1fr auto;align-items:center;gap:8px;padding:3px 0;font-size:13px}
+.rcbar span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rcbar i{display:block;height:9px;border-radius:5px;background:var(--fill,#eef1f8);overflow:hidden}
+.rcbar i b{display:block;height:100%;border-radius:5px;background:var(--ac)}.rcbar em{font-style:normal;font-weight:600;min-width:34px;text-align:right}
+.rcsc{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.rctb{width:100%;border-collapse:collapse;font-size:13px}.rctb th{text-align:left;font-weight:600;color:var(--mu);border-bottom:1px solid var(--bd);padding:6px 8px;white-space:nowrap}
+.rctb td{border-bottom:1px solid var(--bd);padding:6px 8px;vertical-align:middle}.rctb td.n,.rctb th.n{text-align:right}.rctb td.ac{white-space:nowrap;text-align:right}.rctb td.ac button{margin-left:4px}
+.rctb tr.rctot td{font-weight:700;border-top:2px solid var(--bd)}.rctb tr.rcoff td{opacity:.55}
+.rccov{border-collapse:collapse;font-size:12px}.rccov th,.rccov td{padding:4px 6px;text-align:center;min-width:30px}.rccov td{border:1px solid var(--bd);font-weight:600}.rccov td.e{background:transparent}
+.rcg{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px;margin:6px 0}.rcg .rcw{grid-column:span 2}
+@media(max-width:520px){.rcg{grid-template-columns:1fr 1fr}.rcg .rcw{grid-column:1/-1}}
+.rcl{display:flex;flex-direction:column;gap:3px;font-size:13px}.rcl span{color:var(--mu)}.rcl input,.rcl select{width:100%}
+.rcfil select{width:100%}
+.rczg{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:6px}
+.rcz{display:flex;align-items:center;justify-content:space-between;gap:8px;border:1px solid var(--bd);border-radius:8px;padding:4px 8px;font-size:13px}.rcz input{width:76px;text-align:right}
+.rcform{border-left:4px solid var(--or)}
+.rctb td.tel{white-space:nowrap}

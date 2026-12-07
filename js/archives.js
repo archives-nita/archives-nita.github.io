@@ -7,7 +7,7 @@ const CAL=[["RC1","Reçus de caisse clients (toutes catégories)",10,"D"],["RC2"
 ["RH1","Dossier individuel du personnel",10,"P"],["RH2","Registres du personnel",30,"V"],["RH3","Dossiers de recrutement (non retenus)",5,"D"],["RH4","Dossiers de congés, absences",5,"D"],["RH5","Bulletins de paie",10,"D"],["RH6","Dossiers disciplinaires",10,"D"],["RH7","Déclarations fiscales et sociales (ITS, CNSS)",10,"D"],
 ["F1","Factures fournisseurs et pièces comptables",10,"D"],["F2","Bilans, comptes de résultat, états financiers",10,"V"],["F3","Journaux comptables, grands livres",10,"D"],["F4","Bons de commande, pièces d’achat",5,"D"],["F5","Quittances, reçus de paiement internes",5,"D"],["F6","TDR de collecte et documents budgétaires",5,"D"],
 ["J1","Contrats et conventions (IRBP, TP, baux)",10,"V"],["J2","Conventions partenaires et accords commerciaux",10,"V"],["J3","Dossiers de contentieux et recouvrement",10,"D"],["J4","PV de caisse, demandes d’explication, décharges",5,"D"],["J5","Documents à valeur probante",10,"V"],
-["M1","Factures et reçus MyNITA, NIGELEC, NDE",10,"D"],["M2","Contrats de partenariat, plateformes monétiques",10,"V"],["M3","Rapports de transaction et journaux électroniques",5,"D"],
+["M1","Factures et reçus MyNITA, NIGELEC, NDE",10,"D"],["M2","Contrats de partenariat, plateformes monétiques",10,"V"],["M3","Rapports de transaction et journaux électroniques",10,"D"],
 ["A1","Archivage : bordereaux, PV de destruction, plan de classement",0,"C"],["A2","Archivage : fiches de prêt, de sortie et de réservation",3,"D"],["A3","Archivage : registres, autorisations de consultation, rapports mensuels et de classement",5,"D"],["A4","Archivage : rapports d’activité annuels",10,"V"]];
 const SORT={D:"Destruction",V:"Versement aux archives historiques",C:"Conservation définitive",T:"Tri / sélection",P:"Destruction partielle à évaluer"};
 const AP=["Chef de service producteur","Directeur du service producteur","Directeur AJ/RH","Directeur Normes et Conformité","DGA (documents sensibles)"];
@@ -61,7 +61,7 @@ function applyRole(){const m=membres.find(x=>x.uid===P.id);P.fn=m?m.fonction:(P.
   P.stf=!!(P.admin||P.owner||["Archiviste","Responsable de service","Observateur"].includes(P.fn));P.dem=!P.stf&&P.fn==="Demandeur";P.lect=!P.stf&&!P.dem&&P.sb;
   if(P.sb&&typeof clLoad==="function")clLoad();
   const B=document.body.classList;P.obs=P.fn==="Observateur";B.toggle("r-obs",P.obs);B.toggle("stf",P.stf);B.toggle("r-dem",P.dem);B.toggle("r-lect",P.lect);
-  const ok={pret:!P.lect,cons:P.stf,rap:P.stf,vers:!P.dem&&!P.lect,team:!!(P.admin||P.owner),ia:!!(P.admin||P.owner),adm:!!(P.admin||P.owner)};if(ok[tab]===false)tab="dash";
+  const ok={recus:!!(P.arch||P.obs),pret:!P.lect,cons:P.stf,rap:P.stf,vers:!P.dem&&!P.lect,team:!!(P.admin||P.owner),ia:!!(P.admin||P.owner),adm:!!(P.admin||P.owner)};if(ok[tab]===false)tab="dash";{const rb=document.getElementById("nrcu");if(rb)rb.style.display=ok.recus?"":"none"}
   const nb=document.querySelector('nav button[data-v="pret"]');if(nb){const l=P.dem?"Mes demandes":"Prêts";if(nb.dataset.l!==l){nb.dataset.l=l;nb.dataset.s=l;nb._h=""}}
   PH.pret=P.dem?["Mes demandes","Vos demandes de consultation et de reproduction, et leur suivi."]:["Prêts et consultations","Sorties, retours et demandes de consultation."]}
 const FER=new Set(["01-01","04-24","05-01","08-03","12-18","12-25"]);

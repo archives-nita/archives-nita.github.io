@@ -762,7 +762,7 @@ const nextNum=(p,a)=>{const y=new Date().getFullYear(),re=new RegExp("^"+p+"-"+y
 async function freeNum(c,p,a){let n=nextNum(p,a);for(let i=0;i<50;i++){const s=await db.doc(c+"/"+hid(n)).get();if(!s||!s.exists)return n;n=n.replace(/\d+$/,k=>String(+k+1).padStart(3,"0"))}return n}
 const fmt=d=>d?esc(String(d).split("-").reverse().join("/")):"–";
 const TYPES=["Chrono","Carton","Chemise","Volume relié"],MODES=["Consultation sur place","Prêt interne","Remise au service"];
-const APP_VER="5 déc. 2026 – QR d’authenticité sur les documents imprimés, numérisation au téléphone dans la GED, liste d’un emplacement ouverte à l’écran 5.11";
+const APP_VER="6 déc. 2026 – Onglet « Reçus » : cartons archivés, collecte des sacs par zone, zones et chefs d’agence, rapports 5.13";
 document.addEventListener("wheel",e=>{const n=e.target.closest&&e.target.closest(".secnav,.gtabs");if(!n||n.scrollWidth<=n.clientWidth+1||Math.abs(e.deltaX)>Math.abs(e.deltaY))return;n.scrollLeft+=e.deltaY;e.preventDefault()},{passive:false});
 let db=null,docs=[],prets=[],membres=[],destr=[],demandes=[],lots=[],versements=[],controles=[],user=null,P={id:null,name:"",email:"",owner:false,admin:false,write:true},tab="dash",f={q:"",dir:"",an:"",typ:"",s:"",st:""};
 try{const o=new URLSearchParams(location.search).get("ouvrir");if(["dash","team","adm","pret","inv"].includes(o)){tab=o;history.replaceState(null,"",location.pathname+location.hash)}}catch(e){}
@@ -972,7 +972,7 @@ let rLast=0,rqF=0;
 function render(){bkSchedule();if(rqT||rqF)return;const go=()=>{rqT=0;rqF=requestAnimationFrame(()=>{rqF=0;rLast=performance.now();render0()})};if(performance.now()-rLast<200)rqT=setTimeout(go,40);else go()}
 function renderNow(){bkSchedule();if(rqT){clearTimeout(rqT);rqT=0}if(rqF){cancelAnimationFrame(rqF);rqF=0}rLast=performance.now();render0()}
 /* En-têtes de page : titre + phrase d'explication courte */
-const PH={vers:["Versements","Dossiers transmis par les services : reçus, contrôlés puis acceptés dans l’inventaire."],pret:["Prêts et consultations","Sorties, retours et demandes de consultation."],cons:["Conservation","Échéances, éliminations et calendrier de conservation."],rap:["Rapports","Rapports à générer, imprimer ou exporter vers Excel."],team:["Équipe","Comptes, rôles et périmètres, demandes d’accès."],adm:["Administration","Santé du système, sauvegardes, journaux, organisation et maintenance des données."],inv:["Inventaire","Toutes les entrées : filtres, prêt, fiche et emplacement."]};
+const PH={recus:["Gestion des reçus","Cartons de reçus archivés, collecte des sacs par zone, zones et rapports."],vers:["Versements","Dossiers transmis par les services : reçus, contrôlés puis acceptés dans l’inventaire."],pret:["Prêts et consultations","Sorties, retours et demandes de consultation."],cons:["Conservation","Échéances, éliminations et calendrier de conservation."],rap:["Rapports","Rapports à générer, imprimer ou exporter vers Excel."],team:["Équipe","Comptes, rôles et périmètres, demandes d’accès."],adm:["Administration","Santé du système, sauvegardes, journaux, organisation et maintenance des données."],inv:["Inventaire","Toutes les entrées : filtres, prêt, fiche et emplacement."]};
 const phd=t=>`<div class="phd"><span class="phi" aria-hidden="true">${navIco(t)}</span><div><h2>${esc(PH[t][0])}</h2><div class="mu">${esc(PH[t][1])}</div></div></div>`;
 /* État vide : icône, phrase, action */
 const empty=(ico,titre,txt,btn)=>`<div class="card empty"><span class="phi" aria-hidden="true">${navIco(ico)}</span><b>${esc(titre)}</b><div class="mu">${esc(txt)}</div>${btn||""}</div>`;
@@ -1030,6 +1030,10 @@ async function maintRegler(on){try{let msg="",fin=null,prev=true;const dl=d=>new
    index.html déclare chaque module par <link rel="nita-module" data-mod="…" href="js/….js?v=…" integrity="sha384-…"> :
    le navigateur ne le télécharge pas ; il est ajouté à la page au premier usage, avec son empreinte SRI. */
 const MODS={};
+/* 5.13 : onglet « Reçus » (module chargé à la demande, réservé au Service Archivage et à l'observateur) */
+function recusTab(){if(typeof window.recusView==="function")return window.recusView();
+  modCharger("recus").then(()=>{if(tab==="recus")render()}).catch(()=>toast("Le module des reçus n’a pas pu se charger. Rechargez la page."));
+  return '<div class="kpis"><div class="sk" style="height:76px"></div><div class="sk" style="height:76px"></div></div><div class="sk" style="height:160px"></div>'}
 function modCharger(nom){if(MODS[nom])return MODS[nom];
   const l=document.querySelector('link[rel="nita-module"][data-mod="'+nom+'"]');if(!l)return Promise.reject(new Error("module "+nom+" absent"));
   return MODS[nom]=new Promise((ok,ko)=>{const s=document.createElement("script");s.src=l.getAttribute("href");const ig=l.getAttribute("integrity");if(ig)s.integrity=ig;s.async=false;
@@ -1046,7 +1050,7 @@ function render0(){
   $("#dl_emp").innerHTML=[...new Set(docs.map(d=>d.empl).filter(Boolean))].sort((a,b)=>cmp(a,b)).map(x=>`<option value="${esc(x)}">`).join("")}
   if(!db)return;
   applyRole();
-  $("#app").innerHTML=(PH[tab]?phd(tab):"")+(tab==="dash"?dash():tab==="inv"?inv():tab==="pret"?pret():tab==="cons"?cons():tab==="vers"?vers():tab==="rap"?rapports():tab==="isad"?isadView():tab==="ia"?iaView():tab==="fic"?(tab="dash",dash()):tab==="ged"?gedView():tab==="adm"?adminView():team());
+  $("#app").innerHTML=(PH[tab]?phd(tab):"")+(tab==="dash"?dash():tab==="inv"?inv():tab==="pret"?pret():tab==="cons"?cons():tab==="recus"?recusTab():tab==="vers"?vers():tab==="rap"?rapports():tab==="isad"?isadView():tab==="ia"?iaView():tab==="fic"?(tab="dash",dash()):tab==="ged"?gedView():tab==="adm"?adminView():team());
   {const fb=$("#fab");if(fb)fb.style.visibility=tab==="dash"||tab==="inv"?"":"hidden"}
   const badge=v=>{let n=0;if(v==="ged")n+=window.GNEW||0;if(v==="pret"){if(P.arch)n+=prets.filter(p=>p.statut==="en_cours"&&late(p)).length+demandes.filter(x=>x.statut==="validee").length;if(P.val)n+=demandes.filter(demCanVal).length}else if(P.arch&&v==="cons")n=0;else if(P.arch&&v==="vers")n=versements.filter(x=>x.statut==="a_controler"||x.statut==="propose").length;return n};
   let nTot=0;document.querySelectorAll("nav button[data-v]").forEach(b=>{b.classList.toggle("on",b.dataset.v===tab);if(!b.dataset.l)b.dataset.l=b.textContent;const n=badge(b.dataset.v);nTot+=n;const h=navH(b,n);if(b._h!==h){b.innerHTML=h;b._h=h}});navMore();navSync();requestAnimationFrame(toolsFade);
