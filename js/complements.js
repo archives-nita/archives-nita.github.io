@@ -434,9 +434,18 @@ try{
     if(hs.length<4){if(old)old.remove();return}
     const sig=hs.map(h=>clean(h.textContent)).join("|");if(old&&old.dataset.sig===sig)return;
     const n=document.createElement("div");n.className="secnav";n.dataset.sig=sig;n.setAttribute("role","navigation");n.setAttribute("aria-label","Sections de la page");
+    const fl=(c,t,l)=>{const b=document.createElement("button");b.type="button";b.className="snf "+c;b.setAttribute("aria-label",l);b.title=l;b.innerHTML=`<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${t==="‹"?"M15 5l-7 7 7 7":"M9 5l7 7-7 7"}"/></svg>`;b.onclick=e=>{e.stopPropagation();n.scrollBy({left:(c==="g"?-1:1)*Math.max(160,n.clientWidth*.7),behavior:"smooth"})};return b};
+    n.appendChild(fl("g","‹","Sections précédentes"));
     hs.forEach((h,i)=>{if(!h.id)h.id="sec_"+i;const b=document.createElement("button");b.type="button";b.dataset.cible=h.id;b.textContent=clean(h.textContent);b.onclick=()=>{const y=h.getBoundingClientRect().top+scrollY-(innerWidth<1024?70:16);scrollTo({top:y,behavior:"smooth"})};n.appendChild(b)});
+    n.appendChild(fl("d","›","Sections suivantes"));
     const ph=app.querySelector(":scope > .phd");if(old)old.replaceWith(n);else if(ph)ph.after(n);else app.prepend(n);
   }finally{busy=false}}
+  /* 5.14 : à la souris, la barre se fait glisser (cliquer-tirer) ; la molette la fait défiler (js/noyau.js) */
+  let dr=null;
+  document.addEventListener("pointerdown",e=>{const n=e.target.closest&&e.target.closest(".secnav");if(!n||e.pointerType!=="mouse"||e.button!==0||n.scrollWidth<=n.clientWidth+1||e.target.closest(".snf"))return;dr={n,x:e.clientX,l:n.scrollLeft,m:false}});
+  document.addEventListener("pointermove",e=>{if(!dr)return;const dx=e.clientX-dr.x;if(!dr.m&&Math.abs(dx)>5){dr.m=true;dr.n.classList.add("snd")}if(dr.m)dr.n.scrollLeft=dr.l-dx});
+  document.addEventListener("pointerup",()=>{if(dr&&dr.m){dr.n.__nc=Date.now();dr.n.classList.remove("snd")}dr=null});
+  document.addEventListener("click",e=>{const n=e.target.closest&&e.target.closest(".secnav");if(n&&n.__nc&&Date.now()-n.__nc<350){e.stopPropagation();e.preventDefault()}},true);
   /* construit avant l’affichage de l’écran : le contenu ne « saute » plus vers le bas */
   new MutationObserver(build).observe(app,{childList:true,subtree:false});
   setTimeout(build,800);

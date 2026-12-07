@@ -743,3 +743,9 @@ body.fabc #fab{transform:translateY(160%) scale(.9);opacity:0;pointer-events:non
 /* 5.14 tableau de bord */
 .kpi .kps{display:block;text-transform:none;letter-spacing:0;font-weight:400;font-size:11px;margin-top:2px;color:var(--mu)}
 .mdem .mdl{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 0;border-top:1px solid var(--bd)}.mdem .mdl:first-of-type{border-top:none}.mdem .mdt{min-width:0}.mdem .mdt b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}.mdem .mdt small{color:var(--mu)}.mdem .mdl .b{white-space:nowrap;flex:none}
+/* 5.14 : flèches du sommaire des sections (visibles seulement s'il y a une suite) et glissement à la souris */
+.secnav button.snf{position:sticky;z-index:2;flex:0 0 auto;display:none;align-items:center;justify-content:center;width:34px;min-width:34px;padding:0!important;font-size:22px;line-height:1;font-weight:700;color:var(--ac)!important;background:var(--cd)!important;border:1px solid var(--bd)!important;border-radius:10px!important;box-shadow:0 1px 6px rgba(16,24,64,.18)!important;cursor:pointer}
+.secnav button.snf.g{left:0}.secnav button.snf.d{right:0;margin-left:auto}
+.secnav.fx-d button.snf.g,.secnav.fx-f button.snf.d{display:flex}
+.secnav button.snf:hover{background:var(--as)!important}
+@media (hover:hover) and (pointer:fine){.secnav{cursor:grab}.secnav.snd{cursor:grabbing;user-select:none}.secnav.snd button{pointer-events:none}}

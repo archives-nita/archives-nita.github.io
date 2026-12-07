@@ -1,4 +1,4 @@
-/* Archives NITA – service worker (v5.02 : modules chargés à la demande, pas mis en cache d’avance ; v4.99 : polices hébergées par l’application ; v4.93 : page découpée en fichiers css/ et js/ ; v4.5 : notifications, mise à jour forcée des pages anciennes) */
+/* Archives NITA – service worker (v5.14 : fichiers de la page affichée gardés pendant une mise à jour ; v5.02 : modules chargés à la demande, pas mis en cache d’avance ; v4.99 : polices hébergées par l’application ; v4.93 : page découpée en fichiers css/ et js/ ; v4.5 : notifications, mise à jour forcée des pages anciennes) */
 const V = "archives-v4.94";
 const SHELL = ["./", "manifest.json", "icone-192.png", "icone-512.png"];
 /* fichiers du site appelés par la page : « css/app.css?v=… », « js/noyau.js?v=… » (v = début de l'empreinte SHA-256 du contenu) */
@@ -32,7 +32,10 @@ async function pageFast(e) {
     if (okToStore(r)) {
       const nouveau = await r.clone().text();
       await c.put("./", r.clone());
-      const pf = purgerFic(c, nouveau).catch(() => {}); try { e.waitUntil(pf); } catch (x) {}
+      /* 5.14 : on garde aussi les fichiers de la page déjà affichée (servie depuis le cache) : sans cela, après une mise à jour,
+         l'ancienne page demandait des fichiers venant d'être retirés, recevait les nouveaux et le navigateur les refusait
+         (empreinte différente) : page de connexion sans mise en forme. Ils seront retirés à l'ouverture suivante. */
+      const pf = (async () => purgerFic(c, nouveau + (ancien ? await ancien : "")))().catch(() => {}); try { e.waitUntil(pf); } catch (x) {}
       if (ancien && (await ancien) !== nouveau) { for (const cl of await self.clients.matchAll({ type: "window" })) cl.postMessage({ t: "maj" }); }
     }
     return r;
