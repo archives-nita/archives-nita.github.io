@@ -30,8 +30,8 @@ try{
     const vis=cls=>{const t=document.createElement("button");t.className=cls;t.style.position="absolute";t.style.visibility="hidden";document.body.appendChild(t);const ok=getComputedStyle(t).display!=="none";t.remove();return ok};
     const fire=(a,cls)=>{const t=document.createElement("button");t.className=cls;t.dataset.a=a;t.style.display="none";document.body.appendChild(t);t.click();setTimeout(()=>t.remove(),0)};
     if(vis("rq"))acts.push(mk("Actions","pret","Demander une consultation","Choisir un document et faire la demande",()=>fire("dem","rq")));
-    if(vis("w"))acts.push(mk("Actions","pret","Sortie directe","Remettre un document à un agent",()=>fire("lend","w")));
-    if(vis("w")&&typeof P!=="undefined"&&P.arch)acts.push(mk("Actions","rap","Reproduction (copie scannée)","Délivrer une copie numérique",()=>fire("copie","w")));
+    if(vis("w"))acts.push(mk("Actions","pret","Remise directe","Remettre tout de suite un document à un agent présent",()=>fire("lend","w")));
+    if(vis("w")&&typeof P!=="undefined"&&P.arch)acts.push(mk("Actions","rap","Délivrer une copie","Reproduction : envoyer une copie scannée",()=>fire("copie","w")));
     else if(vis("rq"))acts.push(mk("Actions","rap","Demande de reproduction","Demander une copie scannée",()=>fire("demcopie","rq")));
     if(window.PLATFORM_SB&&typeof P!=="undefined"&&!P.lect&&!P.obs&&typeof rcNew==="function")acts.push(mk("Actions","isad","Je cherche un document introuvable","Publier une recherche pour les collègues et le Service Archivage",()=>rcNew()));
     const acct=document.getElementById("acct");

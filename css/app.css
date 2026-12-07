@@ -739,3 +739,7 @@ body.fabc #fab{transform:translateY(160%) scale(.9);opacity:0;pointer-events:non
 .rcz{display:flex;align-items:center;justify-content:space-between;gap:8px;border:1px solid var(--bd);border-radius:8px;padding:4px 8px;font-size:13px}.rcz input{width:76px;text-align:right}
 .rcform{border-left:4px solid var(--or)}
 .rctb td.tel{white-space:nowrap}
+
+/* 5.14 tableau de bord */
+.kpi .kps{display:block;text-transform:none;letter-spacing:0;font-weight:400;font-size:11px;margin-top:2px;color:var(--mu)}
+.mdem .mdl{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 0;border-top:1px solid var(--bd)}.mdem .mdl:first-of-type{border-top:none}.mdem .mdt{min-width:0}.mdem .mdt b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}.mdem .mdt small{color:var(--mu)}.mdem .mdl .b{white-space:nowrap;flex:none}
