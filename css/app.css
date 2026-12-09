@@ -749,3 +749,20 @@ body.fabc #fab{transform:translateY(160%) scale(.9);opacity:0;pointer-events:non
 .secnav.fx-d button.snf.g,.secnav.fx-f button.snf.d{display:flex}
 .secnav button.snf:hover{background:var(--as)!important}
 @media (hover:hover) and (pointer:fine){.secnav{cursor:grab}.secnav.snd{cursor:grabbing;user-select:none}.secnav.snd button{pointer-events:none}}
+/* 5.16 reçus : sacs en attente en grille, collectes modifiables */
+.rcatt{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px;margin-top:8px}
+.rcatt>div{display:flex;justify-content:space-between;align-items:center;gap:6px;padding:7px 10px;border:1px solid var(--bd);border-radius:10px;background:var(--bg2,rgba(43,58,140,.04));font-size:13px}
+.rcatt>div span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--mu)}.rcatt>div b{font-variant-numeric:tabular-nums}
+.rcdt{margin:2px 0 6px;font-size:12.5px}
+.rcedit{border:2px solid var(--ac)}
+.rcgi{border-top:1px solid var(--bd);padding:9px 2px}.rcgi:first-child{border-top:none}
+.rcgi.rcsel{background:color-mix(in srgb,var(--ac) 8%,transparent);border-radius:10px;padding:9px 8px}
+.rcgh{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}.rcgh small{display:block;color:var(--mu);font-size:12.5px}
+.rcgh em{font-style:normal;font-weight:700;font-size:18px;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}.rcgh em small{display:block;font-weight:400;font-size:11px;color:var(--mu)}
+.rcga{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.rcdet{margin-top:6px;padding:6px 8px;border-radius:8px;background:var(--bg2,rgba(43,58,140,.04));font-size:12.5px;line-height:1.7}.rcdet span{display:inline-block;margin-right:14px;white-space:nowrap}
+/* 5.16 : documents en ma possession, fin d'utilisation signalée */
+.mspos .mdl,.mdem .mdl{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 0;border-top:1px solid var(--bd)}
+.mspos .mdt{min-width:0}.mspos .mdt b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}.mspos .mdt small{color:var(--mu)}
+.mspos .mdl .sm,.mspos .mdl .b{flex:none;white-space:nowrap}
+.pfin{margin:4px 0 2px;padding:6px 10px;border-radius:8px;background:color-mix(in srgb,var(--ok,#1f8a4c) 12%,transparent);color:var(--tx);font-size:13px}

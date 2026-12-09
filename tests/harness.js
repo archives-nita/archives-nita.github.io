@@ -89,6 +89,7 @@ async function launch(opts = {}) {
     }
     if (P === '/rest/v1/documents_historique') { const id = (S.get('doc_id') || '').replace('eq.', ''), d = DATA.docs.find(x => x.id === id); return json(route, d ? [{ t: '2026-11-17T10:00:00Z', nom: 'Essai TEST', op: 'update', ancien: { ...d.data, empl: 'Armoire 9', obs: 'ancienne note' } }] : []) }
     if (P === '/rest/v1/rpc/lot_ecrire') { let ops = []; try { ops = JSON.parse(q.postData() || '{}').p_ops || [] } catch (e) { } MF.log.push('lot:' + JSON.stringify(ops).slice(0, 600)); return json(route, ops.length) }
+    if (P.startsWith('/rest/v1/rpc/') && opts.rpc && Object.prototype.hasOwnProperty.call(opts.rpc, P.slice(13))) { const fn = opts.rpc[P.slice(13)]; let b = {}; try { b = JSON.parse(q.postData() || '{}') } catch (e) { } MF.log.push('rpc:' + P.slice(13) + ':' + JSON.stringify(b).slice(0, 300)); return json(route, typeof fn === 'function' ? fn(b) : fn) }
     if (P.startsWith('/rest/v1/rpc/')) { log.unknown.add('rpc ' + P.slice(13)); return json(route, P.endsWith('merge_doc') ? true : null) }
     if (P.startsWith('/rest/v1/')) { log.unknown.add(m + ' ' + P + '?' + (S.get('select') || '').slice(0, 40)); return json(route, (q.headers()['accept'] || '').includes('vnd.pgrst.object') ? null : []) }
     log.unknown.add(m + ' ' + P); return json(route, []);

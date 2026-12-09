@@ -762,7 +762,7 @@ const nextNum=(p,a)=>{const y=new Date().getFullYear(),re=new RegExp("^"+p+"-"+y
 async function freeNum(c,p,a){let n=nextNum(p,a);for(let i=0;i<50;i++){const s=await db.doc(c+"/"+hid(n)).get();if(!s||!s.exists)return n;n=n.replace(/\d+$/,k=>String(+k+1).padStart(3,"0"))}return n}
 const fmt=d=>d?esc(String(d).split("-").reverse().join("/")):"–";
 const TYPES=["Chrono","Carton","Chemise","Volume relié"],MODES=["Consultation sur place","Prêt interne","Remise au service"];
-const APP_VER="7 déc. 2026 – Mise à jour sans page de connexion brute, flèches du sommaire des sections 5.15";
+const APP_VER="9 déc. 2026 – Reçus : collectes modifiables ; demandeur automatique ; « J’ai terminé » prévient les archives 5.16";
 document.addEventListener("wheel",e=>{const n=e.target.closest&&e.target.closest(".secnav,.gtabs");if(!n||n.scrollWidth<=n.clientWidth+1||Math.abs(e.deltaX)>Math.abs(e.deltaY))return;n.scrollLeft+=e.deltaY;e.preventDefault()},{passive:false});
 let db=null,docs=[],prets=[],membres=[],destr=[],demandes=[],lots=[],versements=[],controles=[],user=null,P={id:null,name:"",email:"",owner:false,admin:false,write:true},tab="dash",f={q:"",dir:"",an:"",typ:"",s:"",st:""};
 try{const o=new URLSearchParams(location.search).get("ouvrir");if(["dash","team","adm","pret","inv"].includes(o)){tab=o;history.replaceState(null,"",location.pathname+location.hash)}}catch(e){}
@@ -813,6 +813,18 @@ function stats(){
 function kpiPortee(){if(P.arch||P.obs||P.admin||P.owner)return "tous services confondus";const m=membres.find(x=>x.uid===P.id)||{};return m.perimDir&&!m.perimSrv?"de votre direction":"de votre service"}
 function nDemTraiter(){if(P.obs)return demandes.filter(x=>x.statut==="a_valider"||x.statut==="validee").length;
   const v=demandes.filter(demCanVal).length;return v+(P.arch?demandes.filter(x=>x.statut==="validee").length:0)}
+/* 5.16 : documents sortis au nom de l'agent ; bouton « J'ai terminé » qui prévient le Service Archivage (e-mail + notification) */
+let MS=null,MSt=0,MSb=false;
+async function msLoad(force){if(MSb||(!force&&MS&&Date.now()-MSt<60000))return;MSb=true;MSt=Date.now();try{const {data,error}=await gsb().rpc("mes_sorties");if(!error){MS=data||[];if(tab==="pret"||tab==="dash")render()}}catch(e){}finally{MSb=false}}
+function msHTML(){if(!window.PLATFORM_SB||P.arch||P.obs)return "";if(!MS){msLoad();return ""}if(!MS.length)return "";const a=MS.filter(x=>!x.fin_le),f=MS.filter(x=>x.fin_le);
+  return `<div class="card mspos"><div class="top"><b>Documents en ma possession (${MS.length})</b>${a.length>1?`<button class="sm pri" data-a="msfin" data-v="*">J’ai terminé avec tout</button>`:""}</div>${MS.map(x=>`<div class="mdl"><span class="mdt"><b>${esc(x.doc_label||"Document")}</b><small>${esc(x.mode||"")} · sorti le ${fmt(x.sortie)}${x.prevu?" · retour prévu le "+fmt(x.prevu):""}</small></span>${x.fin_le?'<span class="b ok">Signalé</span>':`<button class="sm" data-a="msfin" data-v="${esc(x.id)}">J’ai terminé</button>`}</div>`).join("")}<div class="mu" style="font-size:12px;margin-top:6px">${f.length?"Le Service Archivage a été prévenu et passera récupérer les documents signalés. ":""}Quand vous avez fini, touchez « J’ai terminé » : le Service Archivage reçoit un e-mail et une notification pour venir les récupérer.</div></div>`}
+async function msFin(v){if(!MS)return;const L=(v==="*"?MS.filter(x=>!x.fin_le):MS.filter(x=>x.id===v&&!x.fin_le));if(!L.length)return;
+  $("#dlg").innerHTML=`<h2>J’ai terminé</h2><div class="mu">Le Service Archivage sera prévenu (e-mail et notification) pour venir récupérer :</div><ul style="margin:6px 0 8px 18px">${L.map(x=>`<li>${esc(x.doc_label||"Document")}</li>`).join("")}</ul><label for="f_msn">Où récupérer les documents ? (facultatif)</label><input id="f_msn" maxlength="300" placeholder="Ex. : bureau 12, 2e étage ; ou à mon poste jusqu’à 16 h">
+  <div class="acts"><button class="pri" data-a="msok">Prévenir le Service Archivage</button><button data-a="close">Annuler</button></div>`;$("#dlg").showModal();MS.sel=L.map(x=>x.id)}
+async function msOk(){const ids=(MS&&MS.sel)||[];if(!ids.length)return;const b=$("#dlg .pri");if(b)b.disabled=true;
+  try{const {data,error}=await gsb().rpc("signaler_fin_utilisation",{p_ids:ids,p_note:String(($("#f_msn")||{}).value||"").trim().slice(0,300)});if(error)throw new Error(error.message||"Erreur");
+    $("#dlg").close();toast(data?"Le Service Archivage est prévenu : il passera récupérer "+(data>1?"les documents":"le document")+".":"Déjà signalé.");await msLoad(true)}
+  catch(e){if(b)b.disabled=false;fail(e)}}
 function mesDem(){if(P.arch||P.obs)return "";const L=demandes.filter(x=>x.par===P.id).sort((a,b)=>(b.creeLe||"").localeCompare(a.creeLe||"")||String(b.id).localeCompare(String(a.id)));if(!L.length)return "";
   const st=x=>x.statut==="refusee"||x.statut==="annulee"?"er":x.statut==="validee"||x.statut==="traitee"?"ok":"wa";
   return `<div class="card mdem"><div class="top"><b>Mes dernières demandes</b><span class="mu">${L.length} au total</span></div>${L.slice(0,3).map(x=>`<div class="mdl"><span class="mdt"><b>${esc(dItems(x).length>1?dItems(x).length+" documents":x.docLabel||"Document")}</b><small>${x.mode==="Copie scannée"?"Reproduction":"Consultation"} · demandée le ${fmt(x.creeLe)}</small></span><span class="b ${st(x)}">${x.statut==="traitee"?(x.mode==="Copie scannée"?"Délivrée":"Traitée"):DST[x.statut]||esc(x.statut)}</span></div>`).join("")}<div class="acts"><button class="sm pri" data-a="tab" data-v="pret">Voir l’historique</button></div></div>`}
@@ -863,7 +875,7 @@ function dashCorps(s,by,max){return `${ready&&!docs.length?'<div class="card"><b
   ${P.stf?(n=>`<button class="kpi" data-a="tab" data-v="pret"><b style="color:${n&&!P.obs?"var(--wa,#b26a00)":"inherit"}">${n}</b><span class="mu">${P.obs?"Demandes en cours":"Demandes à traiter"}</span></button>`)(nDemTraiter()):""}
   ${P.stf?`<button class="kpi" data-a="pvgo"><b>${s.open.length}</b><span class="mu">Sorties en cours</span></button>
   <button class="kpi" data-a="pvgo"><b style="color:${s.late.length?"var(--er)":"inherit"}">${s.late.length}</b><span class="mu">En retard</span></button>`:P.dem?(n=>`<button class="kpi" data-a="tab" data-v="pret"><b>${n}</b><span class="mu">Mes demandes en cours</span></button>`)(demandes.filter(x=>x.par===P.id&&(x.statut==="a_valider"||x.statut==="validee")).length):""}</div>
-  ${mesDem()}${todo()}${P.stf?qui(s):""}${P.stf&&nEchu()?`<div class="card late"><b>${nEchu()} entrée(s) à éliminer</b><div class="mu">Échéance dépassée selon le calendrier de conservation.</div><div class="acts"><button class="sm pri" data-a="tab" data-v="cons">Voir</button></div></div>`:""}${yearChart()}<h2>Unités par direction</h2>`+(Object.keys(by).sort(cmp).map(k=>`<div>${esc(k)} <span class="mu">(${by[k]})</span></div><div class="bar"><i style="width:${by[k]/max*100}%"></i></div>`).join("")||'<div class="vide"><span class="vdi" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg></span><div><div>Aucun document encore dans l’inventaire.</div><button class="sm pri w" data-a="new">+ Nouvelle entrée</button></div></div>')
+  ${P.arch?"":msHTML()}${mesDem()}${todo()}${P.stf?qui(s):""}${P.stf&&nEchu()?`<div class="card late"><b>${nEchu()} entrée(s) à éliminer</b><div class="mu">Échéance dépassée selon le calendrier de conservation.</div><div class="acts"><button class="sm pri" data-a="tab" data-v="cons">Voir</button></div></div>`:""}${yearChart()}<h2>Unités par direction</h2>`+(Object.keys(by).sort(cmp).map(k=>`<div>${esc(k)} <span class="mu">(${by[k]})</span></div><div class="bar"><i style="width:${by[k]/max*100}%"></i></div>`).join("")||'<div class="vide"><span class="vdi" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg></span><div><div>Aucun document encore dans l’inventaire.</div><button class="sm pri w" data-a="new">+ Nouvelle entrée</button></div></div>')
   +(P.stf&&s.late.length?`<h2 style="margin-top:16px">Retours en retard (${s.late.length})</h2>`+s.late.slice(0,5).map(pretCard).join("")+(s.late.length>5?`<div class="acts"><button class="sm pri" data-a="pvgo">Voir les ${s.late.length} retours en retard</button></div>`:""):"")+topStats()+`<p class="mu" style="font-size:11px;text-align:center;margin-top:18px">Archives NITA · version ${APP_VER}<br>© 2026 NITA SA – Service Archivage. Tous droits réservés.</p>`;
 }
 
@@ -936,7 +948,7 @@ function inv(){
 function pretCard(p){
   const op=p.statut==="en_cours";
   return `<div class="card ${late(p)?"late":""}"><div class="top"><b>${tab==="pret"?`<input type="checkbox" class="psel" value="${esc(p.id)}" ${PS.has(p.id)?"checked":""} style="width:auto;min-height:0;margin-right:6px;vertical-align:middle">`:""}${esc(p.docLabel)}</b><span class="b ${p.statut==="annule"?"er":op?(late(p)?"er":"wa"):"ok"}">${p.statut==="annule"?"Annulée":op?(late(p)?"En retard · J+"+jRet(p):"En cours"):"Rendu"}</span></div>
-  <div class="mu">${esc(p.demandeur)} (${esc(p.service)}) · ${esc(p.mode)}</div>
+  <div class="mu">${esc(p.demandeur)} (${esc(p.service)}) · ${esc(p.mode)}</div>${op&&p.finLe?`<div class="pfin"><b>Terminé : à récupérer</b> · signalé le ${fmt(String(p.finLe).slice(0,10))}${String(p.finLe).length>10?" à "+esc(String(p.finLe).slice(11,16)):""}${p.finNote?" · « "+esc(p.finNote)+" »":""}</div>`:""}
   <div class="mu">Sortie ${fmt(p.sortie)} · retour prévu ${fmt(p.prevu)}${p.retour?" · rendu le "+fmt(p.retour):""}${p.valide?" · validé par "+esc(p.valide):""}${p.valideUid?` · validé par <span data-uid="${esc(p.valideUid)}"></span>`:""}${p.par?` · saisi par <span data-uid="${esc(p.par)}"></span>`:""}</div>
   <div class="acts">${op?`<button class="sm pri w" data-a="back" data-v="${esc(p.id)}">Enregistrer le retour</button>${P.arch?`<button class="sm w" data-rs="${esc(p.grp||p.id)}">Relancer l’emprunteur</button>`:""}<button class="sm w lnk dg" data-a="canpret" data-v="${esc(p.id)}">Annuler la sortie</button>`:p.statut==="annule"?"":`<button class="sm w" data-a="undo" data-v="${esc(p.id)}">Annuler le retour</button>`}${(dm=>dm?`<button class="sm" data-a="ddet" data-v="${esc(dm.id)}">Voir la demande</button>`:"")(demOf(p))}</div></div>`;
 }
@@ -967,8 +979,8 @@ function pbody(){
   <h2 style="margin-top:16px">Registre (${h.length})</h2>${cards(h,0,PRL)||'<p class="mu">Registre vide.</p>'}${P.arch?cjHTML():""}`;
 }
 function pret(){
-  if(!P.stf)return `<div class="row"><button class="pri rq" data-a="dem">Demander une consultation</button><button class="rq" data-a="demcopie">Demande de reproduction (copie scannée)</button></div>${mcHTML()}${demSec()}`;
-  return `<div class="row"><button class="pri rq" data-a="dem">Demander une consultation</button>${P.arch?"":`<button class="rq" data-a="demcopie">Demande de reproduction (copie scannée)</button>`}<button class="w" data-a="lend">Remise directe d’un document</button></div>${P.arch?"":mcHTML()}${demSec()}
+  if(!P.stf)return `<div class="row"><button class="pri rq" data-a="dem">Demander une consultation</button><button class="rq" data-a="demcopie">Demande de reproduction (copie scannée)</button></div>${msHTML()}${mcHTML()}${demSec()}`;
+  return `<div class="row"><button class="pri rq" data-a="dem">Demander une consultation</button>${P.arch?"":`<button class="rq" data-a="demcopie">Demande de reproduction (copie scannée)</button>`}<button class="w" data-a="lend">Remise directe d’un document</button></div>${P.arch?"":msHTML()+mcHTML()}${demSec()}
   ${(o=>o.length&&P.arch?(n=>`<div class="card ${n?"late":""}" style="margin:8px 0"><div class="top stk"><span><b>Relance des emprunteurs par e-mail</b><span class="mu" style="display:block">${new Set(o.map(rsCle)).size} emprunteur(s) · ${o.length} document(s) en sortie${n?` · <b style="color:var(--er)">${n} en retard</b>`:""}. Écrivez à un seul emprunteur ou à tous en même temps.</span></span><button class="sm pri w" data-rs="">Relancer par e-mail</button></div></div>`)(o.filter(late).length):"")(prets.filter(p=>p.statut==="en_cours"))}
   <div class="row seg" role="group" aria-label="Affichage des prêts"><button class="${pv==="cours"?"pri":""}" aria-pressed="${pv==="cours"}" data-a="pvw" data-v="cours">Documents en prêt (${prets.filter(p=>p.statut==="en_cours").length})</button><button class="${pv===""?"pri":""}" aria-pressed="${pv===""}" data-a="pvw" data-v="">Tout l’historique</button></div>
   <input id="pq" placeholder="Rechercher (demandeur, service, document, mode…)" value="${esc(pq)}" style="margin:8px 0"><div id="psb">${psBarHtml()}</div><div id="plst">${pbody()}</div>`;
@@ -1147,6 +1159,8 @@ function openLend(docId){
   $("#f_nodate").addEventListener("change",e=>{$("#f_prevu").disabled=e.target.checked;if(e.target.checked)$("#f_prevu").value="";else $("#f_prevu").value=plus(7)});
   L.showModal();lsCount();requestAnimationFrame(()=>requestAnimationFrame(()=>{if($("#ls_lst"))lsList()}));
 }
+/* 5.16 : compte de l'emprunteur (nom identique à celui d'un compte), pour qu'il puisse signaler la fin d'utilisation */
+function empUid(n){const k=String(n||"").trim().toLowerCase().replace(/\s+/g," ");if(!k)return "";const L=membres.filter(m=>String(m.name||"").trim().toLowerCase().replace(/\s+/g," ")===k);return L.length===1?(L[0].uid||""):""}
 async function saveLend(){
   const g=k=>$("#f_"+k).value.trim(),sel=[...LS].map(id=>docs.find(x=>x.id===id)).filter(d=>d&&d.statut==="disponible");
   if(!sel.length)return toast("Cochez au moins un document.");
@@ -1158,7 +1172,7 @@ async function saveLend(){
   try{
     for(let i=0;i<sel.length;i+=20){
       await Promise.all(sel.slice(i,i+20).map(async d=>{
-        await db.collection("prets").doc().set({docId:d.id,docLabel:`${d.intitule} (${esc(d.annee)}, ${d.service})`,titre:d.intitule||"",type:d.type||"",cote:d.cote||"",annee:d.annee||"",direction:d.direction||"",dservice:d.service||"",ref,grp,demandeur:g("dem"),service:g("srv"),mode:g("mode"),valide:g("val"),sortie:g("sortie"),prevu,retour:"",statut:"en_cours",par:P.id||""});
+        await db.collection("prets").doc().set({docId:d.id,docLabel:`${d.intitule} (${esc(d.annee)}, ${d.service})`,titre:d.intitule||"",type:d.type||"",cote:d.cote||"",annee:d.annee||"",direction:d.direction||"",dservice:d.service||"",ref,grp,demandeur:g("dem"),emp:empUid(g("dem")),service:g("srv"),mode:g("mode"),valide:g("val"),sortie:g("sortie"),prevu,retour:"",statut:"en_cours",par:P.id||""});
         await db.doc("docs/"+d.id).update({statut:"en_pret"});
       }));
     }

@@ -170,16 +170,28 @@ function openDem(){
   <div class="row" style="gap:8px"><select id="f_ddir"><option value="">Toutes les directions</option>${dirs.map(x=>`<option>${esc(x)}</option>`).join("")}</select><select id="f_dsrv"><option value="">Tous les services</option></select><select id="f_dan"><option value="">Toutes les années</option>${[...new Set(docs.filter(d=>d.statut==="disponible"&&d.annee).map(d=>String(d.annee)))].sort().map(x=>`<option>${esc(x)}</option>`).join("")}</select></div>
   <div class="mu" id="f_dn" style="margin:4px 0"></div><div id="f_dl" style="max-height:230px;overflow:auto;border:1px solid var(--bd);border-radius:10px"></div><div id="f_drc"></div>
   <div class="mu" id="f_dsel" style="margin:6px 0 2px"></div>
-  ${inp("nom","Nom et prénom du demandeur","",'autocomplete="name"')}${inp("srv","Service du demandeur","",'list="dl_srv"')}${inp("poste","Poste du demandeur")}<label for="f_mode">Modalité souhaitée</label><select id="f_mode">${[...MODES,"Copie scannée"].map(m=>`<option value="${m}">${m==="Copie scannée"?"Reproduction (copie scannée)":m}</option>`).join("")}</select>
+  <div id="dm_moi"><div class="mu">Chargement de votre compte…</div></div><label for="f_mode">Modalité souhaitée</label><select id="f_mode">${[...MODES,"Copie scannée"].map(m=>`<option value="${m}">${m==="Copie scannée"?"Reproduction (copie scannée)":m}</option>`).join("")}</select>
   ${inp("objet","Objet de la consultation (pour une reproduction : pièce voulue)")}${inp("sou","Date souhaitée",today(),'type="date"')}
   <div class="mu">Vous pouvez cocher plusieurs documents dans une même demande. Votre chef de service ou directeur valide la demande, puis les archives la traitent sous 24 heures ouvrables.</div>
   <div class="acts"><button class="pri" data-a="savedem">Envoyer la demande</button><button data-a="close">Annuler</button></div>`;
-  $("#dlg").showModal();dsSrv();dsSel();requestAnimationFrame(()=>requestAnimationFrame(()=>{if($("#f_dl"))fillDocs()}));
+  $("#dlg").showModal();dsSrv();dsSel();requestAnimationFrame(()=>requestAnimationFrame(()=>{if($("#f_dl"))fillDocs()}));demMoi();
 }
+/* 5.16 : nom et service repris du compte connecté (le serveur les impose aussi) ; le Service Archivage peut saisir pour une autre personne */
+async function demMoi(autre){const o=$("#dm_moi");if(!o)return;
+  let m=null;if(!autre)try{const {data}=await gsb().from("members").select("nom,prenom,perim_dir,perim_srv").eq("user_id",P.id).maybeSingle();m=data}catch(e){}
+  let poste="";try{poste=localStorage.getItem("nita_poste")||""}catch(e){}
+  const nom=autre?"":((m&&((m.prenom||"")+" "+(m.nom||"")).trim())||P.name||""),srv=autre?"":((m&&(m.perim_srv||m.perim_dir))||""),ro=(v,t)=>v&&!autre?` value="${esc(v)}" readonly aria-readonly="true" title="${t}"`:"";
+  if(!$("#dm_moi"))return;
+  o.innerHTML=`<label for="f_nom">Nom et prénom du demandeur</label><input id="f_nom" autocomplete="name"${ro(nom,"Repris de votre compte")}>
+    <label for="f_srv">Service du demandeur</label><input id="f_srv" list="dl_srv"${ro(srv,"Repris de votre compte")}>
+    <label for="f_poste">Poste du demandeur</label><input id="f_poste" maxlength="120" value="${esc(autre?"":poste)}" placeholder="Ex. : comptable, chargé de clientèle…" autocomplete="organization-title">
+    ${autre?'<div class="mu" style="font-size:12px">Demande saisie pour une autre personne : indiquez son nom, son service et son poste.</div>':`<div class="mu" style="font-size:12px">Nom et service repris de votre compte${P.arch?' · <button type="button" class="lnk" data-a="demautre">Saisir pour une autre personne</button>':" : demandez au Service Archivage de les corriger si besoin"}.</div>`}`;
+  if(autre){const n=$("#f_nom");if(n)n.focus()}}
 async function saveDem(){
   const g=k=>$("#f_"+k).value.trim(),sel=[...DS.keys()].map(id=>docs.find(x=>x.id===id)).filter(Boolean);
   if(!sel.length||!g("nom")||!g("srv")||!g("poste")||!g("objet"))return toast("Au moins un document, le nom et prénom, le service, le poste et l’objet sont obligatoires.");
   const items=sel.map(d=>({id:d.id,label:`${d.intitule} (${d.annee}, ${d.service})`})),label=items.length>1?`${items[0].label} + ${items.length-1} autre(s)`:items[0].label;
+  try{localStorage.setItem("nita_poste",g("poste"))}catch(e){}
   try{await db.collection("demandes").doc().set({docId:items[0].id,docLabel:label,items,nom:g("nom"),srv:g("srv"),poste:g("poste"),mode:g("mode"),objet:g("objet"),sou:g("sou"),statut:"a_valider",par:P.id||"x",creeLe:today()});jr("Demande créée",items.length+" document(s) · "+items[0].label+" · "+g("nom")+" ("+g("srv")+")");$("#dlg").close()}catch(e){fail(e)}
 }
 async function treatDem(id){
@@ -193,7 +205,7 @@ async function treatDem(id){
   try{
     /* 4.96 : sorties, documents et demande enregistrés ensemble (tout ou rien) */
     await db.lot([...ok.flatMap(d=>[
-      {k:"i",p:"prets/"+db.collection("prets").doc().id,o:{demId:id,docId:d.id,docLabel:`${d.intitule} (${d.annee}, ${d.service})`,titre:d.intitule||"",type:d.type||"",cote:d.cote||"",annee:d.annee||"",direction:d.direction||"",dservice:d.service||"",ref,grp,demandeur:nom,service:x.srv,mode:x.mode,valide:"",valideUid:x.valPar||"",sortie:today(),prevu:sp?today():in7,retour:"",statut:"en_cours",par:P.id||""}},
+      {k:"i",p:"prets/"+db.collection("prets").doc().id,o:{demId:id,docId:d.id,docLabel:`${d.intitule} (${d.annee}, ${d.service})`,titre:d.intitule||"",type:d.type||"",cote:d.cote||"",annee:d.annee||"",direction:d.direction||"",dservice:d.service||"",ref,grp,demandeur:nom,emp:x.par||"",service:x.srv,mode:x.mode,valide:"",valideUid:x.valPar||"",sortie:today(),prevu:sp?today():in7,retour:"",statut:"en_cours",par:P.id||""}},
       {k:"u",p:"docs/"+d.id,o:{statut:"en_pret"}}]),{k:"u",p:"demandes/"+id,o:{statut:"traitee"}}]);
     jr(ok.length>1?"Sortie groupée (demande traitée)":"Demande traitée : sortie enregistrée",ref+" · "+ok.length+" document(s) · "+nom);
   }catch(e){fail(e)}
@@ -1676,6 +1688,7 @@ function todo(){
   if(P.val&&dv)L.push([dv+" demande(s) à valider","pret"]);
   if(P.arch&&dt.length)L.push([dt.length+" demande(s) validée(s) à traiter"+(dl?" dont "+dl+" hors délai de 24 h":""),"pret",dl>0]);
   if(P.arch&&rl)L.push([rl+" retour(s) en retard","pret",true]);
+  const fr=prets.filter(p=>p.statut==="en_cours"&&p.finLe).length;if(P.arch&&fr)L.push([fr+" document(s) terminé(s) à récupérer chez l’emprunteur","pret",true]);
   if(mr)L.push([mr+" de vos demandes refusée(s)","pret"]);
   const mv=demandes.filter(x=>x.par===P.id&&x.statut==="validee").length;if(!P.stf&&mv)L.push([mv+" de vos demandes validée(s) : le Service Archivage prépare les documents","pret"]);
   const nc0=docs.filter(d=>!d.cote&&d.statut!=="detruit").length;if(P.admin&&nc0)L.push([nc0+" entrée(s) sans cote (Maintenance des données)","adm"]);

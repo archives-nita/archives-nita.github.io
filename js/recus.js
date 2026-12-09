@@ -1,5 +1,5 @@
 /* Archives – inventaire et suivi · © 2026 NITA SA – Service Archivage. Tous droits réservés.
-   5.13 – Gestion des reçus de caisse : cartons archivés, collecte des sacs par zone, zones et chefs d'agence, rapports.
+   5.13 – Gestion des reçus de caisse (5.16 : collectes regroupées, modifiables, dates corrigeables) : cartons archivés, collecte des sacs par zone, zones et chefs d'agence, rapports.
    Module chargé à la demande (onglet « Reçus »), réservé aux administrateurs et archivistes ; lecture seule pour l'observateur.
    Les droits sont appliqués par le serveur (règles rc_* de la table documents). Ne pas modifier sans relancer tests/csp.js. */
 (function(){
@@ -11,7 +11,7 @@ const RGRP=["Niamey","Régions","International"],MD={collective:"collecte collec
 const Y=new Date().getFullYear(),M0=new Date().getMonth()+1;
 const RCU={on:false,got:{},cartons:[],sacs:[],zones:[],v:"acc",F:{a:"",m:"",z:"",t:"",q:""},shown:60,add:false,edit:null,
   D:{annee:Y,m:M0,zone:"",type:"Envoi",qty:1,empl:""},CF:{mode:"collective",date:today(),zone:"",n:1,note:"",Q:{},tz:"",tn:1,tdate:today()},hs:30,
-  R:{k:"cartons",base:"saisie",mode:"mois",annee:Y,m:M0,trim:Math.ceil(M0/3),sem:M0<7?1:2,date:"",zone:""},ZE:null,ZN:false,busy:false};
+  R:{k:"cartons",base:"saisie",mode:"mois",annee:Y,m:M0,trim:Math.ceil(M0/3),sem:M0<7?1:2,date:"",zone:""},ZE:null,ZN:false,busy:false,CE:null,OP:{}};
 const ar=()=>!!P.arch,ad=()=>!!(P.admin||P.owner);
 const nid=p=>p+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const nf=n=>Number(n||0).toLocaleString("fr-FR");
@@ -30,6 +30,11 @@ function start(){
 }
 /* ---------- calculs ---------- */
 const stock=()=>{const m={};RCU.sacs.forEach(x=>{m[x.zone]=(m[x.zone]||0)+(x.kind==="collecte"?x.n:-x.n)});return m};
+const gk=x=>x.lot||("m_"+x.id);
+/* 5.16 : une « collecte » = toutes les lignes d'un même enregistrement (repère lot) ; les anciens mouvements sans repère restent isolés */
+const groupes=()=>{const m=new Map();RCU.sacs.forEach(x=>{const k=gk(x);if(!m.has(k))m.set(k,{k,lot:x.lot||"",date:x.date,kind:x.kind,mode:x.mode,note:x.note||"",rows:[],n:0});const g=m.get(k);g.rows.push(x);g.n+=x.n;if(String(x.date)>String(g.date))g.date=x.date;if(!g.note&&x.note)g.note=x.note});
+  return [...m.values()].sort((a,b)=>String(b.date).localeCompare(String(a.date))||String(b.k).localeCompare(String(a.k)))};
+const gLab=g=>g.kind==="collecte"?(g.mode==="collective"?"Collecte collective":g.mode==="directe"?"Dépôt direct":"Stock existant"):"Traitement";
 const enAttente=()=>Object.values(stock()).reduce((a,b)=>a+Math.max(0,b),0);
 const nextLot=d=>1+Math.max(0,...RCU.cartons.filter(c=>c.annee===+d.annee&&c.m===+d.m&&c.zone===d.zone&&c.type===d.type&&c.id!==RCU.edit).map(c=>c.lot));
 const grp=(rows,f)=>{const m=new Map();rows.forEach(r=>{const k=f(r);m.set(k,(m.get(k)||0)+1)});return [...m.entries()]};
@@ -52,7 +57,7 @@ function vAcc(){
   const ys=[...new Set(C.map(c=>c.annee))].sort(),cov={};C.forEach(c=>{const k=c.annee+"|"+c.m;cov[k]=(cov[k]||0)+1});const mx=Math.max(1,...Object.values(cov));
   const attZ=Object.entries(st).filter(([,v])=>v>0).sort((a,b)=>zNum(zBy(a[0]))-zNum(zBy(b[0])));
   return `<div class="kpis">${kpi(n,"cartons archivés")}${kpi(n*LPC,"lots de "+RPL+" reçus")}${kpi(n*LPC*RPL,"reçus estimés")}${kpi(att,"sacs en attente de traitement")}</div>
-  <div class="card"><b>Sacs collectés en attente de traitement : ${nf(att)}</b>${attZ.length?`<div class="mu" style="margin-top:4px">${attZ.map(([z,v])=>esc(zl(z))+" : "+nf(v)).join(" · ")}</div>`:'<div class="mu">Aucun sac en attente.</div>'}<div class="acts"><button class="sm" data-rc="v" data-v="col">Ouvrir la collecte</button></div></div>
+  <div class="card"><div class="top"><b>Sacs en attente de traitement : ${nf(att)}</b>${(g=>g?`<span class="mu">Dernière collecte : ${fmt(g.date)} · ${pl(g.n,"sac","sacs")}</span>`:"")(groupes().find(g=>g.kind==="collecte"))}</div>${attZ.length?`<div class="rcatt">${attZ.map(([z,v])=>`<div><span>${esc(zl(z))}</span><b>${nf(v)}</b></div>`).join("")}</div>`:'<div class="mu">Aucun sac en attente.</div>'}<div class="acts"><button class="sm pri" data-rc="v" data-v="col">Ouvrir la collecte</button></div></div>
   <div class="card"><h3 class="rch">Durée d’utilité administrative : ${DUA} ans (catégorie RC1)</h3><div class="rc3"><div><b>${nf(n-el-soon)}</b><span class="mu">cartons en conservation obligatoire</span></div><div><b>${nf(soon)}</b><span class="mu">arrivent à échéance d’ici 2 ans</span></div><div><b${el?' style="color:var(--wa)"':""}>${nf(el)}</b><span class="mu">éligibles à l’élimination</span></div></div><div class="mu">Échéance : 31 décembre de l’année des reçus + ${DUA} ans. Toute élimination suit la procédure de destruction (Manuel, annexe 22) : liste validée, visas, procès-verbal.</div></div>
   <div class="rc2"><div class="card"><h3 class="rch">Cartons par année</h3>${bars(grp(C,c=>c.annee),1)}</div><div class="card"><h3 class="rch">Cartons par type de reçu</h3>${bars(grp(C,c=>c.type))}</div></div>
   <div class="card"><h3 class="rch">Cartons par zone</h3>${bars(grp(C,c=>zl(c.zone)))}</div>
@@ -90,19 +95,55 @@ async function cDel(id){const c=RCU.cartons.find(x=>x.id===id);if(!c)return;
 function vCol(){const st=stock(),CF=RCU.CF,att=enAttente(),got=RCU.sacs.filter(x=>x.kind==="collecte"&&x.mode!=="stock").reduce((a,x)=>a+x.n,0),dn=RCU.sacs.filter(x=>x.kind==="traitement").reduce((a,x)=>a+x.n,0);
   const pos=Object.keys(st).filter(z=>st[z]>0).sort((a,b)=>zNum(zBy(a))-zNum(zBy(b)));if(!(st[CF.tz]>0))CF.tz=pos[0]||"";if(!CF.zone){const z=zNiamey()[0];CF.zone=z?z.id:""}
   const pc=got?Math.min(100,Math.round(dn/got*100)):0,tot=zNiamey().reduce((a,z)=>a+(Math.floor(+CF.Q[z.id])||0),0);
-  const hist=RCU.sacs.slice().sort((a,b)=>String(b.date).localeCompare(String(a.date))||String(b.id).localeCompare(String(a.id)));
+  const G=groupes(),ge=RCU.CE&&G.find(g=>g.k===RCU.CE);if(RCU.CE&&!ge)RCU.CE=null;
   return `<div class="kpis">${kpi(att,"sacs en attente de traitement")}${kpi(got,"sacs collectés")}${kpi(dn,"sacs traités")}${kpi(pc+" %","de traitement")}</div>
+  ${ge?ceForm(ge):""}
   <div class="card"><h3 class="rch">Sacs en attente au magasin, par zone</h3>${pos.length?`<div class="rcsc"><table class="rctb"><thead><tr><th>Zone</th><th>Chef d’agence</th><th class="n">Sacs en attente</th></tr></thead><tbody>${pos.map(z=>{const o=zBy(z)||{};return `<tr><td>${esc(zl(z))}</td><td class="tel">${esc(o.tel||"–")}</td><td class="n"><b>${nf(st[z])}</b></td></tr>`}).join("")}</tbody></table></div>`:'<div class="mu">Aucun sac en attente.</div>'}</div>
-  ${ar()?`<div class="card"><h3 class="rch">Enregistrer une collecte</h3><div class="row seg" role="group" aria-label="Mode de collecte">${[["collective","Collecte collective"],["directe","Dépôt direct"],["stock","Stock existant"]].map(([k,l])=>`<button class="${CF.mode===k?"pri":""}" aria-pressed="${CF.mode===k}" data-rc="cmode" data-v="${k}">${l}</button>`).join("")}</div>
-  <div class="rcg">${fld("Date",`<input type="date" data-rcf="cf_date" value="${esc(CF.date)}" max="${today()}">`)}${CF.mode==="collective"?"":fld("Zone",zsel("cf_zone",CF.zone,"",true),1)+fld("Nombre de sacs",`<input type="number" min="1" data-rcf="cf_n" value="${CF.n}" inputmode="numeric">`)}${fld("Note (facultatif)",`<input data-rcf="cf_note" maxlength="200" value="${esc(CF.note)}" placeholder="Ex. : comptés avec la zone voisine">`,1)}</div>
-  ${CF.mode==="collective"?`<div class="mu" style="margin:4px 0 6px">Saisissez le nombre de sacs de chaque zone de Niamey (laissez vide si aucun sac).</div><div class="rczg">${zNiamey().map(z=>`<label class="rcz"><span>${esc(z.num+" · "+z.nom)}</span><input type="number" min="0" inputmode="numeric" placeholder="0" data-rcq="${esc(z.id)}" value="${CF.Q[z.id]||""}" aria-label="Sacs de ${esc(z.nom)}"></label>`).join("")}</div><div style="margin-top:8px"><b>Total : <span id="rc_qt">${nf(tot)}</span> sac(s)</b></div>`:""}
+  ${ar()&&!ge?`<div class="card"><h3 class="rch">Enregistrer une collecte</h3><div class="row seg" role="group" aria-label="Mode de collecte">${[["collective","Collecte collective"],["directe","Dépôt direct"],["stock","Stock existant"]].map(([k,l])=>`<button class="${CF.mode===k?"pri":""}" aria-pressed="${CF.mode===k}" data-rc="cmode" data-v="${k}">${l}</button>`).join("")}</div>
+  <div class="rcg">${fld("Date de la collecte",`<input type="date" data-rcf="cf_date" value="${esc(CF.date)}" min="2010-01-01" max="${today()}" required>`)}${CF.mode==="collective"?"":fld("Zone",zsel("cf_zone",CF.zone,"",true),1)+fld("Nombre de sacs",`<input type="number" min="1" data-rcf="cf_n" value="${CF.n}" inputmode="numeric">`)}${fld("Note (facultatif)",`<input data-rcf="cf_note" maxlength="200" value="${esc(CF.note)}" placeholder="Ex. : comptés avec la zone voisine">`,1)}</div>
+  <div class="mu rcdt">Pour une collecte faite avant l’application, choisissez sa vraie date. Une date se corrige ensuite avec « Modifier », dans la liste des collectes.</div>
+  ${CF.mode==="collective"?`<div class="mu" style="margin:4px 0 6px">Saisissez le nombre de sacs de chaque zone de Niamey (laissez vide si aucun sac).</div>${zGrid(zNiamey())}<div style="margin-top:8px"><b>Total : <span id="rc_qt">${nf(tot)}</span> sac(s)</b></div>`:""}
   <div class="acts"><button class="pri" data-rc="colsave">Enregistrer la collecte</button></div></div>
-  <div class="card"><h3 class="rch">Enregistrer des sacs traités</h3>${pos.length?`<div class="rcg">${fld("Zone",`<select data-rcf="cf_tz" aria-label="Zone">${pos.map(z=>opt(z,zl(z)+" · "+st[z]+" en attente",CF.tz)).join("")}</select>`,1)}${fld("Sacs traités",`<input type="number" min="1" data-rcf="cf_tn" value="${CF.tn}" inputmode="numeric">`)}${fld("Date",`<input type="date" data-rcf="cf_tdate" value="${esc(CF.tdate)}" max="${today()}">`)}</div><div class="acts"><button class="pri" data-rc="trtsave">Marquer comme traités</button></div>`:'<div class="mu">Aucun sac en attente de traitement.</div>'}</div>`:""}
-  <div class="card"><h3 class="rch">Historique des mouvements</h3>${hist.length?`<div class="rcsc"><table class="rctb"><thead><tr><th>Date</th><th>Zone</th><th>Mouvement</th><th class="n">Sacs</th><th>Note</th>${ar()?"<th></th>":""}</tr></thead><tbody>${hist.slice(0,RCU.hs).map(x=>`<tr><td>${fmt(x.date)}</td><td>${esc(zl(x.zone))}</td><td>${x.kind==="collecte"?"Collecte ("+esc(MD[x.mode]||x.mode)+")":"Traitement"}</td><td class="n">${nf(x.n)}</td><td>${esc(x.note||"")}</td>${ar()?`<td class="ac"><button class="sm" data-rc="sdel" data-v="${esc(x.id)}">Supprimer</button></td>`:""}</tr>`).join("")}</tbody></table></div>${hist.length>RCU.hs?`<button class="lnk" data-rc="hmore">Afficher plus</button>`:""}`:'<div class="mu">Aucun mouvement enregistré.</div>'}</div>`}
-async function colSave(){if(RCU.busy)return;const CF=RCU.CF;if(!/^\d{4}-\d{2}-\d{2}$/.test(CF.date)||CF.date>today())return toast("Date de collecte invalide.");
+  <div class="card"><h3 class="rch">Enregistrer des sacs traités</h3>${pos.length?`<div class="rcg">${fld("Zone",`<select data-rcf="cf_tz" aria-label="Zone">${pos.map(z=>opt(z,zl(z)+" · "+st[z]+" en attente",CF.tz)).join("")}</select>`,1)}${fld("Sacs traités",`<input type="number" min="1" data-rcf="cf_tn" value="${CF.tn}" inputmode="numeric">`)}${fld("Date du traitement",`<input type="date" data-rcf="cf_tdate" value="${esc(CF.tdate)}" min="2010-01-01" max="${today()}">`)}</div><div class="acts"><button class="pri" data-rc="trtsave">Marquer comme traités</button></div>`:'<div class="mu">Aucun sac en attente de traitement.</div>'}</div>`:""}
+  <div class="card"><h3 class="rch">Collectes et traitements enregistrés</h3>${G.length?`<div class="rcgl">${G.slice(0,RCU.hs).map(g=>{const op=RCU.OP[g.k],z=g.rows.length>1?pl(g.rows.length,"zone","zones"):esc(zl(g.rows[0].zone));
+    return `<div class="rcgi${g.k===RCU.CE?" rcsel":""}"><div class="rcgh"><span><b>${fmt(g.date)}</b> · ${gLab(g)}<small>${z}${g.note?" · "+esc(g.note):""}</small></span><em>${nf(g.n)}<small>${g.n>1?"sacs":"sac"}</small></em></div>
+      ${op?`<div class="rcdet">${g.rows.slice().sort((a,b)=>zNum(zBy(a.zone))-zNum(zBy(b.zone))).map(r=>`<span>${esc(zl(r.zone))} : <b>${nf(r.n)}</b></span>`).join("")}</div>`:""}
+      <div class="rcga">${g.rows.length>1?`<button class="sm" data-rc="gdet" data-v="${esc(g.k)}" aria-expanded="${!!op}">${op?"Masquer le détail":"Détail par zone"}</button>`:""}${ar()?`<button class="sm" data-rc="gedit" data-v="${esc(g.k)}">Modifier</button><button class="sm lnk dg" data-rc="gdel" data-v="${esc(g.k)}">Supprimer</button>`:""}</div></div>`}).join("")}</div>${G.length>RCU.hs?`<button class="lnk" data-rc="hmore">Afficher plus</button>`:""}`:'<div class="mu">Aucun mouvement enregistré.</div>'}</div>`}
+/* 5.16 : grille de saisie par zone (nouvelle collecte et modification) */
+function zGrid(L){return `<div class="rczg">${L.map(z=>`<label class="rcz"><span>${esc(z.num+" · "+z.nom)}</span><input type="number" min="0" inputmode="numeric" placeholder="0" data-rcq="${esc(z.id)}" value="${RCU.CF.Q[z.id]||""}" aria-label="Sacs de ${esc(z.nom)}"></label>`).join("")}</div>`}
+function ceZones(g){const ids=new Set(g.rows.map(r=>r.zone));return zSorted().filter(z=>(z.groupe==="Niamey"&&z.actif!==false)||ids.has(z.id))}
+function ceForm(g){const CF=RCU.CF,col=g.kind==="collecte"&&g.mode==="collective",t=ceZones(g).reduce((a,z)=>a+(Math.floor(+CF.Q[z.id])||0),0);
+  return `<div class="card rcedit" id="rc_ce"><h3 class="rch">Modifier : ${gLab(g).toLowerCase()} du ${fmt(g.date)}</h3>
+  <div class="rcg">${fld(g.kind==="collecte"?"Date de la collecte":"Date du traitement",`<input type="date" data-rcf="cf_edate" value="${esc(CF.edate)}" min="2010-01-01" max="${today()}" required>`)}${col?"":fld("Zone",zsel("cf_ezone",CF.ezone,"",false),1)+fld("Nombre de sacs",`<input type="number" min="1" data-rcf="cf_en" value="${esc(CF.en)}" inputmode="numeric">`)}${fld("Note (facultatif)",`<input data-rcf="cf_enote" maxlength="200" value="${esc(CF.enote)}">`,1)}</div>
+  ${col?`<div class="mu" style="margin:4px 0 6px">Corrigez le nombre de sacs de chaque zone (videz une case pour retirer la zone de cette collecte).</div>${zGrid(ceZones(g))}<div style="margin-top:8px"><b>Total : <span id="rc_qt">${nf(t)}</span> sac(s)</b></div>`:""}
+  <div class="acts"><button class="pri" data-rc="cesave">Enregistrer les modifications</button><button data-rc="cecancel">Annuler</button></div></div>`}
+async function ceSave(){if(RCU.busy)return;const CF=RCU.CF,g=groupes().find(x=>x.k===RCU.CE);if(!g)return;
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(CF.edate)||CF.edate>today()||CF.edate<"2010-01-01")return toast("Date invalide.");
+  const col=g.kind==="collecte"&&g.mode==="collective",nv={};
+  if(col)ceZones(g).forEach(z=>{const n=Math.floor(+CF.Q[z.id]||0);if(n>0)nv[z.id]=n});else{const n=Math.floor(+CF.en||0);if(!CF.ezone||n<1)return toast("Indiquez la zone et le nombre de sacs.");nv[CF.ezone]=n}
+  const old=new Map(g.rows.map(r=>[r.zone,r])),st=stock(),note=String(CF.enote||"").trim().slice(0,200),zs=new Set([...old.keys(),...Object.keys(nv)]);
+  for(const z of zs){const o=old.get(z),on=o?o.n:0,nn=nv[z]||0,reste=g.kind==="collecte"?(st[z]||0)-on+nn:(st[z]||0)+on-nn;
+    if(reste<0)return toast(g.kind==="collecte"?zl(z)+" : des sacs de cette collecte ont déjà été traités ("+pl(on-((st[z]||0)),"sac","sacs")+" au plus peuvent être retirés). Corrigez d’abord le traitement.":zl(z)+" : seulement "+pl((st[z]||0)+on,"sac","sacs")+" en attente.")}
+  if(!Object.keys(nv).length){if(!await ask("Aucun sac n’est indiqué : supprimer entièrement ce mouvement ?","Supprimer"))return}
+  const lot=g.lot||(g.rows.length>1?nid("c"):""),del=[],put=[];let ch=0;
+  zs.forEach(z=>{const o=old.get(z),nn=nv[z]||0;
+    if(o&&!nn){del.push({k:"d",p:"rc_sacs/"+o.id});ch++}
+    else if(o){if(o.n!==nn||o.date!==CF.edate||(o.note||"")!==note||(lot&&o.lot!==lot)){put.push({k:"u",p:"rc_sacs/"+o.id,o:Object.assign({date:CF.edate,n:nn,note},lot?{lot}:{})});ch++}}
+    else if(nn){put.push({k:"i",p:"rc_sacs/"+nid("s"),o:Object.assign({date:CF.edate,zone:z,n:nn,kind:g.kind,mode:g.mode,note,par:P.id||""},lot?{lot}:{})});ch++}});
+  if(!ch){RCU.CE=null;render();return toast("Aucune modification.")}
+  RCU.busy=true;try{await db.lot(g.kind==="traitement"?del.concat(put):put.concat(del));
+    jr("Reçus : mouvement modifié",gLab(g)+" du "+fmt(g.date)+(CF.edate!==g.date?" → "+fmt(CF.edate):"")+" · "+pl(Object.values(nv).reduce((a,b)=>a+b,0),"sac","sacs"));
+    RCU.CE=null;CF.Q={};toast("Modifications enregistrées.")}catch(e){fail(e)}finally{RCU.busy=false;rr()}}
+function ceStart(k){const g=groupes().find(x=>x.k===k);if(!g)return;const CF=RCU.CF;RCU.CE=k;CF.edate=g.date;CF.enote=g.note||"";CF.Q={};
+  g.rows.forEach(r=>{CF.Q[r.zone]=String(r.n)});CF.ezone=g.rows[0].zone;CF.en=String(g.rows[0].n);(typeof renderNow==="function"?renderNow:render)();const e=$("#rc_ce");if(e)e.scrollIntoView({block:"start"});const d=e&&e.querySelector("[data-rcf=cf_edate]");if(d)d.focus({preventScroll:true})}
+async function gDel(k){const g=groupes().find(x=>x.k===k);if(!g)return;const st=stock();
+  if(g.kind==="collecte"){const z=g.rows.find(r=>(st[r.zone]||0)-r.n<0);if(z)return toast("Impossible : des sacs de "+zl(z.zone)+" ont déjà été marqués traités. Corrigez d’abord le traitement.")}
+  if(!await ask("Supprimer ce mouvement ?\n"+gLab(g)+" du "+fmt(g.date).replace(/&#39;/g,"’")+" · "+pl(g.n,"sac","sacs")+(g.rows.length>1?" · "+pl(g.rows.length,"zone","zones"):""),"Supprimer"))return;
+  try{await db.lot(g.rows.map(r=>({k:"d",p:"rc_sacs/"+r.id})));jr("Reçus : mouvement supprimé",gLab(g)+" du "+fmt(g.date)+" · "+pl(g.n,"sac","sacs"));if(RCU.CE===k)RCU.CE=null;toast("Mouvement supprimé.")}catch(e){fail(e)}}
+async function colSave(){if(RCU.busy)return;const CF=RCU.CF;if(!/^\d{4}-\d{2}-\d{2}$/.test(CF.date)||CF.date>today()||CF.date<"2010-01-01")return toast("Date de collecte invalide.");
   const add=[];if(CF.mode==="collective")zNiamey().forEach(z=>{const n=Math.floor(+CF.Q[z.id]||0);if(n>0)add.push([z.id,n])});else{const n=Math.floor(+CF.n||0);if(CF.zone&&n>0)add.push([CF.zone,n])}
   if(!add.length)return toast("Indiquez au moins un sac.");const note=String(CF.note||"").trim().slice(0,200),t=add.reduce((a,x)=>a+x[1],0);RCU.busy=true;
-  try{await db.lot(add.map(([z,n])=>({k:"i",p:"rc_sacs/"+nid("s"),o:{date:CF.date,zone:z,n,kind:"collecte",mode:CF.mode,note,par:P.id||""}})));
+  const lot=nid("c");try{await db.lot(add.map(([z,n])=>({k:"i",p:"rc_sacs/"+nid("s"),o:{date:CF.date,zone:z,n,kind:"collecte",mode:CF.mode,note,par:P.id||"",lot}})));
     jr("Reçus : collecte enregistrée",fmt(CF.date)+" · "+MD[CF.mode]+" · "+pl(t,"sac","sacs")+" · "+pl(add.length,"zone","zones"));CF.Q={};CF.n=1;CF.note="";toast(pl(t,"sac enregistré","sacs enregistrés")+".")}
   catch(e){fail(e)}finally{RCU.busy=false;rr()}}
 async function trtSave(){if(RCU.busy)return;const CF=RCU.CF,st=stock()[CF.tz]||0,n=Math.floor(+CF.tn||0);if(!CF.tz||n<1)return toast("Indiquez le nombre de sacs traités.");
@@ -194,9 +235,9 @@ window.recusView=function(){start();
   return seg()+(RCU.v==="reg"?vReg():RCU.v==="col"?vCol():RCU.v==="zon"?vZon():RCU.v==="rap"?vRap():vAcc())};
 window.RECUS=RCU;
 document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("[data-rc]");if(!b||b.disabled||tab!=="recus")return;e.preventDefault();const a=b.dataset.rc,v=b.dataset.v;
-  const W=["cnew","cedit","cdel","csave","colsave","trtsave","sdel","znew","zedit","zsave","zdel","cmode"];if(W.includes(a)&&!ar())return toast("Consultation en lecture seule.");
+  const W=["cnew","cedit","cdel","csave","colsave","trtsave","sdel","znew","zedit","zsave","zdel","cmode","gedit","gdel","cesave"];if(W.includes(a)&&!ar())return toast("Consultation en lecture seule.");
   switch(a){
-    case"v":RCU.v=v;RCU.add=false;RCU.edit=null;RCU.ZE=null;RCU.ZN=false;render();window.scrollTo(0,0);break;
+    case"v":RCU.v=v;RCU.add=false;RCU.edit=null;RCU.ZE=null;RCU.ZN=false;if(RCU.CE){RCU.CE=null;RCU.CF.Q={}}render();window.scrollTo(0,0);break;
     case"cnew":RCU.add=true;RCU.edit=null;render();break;
     case"cedit":{const c=RCU.cartons.find(x=>x.id===v);if(!c)return;RCU.edit=v;RCU.add=false;Object.assign(RCU.D,{annee:c.annee,m:c.m,zone:c.zone,type:c.type,empl:c.empl||""});render();window.scrollTo(0,0);break}
     case"ccancel":RCU.add=false;RCU.edit=null;render();break;
@@ -204,6 +245,7 @@ document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest
     case"freset":RCU.F={a:"",m:"",z:"",t:"",q:""};RCU.shown=60;render();break;
     case"more":RCU.shown+=120;{const l=$("#rc_list");if(l)l.innerHTML=rowsC()}break;
     case"cmode":RCU.CF.mode=v;render();break;case"colsave":colSave();break;case"trtsave":trtSave();break;case"sdel":sDel(v);break;case"hmore":RCU.hs+=60;render();break;
+    case"gdet":RCU.OP[v]=!RCU.OP[v];render();break;case"gedit":ceStart(v);break;case"gdel":gDel(v);break;case"cesave":ceSave();break;case"cecancel":RCU.CE=null;RCU.CF.Q={};render();break;
     case"znew":RCU.ZN=true;RCU.ZE=null;render();break;case"zedit":RCU.ZE=v;RCU.ZN=false;render();window.scrollTo(0,0);break;case"zcancel":RCU.ZE=null;RCU.ZN=false;render();break;
     case"zsave":zSave(v||null);break;case"zdel":zDel(v);break;case"fiche":fiche();break;
     case"rk":RCU.R.k=v;RCU.R.mode=v==="cartons"?"mois":"last";RCU.R.base="saisie";RCU.R.annee=Y;RCU.R.m=M0;render();break;case"rpdf":rPdf();break;case"rxls":rXls();break;
@@ -216,7 +258,7 @@ const setF=(f,val)=>{const D=RCU.D,CF=RCU.CF,R=RCU.R,F=RCU.F;
   if(f.startsWith("r_")){const k=f.slice(2);R[k]=k==="zone"||k==="mode"||k==="date"||k==="base"?val:+val;return true}
   return false};
 const onF=e=>{const t=e.target;if(tab!=="recus"||!t)return;
-  if(t.dataset&&t.dataset.rcq!==undefined){RCU.CF.Q[t.dataset.rcq]=t.value;const q=$("#rc_qt");if(q)q.textContent=nf(zNiamey().reduce((a,z)=>a+(Math.floor(+RCU.CF.Q[z.id])||0),0));return}
+  if(t.dataset&&t.dataset.rcq!==undefined){RCU.CF.Q[t.dataset.rcq]=t.value;const q=$("#rc_qt"),g=RCU.CE&&groupes().find(x=>x.k===RCU.CE),L=g?ceZones(g):zNiamey();if(q)q.textContent=nf(L.reduce((a,z)=>a+(Math.floor(+RCU.CF.Q[z.id])||0),0));return}
   const f=t.dataset&&t.dataset.rcf;if(!f)return;if(e.type==="input"&&t.tagName==="SELECT")return;if(setF(f,t.value))render()};
 document.addEventListener("input",onF);document.addEventListener("change",e=>{const t=e.target;if(t&&t.tagName==="SELECT"&&t.dataset&&t.dataset.rcf)onF(e)});
 })();
