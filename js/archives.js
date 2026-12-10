@@ -61,7 +61,7 @@ function applyRole(){const m=membres.find(x=>x.uid===P.id);P.fn=m?m.fonction:(P.
   P.stf=!!(P.admin||P.owner||["Archiviste","Responsable de service","Observateur"].includes(P.fn));P.dem=!P.stf&&P.fn==="Demandeur";P.lect=!P.stf&&!P.dem&&P.sb;
   if(P.sb&&typeof clLoad==="function")clLoad();
   const B=document.body.classList;P.obs=P.fn==="Observateur";B.toggle("r-obs",P.obs);B.toggle("stf",P.stf);B.toggle("r-dem",P.dem);B.toggle("r-lect",P.lect);
-  const ok={recus:!!(P.arch||P.obs),pret:!P.lect,cons:P.stf,rap:P.stf,vers:!P.dem&&!P.lect,team:!!(P.admin||P.owner),ia:!!(P.admin||P.owner),adm:!!(P.admin||P.owner)};if(ok[tab]===false)tab="dash";{const rb=document.getElementById("nrcu");if(rb)rb.style.display=ok.recus?"":"none"}
+  const ok={recus:!!(P.arch||P.obs),lettres:!!(P.arch||P.obs),pret:!P.lect,cons:P.stf,rap:P.stf,vers:!P.dem&&!P.lect,team:!!(P.admin||P.owner),ia:!!(P.admin||P.owner),adm:!!(P.admin||P.owner)};if(ok[tab]===false)tab="dash";{const rb=document.getElementById("nrcu");if(rb)rb.style.display=ok.recus?"":"none"}{const lb=document.getElementById("nlet");if(lb)lb.style.display=ok.lettres?"":"none"}
   const nb=document.querySelector('nav button[data-v="pret"]');if(nb){const l=P.dem?"Mes demandes":"Prêts";if(nb.dataset.l!==l){nb.dataset.l=l;nb.dataset.s=l;nb._h=""}}
   PH.pret=P.dem?["Mes demandes","Vos demandes de consultation et de reproduction, et leur suivi."]:["Prêts et consultations","Sorties, retours et demandes de consultation."]}
 const FER=new Set(["01-01","04-24","05-01","08-03","12-18","12-25"]);
@@ -1696,6 +1696,8 @@ function todo(){
   const bs=mz("bientot",()=>docs.filter(bientot).length);if(P.arch&&bs)L.push([bs+" entrée(s) arrivent à échéance dans 6 mois (à préparer)","cons"]);
   const ev=mz("aeval",()=>docs.filter(aeval).length);if(P.arch&&ev)L.push([ev+" entrée(s) à évaluer (tri ou destruction partielle)","cons"]);
   if(P.admin&&SVG&&!SVG.err&&docs.length){const h=SVG.dernier_ok?(Date.now()-Date.parse(SVG.dernier_ok))/36e5:1e9;if(h>36)L.push(["Sauvegarde externe de nuit à vérifier ("+(SVG.dernier_ok?"dernière réussie il y a "+Math.max(1,Math.round(h/24))+" jour(s)":"aucune réussie")+")","adm",true])}
+  if(P.arch&&!P.obs&&window.PLATFORM_SB){ltCompte();if(LTN)L.push([LTN+" courrier(s) numéroté(s) en attente de signature","lettres"])}
+  if(P.admin&&window.PLATFORM_SB&&typeof sgCompte==="function"){sgCompte();if(SGN)L.push([SGN+" suggestion(s) à lire","sg:"])}
   if(P.admin&&INSC&&INSC.n)L.push([INSC.n+" demande(s) d’accès à l’application à traiter","team",true]);
   if(lv)L.push([lv+" liste(s) de destruction en préparation","cons"]);
   if(P.arch&&cc)L.push([cc+" contrôle(s) en cours","cons"]);
@@ -1705,7 +1707,7 @@ function todo(){
   if(P.arch&&C.empl.length)L.push([C.empl.length+" entrée(s) sans emplacement","chk:empl"]);
   if(P.arch&&C.dbl.length)L.push([C.dbl.length+" doublon(s) probable(s) dans l’inventaire (même service, année, mois et intitulé)","chk:dbl"]);
   if(P.arch&&C.np.length)L.push([C.np.length+" sortie(s) en cours sans date de retour prévue","chk:np"]);
-  return L.length?`<h2>À traiter <span class="hn">${L.length}</span></h2><div class="card tdl">`+[...L].sort((x,y)=>(y[2]?1:0)-(x[2]?1:0)).map(l=>{const k=String(l[1]).startsWith("chk:");return `<button class="tdi${l[2]?" urg":""}" data-a="${esc(k?"chk":"tab")}" data-v="${esc(k?l[1].slice(4):l[1])}"><i class="dot" aria-hidden="true"></i><span>${esc(l[0])}</span><svg class="ni chv" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>`}).join("")+`</div>`:"";
+  return L.length?`<h2>À traiter <span class="hn">${L.length}</span></h2><div class="card tdl">`+[...L].sort((x,y)=>(y[2]?1:0)-(x[2]?1:0)).map(l=>{const k=String(l[1]).startsWith("chk:"),g=l[1]==="sg:";return `<button class="tdi${l[2]?" urg":""}" data-a="${esc(g?"sgadm":k?"chk":"tab")}" data-v="${esc(k?l[1].slice(4):l[1])}"><i class="dot" aria-hidden="true"></i><span>${esc(l[0])}</span><svg class="ni chv" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>`}).join("")+`</div>`:"";
 }
 async function expPV(id){
   const x=destr.find(y=>y.id===id);if(!x)return;

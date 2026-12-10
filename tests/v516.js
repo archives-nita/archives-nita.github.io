@@ -25,7 +25,7 @@ const DATA = {
   await p.click('nav button[data-v="recus"]');
   ok(await attendre(p, () => !!document.querySelector('.rcatt')), 'accueil des reçus : sacs en attente présentés en grille par zone');
   ok(await p.evaluate(() => [...document.querySelectorAll('.rcatt > div')].map(d => d.querySelector('span').textContent + '=' + d.querySelector('b').textContent).join('|') === '01 · Aéroport 1=6|17 · Poudrière=14'), 'grille : 6 sacs à Aéroport 1 (26 − 20 traités), 14 à Poudrière');
-  ok(await p.evaluate(() => /Dernière collecte : 08\/12\/2026/.test(document.getElementById('app').textContent)), 'date de la dernière collecte affichée');
+  ok(await p.evaluate(() => /dernière collecte (:|le) 08\/12\/2026/i.test(document.getElementById('app').textContent)), 'date de la dernière collecte affichée');
   await p.click('[data-rc="v"][data-v="col"]'); await p.waitForTimeout(250);
   let r = await p.evaluate(() => ({ g: document.querySelectorAll('.rcgl .rcgi').length, lab: !!document.querySelector('[data-rcf="cf_date"]') && /Date de la collecte/.test(document.getElementById('app').textContent) }));
   ok(r.g === 3, 'deux collectes du même jour distinguées + le traitement (3 lignes)');

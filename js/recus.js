@@ -48,17 +48,30 @@ const years=()=>{const s=new Set(RCU.cartons.map(c=>c.annee));for(let y=Y+1;y>=2
 const fld=(lab,html,w)=>`<label class="rcl${w?" rcw":""}"><span>${esc(lab)}</span>${html}</label>`;
 const bars=(e,num)=>{e=num?e.sort((a,b)=>a[0]-b[0]):e.sort((a,b)=>b[1]-a[1]);const mx=Math.max(1,...e.map(x=>x[1]));return e.length?e.map(([k,n])=>`<div class="rcbar"><span>${esc(k)}</span><i><b style="width:${(n/mx*100).toFixed(1)}%"></b></i><em>${nf(n)}</em></div>`).join(""):'<div class="mu">Aucune donnée.</div>'};
 const kpi=(n,l,ok)=>`<div class="kpi"><b${ok===false?' style="color:var(--er)"':""}>${typeof n==="number"?nf(n):esc(n)}</b><span class="mu">${esc(l)}</span></div>`;
+/* 5.20 : bandeau d'accueil et navigation modernisés */
+const VL={acc:"Centre des reçus",reg:"Cartons archivés",col:"Collecte des sacs",zon:"Zones de collecte",rap:"Rapports"};
+const RIC={acc:'<path d="M3 11l9-7 9 7v9H3z"/><path d="M9 20v-6h6v6"/>',reg:'<path d="M3 8h18v12H3z"/><path d="M3 8l2.5-4h13L21 8"/><path d="M10 12.5h4"/>',col:'<path d="M6 8h12l1.2 12H4.8z"/><path d="M9 8V6.5a3 3 0 0 1 6 0V8"/>',zon:'<path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/>',rap:'<path d="M5 20V11M11 20V5M17 20v-6M3 20h18"/>'};
+const ico=k=>`<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${RIC[k]}</svg>`;
+function hero(){const big=RCU.v==="acc";
+  if(!ready())return `<section class="rchero${big?"":" mini"}" aria-busy="true"><div class="rchh"><div><div class="rcey">Reçus des clients</div><div class="rcht" role="heading" aria-level="2">${VL[RCU.v]||""}</div><p>Chargement…</p></div></div>${big?'<div class="rckp"><div class="sk rck"></div><div class="sk rck"></div><div class="sk rck"></div><div class="sk rck"></div></div>':""}</section>`;
+  const C=RCU.cartons,n=C.length,att=enAttente(),g=groupes().find(x=>x.kind==="collecte");
+  const col=RCU.sacs.filter(x=>x.kind==="collecte"&&x.mode!=="stock").reduce((a,x)=>a+(+x.n||0),0),tr=RCU.sacs.filter(x=>x.kind==="traitement").reduce((a,x)=>a+(+x.n||0),0),pc=col?Math.min(100,Math.round(tr/col*100)):0;
+  return `<section class="rchero${big?"":" mini"}" aria-label="Reçus des clients"><div class="rchh"><div><div class="rcey">Reçus des clients · catégorie RC1 · ${DUA} ans</div><div class="rcht" role="heading" aria-level="2">${esc(VL[RCU.v]||"")}</div>
+    <p><span class="rclive" aria-hidden="true"></span>${nf(att)} sac(s) en attente de traitement${g?" · dernière collecte le "+fmt(g.date):""}${P.obs?" · consultation en lecture seule":""}</p></div>
+    ${big?`<div class="rcring" style="--p:${pc}" role="img" aria-label="Sacs traités : ${pc} % des sacs collectés"><b>${pc}<small>%</small></b><span>sacs traités</span></div>`:""}</div>
+    ${big?`<div class="rckp">${[[n,"cartons archivés","reg"],[n*LPC*RPL,"reçus estimés","reg"],[att,"sacs en attente","col"],[RCU.zones.filter(z=>z.actif!==false).length,"zones actives","zon"]].map(([v,l,t])=>`<button class="rck" data-rc="v" data-v="${t}"><b>${nf(v)}</b><span>${l}</span></button>`).join("")}</div>`:""}
+  </section>`}
 function seg(){const V=[["acc","Accueil"],["reg","Cartons"],["col","Collecte des sacs"],["zon","Zones"],["rap","Rapports"]];
-  return `<div class="row seg rcseg" role="group" aria-label="Rubriques des reçus">${V.map(([k,l])=>`<button class="${RCU.v===k?"pri":""}" aria-pressed="${RCU.v===k}" data-rc="v" data-v="${k}">${l}</button>`).join("")}</div>${P.obs?'<div class="mu" style="margin:-4px 0 8px">Consultation en lecture seule.</div>':""}`}
+  return hero()+`<div class="rcseg rcnav" role="navigation" aria-label="Rubriques des reçus">${V.map(([k,l])=>`<button class="${RCU.v===k?"pri on":""}" aria-pressed="${RCU.v===k}" data-rc="v" data-v="${k}">${ico(k)}<span>${l}</span></button>`).join("")}</div>`}
 /* ---------- Accueil ---------- */
 function vAcc(){
   const C=RCU.cartons,n=C.length,att=enAttente(),st=stock();
   const el=C.filter(c=>c.annee+DUA<Y).length,soon=C.filter(c=>c.annee+DUA>=Y&&c.annee+DUA<=Y+2).length;
   const ys=[...new Set(C.map(c=>c.annee))].sort(),cov={};C.forEach(c=>{const k=c.annee+"|"+c.m;cov[k]=(cov[k]||0)+1});const mx=Math.max(1,...Object.values(cov));
   const attZ=Object.entries(st).filter(([,v])=>v>0).sort((a,b)=>zNum(zBy(a[0]))-zNum(zBy(b[0])));
-  return `<div class="kpis">${kpi(n,"cartons archivés")}${kpi(n*LPC,"lots de "+RPL+" reçus")}${kpi(n*LPC*RPL,"reçus estimés")}${kpi(att,"sacs en attente de traitement")}</div>
-  <div class="card"><div class="top"><b>Sacs en attente de traitement : ${nf(att)}</b>${(g=>g?`<span class="mu">Dernière collecte : ${fmt(g.date)} · ${pl(g.n,"sac","sacs")}</span>`:"")(groupes().find(g=>g.kind==="collecte"))}</div>${attZ.length?`<div class="rcatt">${attZ.map(([z,v])=>`<div><span>${esc(zl(z))}</span><b>${nf(v)}</b></div>`).join("")}</div>`:'<div class="mu">Aucun sac en attente.</div>'}<div class="acts"><button class="sm pri" data-rc="v" data-v="col">Ouvrir la collecte</button></div></div>
-  <div class="card"><h3 class="rch">Durée d’utilité administrative : ${DUA} ans (catégorie RC1)</h3><div class="rc3"><div><b>${nf(n-el-soon)}</b><span class="mu">cartons en conservation obligatoire</span></div><div><b>${nf(soon)}</b><span class="mu">arrivent à échéance d’ici 2 ans</span></div><div><b${el?' style="color:var(--wa)"':""}>${nf(el)}</b><span class="mu">éligibles à l’élimination</span></div></div><div class="mu">Échéance : 31 décembre de l’année des reçus + ${DUA} ans. Toute élimination suit la procédure de destruction (Manuel, annexe 22) : liste validée, visas, procès-verbal.</div></div>
+  const mxA=Math.max(1,...attZ.map(x=>x[1]));
+  return `<div class="card rcpan"><div class="rcph"><div><h3 class="rch">Sacs en attente par zone</h3><div class="mu">${nf(att)} sac(s) · ${nf(n*LPC)} lots de ${RPL} reçus déjà en cartons${(g=>g?" · dernière collecte : "+fmt(g.date)+" ("+pl(g.n,"sac","sacs")+")":"")(groupes().find(g=>g.kind==="collecte"))}</div></div><button class="sm pri" data-rc="v" data-v="col">Ouvrir la collecte</button></div>${attZ.length?`<div class="rcatt">${attZ.map(([z,v])=>`<div style="--w:${(v/mxA*100).toFixed(1)}%"><span>${esc(zl(z))}</span><b>${nf(v)}</b></div>`).join("")}</div>`:'<div class="mu">Aucun sac en attente.</div>'}</div>
+  <div class="card rcpan"><h3 class="rch">Durée d’utilité administrative : ${DUA} ans (catégorie RC1)</h3><div class="rc3"><div class="ok"><b>${nf(n-el-soon)}</b><span class="mu">cartons en conservation obligatoire</span></div><div class="wa"><b>${nf(soon)}</b><span class="mu">arrivent à échéance d’ici 2 ans</span></div><div class="${el?"er":""}"><b>${nf(el)}</b><span class="mu">éligibles à l’élimination</span></div></div><div class="mu">Échéance : 31 décembre de l’année des reçus + ${DUA} ans. Toute élimination suit la procédure de destruction (Manuel, annexe 22) : liste validée, visas, procès-verbal.</div></div>
   <div class="rc2"><div class="card"><h3 class="rch">Cartons par année</h3>${bars(grp(C,c=>c.annee),1)}</div><div class="card"><h3 class="rch">Cartons par type de reçu</h3>${bars(grp(C,c=>c.type))}</div></div>
   <div class="card"><h3 class="rch">Cartons par zone</h3>${bars(grp(C,c=>zl(c.zone)))}</div>
   <div class="card"><h3 class="rch">Couverture par mois</h3>${ys.length?`<div class="rcsc"><table class="rccov"><thead><tr><th></th>${ML.map(m=>`<th>${m.slice(0,3)}</th>`).join("")}</tr></thead><tbody>${ys.map(y=>`<tr><th>${y}</th>${ML.map((_,i)=>{const v=cov[y+"|"+(i+1)]||0;return v?`<td style="background:color-mix(in srgb,var(--or) ${Math.round(25+v/mx*65)}%,transparent)">${v}</td>`:'<td class="e"></td>'}).join("")}</tr>`).join("")}</tbody></table></div><div class="mu" style="margin-top:6px">Nombre de cartons par mois ; une case vide signale un mois sans carton archivé.</div>`:'<div class="mu">Aucune donnée.</div>'}</div>`}
@@ -135,7 +148,7 @@ async function ceSave(){if(RCU.busy)return;const CF=RCU.CF,g=groupes().find(x=>x
     jr("Reçus : mouvement modifié",gLab(g)+" du "+fmt(g.date)+(CF.edate!==g.date?" → "+fmt(CF.edate):"")+" · "+pl(Object.values(nv).reduce((a,b)=>a+b,0),"sac","sacs"));
     RCU.CE=null;CF.Q={};toast("Modifications enregistrées.")}catch(e){fail(e)}finally{RCU.busy=false;rr()}}
 function ceStart(k){const g=groupes().find(x=>x.k===k);if(!g)return;const CF=RCU.CF;RCU.CE=k;CF.edate=g.date;CF.enote=g.note||"";CF.Q={};
-  g.rows.forEach(r=>{CF.Q[r.zone]=String(r.n)});CF.ezone=g.rows[0].zone;CF.en=String(g.rows[0].n);(typeof renderNow==="function"?renderNow:render)();const e=$("#rc_ce");if(e)e.scrollIntoView({block:"start"});const d=e&&e.querySelector("[data-rcf=cf_edate]");if(d)d.focus({preventScroll:true})}
+  g.rows.forEach(r=>{CF.Q[r.zone]=String(r.n)});CF.ezone=g.rows[0].zone;CF.en=String(g.rows[0].n);(typeof renderNow==="function"?renderNow:render)();requestAnimationFrame(()=>{const e=$("#rc_ce");if(!e)return;e.scrollIntoView({block:"start"});const d=e.querySelector("[data-rcf=cf_edate]");if(d)d.focus({preventScroll:true})})}
 async function gDel(k){const g=groupes().find(x=>x.k===k);if(!g)return;const st=stock();
   if(g.kind==="collecte"){const z=g.rows.find(r=>(st[r.zone]||0)-r.n<0);if(z)return toast("Impossible : des sacs de "+zl(z.zone)+" ont déjà été marqués traités. Corrigez d’abord le traitement.")}
   if(!await ask("Supprimer ce mouvement ?\n"+gLab(g)+" du "+fmt(g.date).replace(/&#39;/g,"’")+" · "+pl(g.n,"sac","sacs")+(g.rows.length>1?" · "+pl(g.rows.length,"zone","zones"):""),"Supprimer"))return;
@@ -230,9 +243,10 @@ function rXls(){const r=rMake(),aoa=[["NITA SA – Service Archivage"],[r.titre]
   xls(r.ref+".xlsx",aoa)}
 function cXls(){const r=sortC(filt());xls("cartons-recus-"+today()+".xlsx",[["Zone","Année","Mois","Type de reçu","N° carton","Emplacement","Lots","Reçus estimés","Fin de conservation (RC1)"],...r.map(c=>[zl(c.zone),c.annee,ML[c.m-1],c.type,c.lot,c.empl||"",LPC,LPC*RPL,c.annee+DUA])])}
 /* ---------- vue principale ---------- */
-window.recusView=function(){start();
+window.recusView=function(){start();return `<div class="rcx">${recusCorps()}</div>`};
+function recusCorps(){
   if(!ready())return seg()+'<div class="kpis"><div class="sk" style="height:76px"></div><div class="sk" style="height:76px"></div><div class="sk" style="height:76px"></div><div class="sk" style="height:76px"></div></div><div class="sk" style="height:180px"></div>';
-  return seg()+(RCU.v==="reg"?vReg():RCU.v==="col"?vCol():RCU.v==="zon"?vZon():RCU.v==="rap"?vRap():vAcc())};
+  return seg()+(RCU.v==="reg"?vReg():RCU.v==="col"?vCol():RCU.v==="zon"?vZon():RCU.v==="rap"?vRap():vAcc())}
 window.RECUS=RCU;
 document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("[data-rc]");if(!b||b.disabled||tab!=="recus")return;e.preventDefault();const a=b.dataset.rc,v=b.dataset.v;
   const W=["cnew","cedit","cdel","csave","colsave","trtsave","sdel","znew","zedit","zsave","zdel","cmode","gedit","gdel","cesave"];if(W.includes(a)&&!ar())return toast("Consultation en lecture seule.");

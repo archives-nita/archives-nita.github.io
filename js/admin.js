@@ -609,6 +609,11 @@ function rcListe(){const d=$("#dlg");d.innerHTML=`<h2>Recherches de documents</h
 const SG_T={idee:"Idée",probleme:"Problème",question:"Question"},SG_S={nouvelle:["Nouvelle","wa"],en_cours:["En cours","ok"],faite:["Prise en compte","ok"],refusee:["Non retenue",""]};
 const sgBadge=x=>{const z=SG_S[x.statut]||[x.statut,""];return `<span class="b ${z[1]}" style="flex:none;width:auto">${esc(z[0])}</span>`};
 let SG={mes:null,tous:null,fil:"ouvertes",t:0};
+/* 5.18 : nombre de suggestions nouvelles pour « À traiter » de l'administrateur (requête de comptage, au plus une par minute) */
+let SGN=0,SGNt=0;
+async function sgCompte(){if(Date.now()-SGNt<60000)return;SGNt=Date.now();
+  try{const {count,error}=await gsb().from("suggestions").select("id",{count:"exact",head:true}).eq("statut","nouvelle");if(error)throw error;const n=count||0;if(n!==SGN){SGN=n;if(tab==="dash")render()}}catch(e){}}
+function sgAdm(){tab="adm";renderNow();window.scrollTo(0,0);setTimeout(()=>{const o=document.getElementById("sgbox");if(o)o.scrollIntoView({block:"center"})},350)}
 function sgEcran(){const b=document.querySelector(`nav button[data-v="${tab}"]`);return ((b&&(b.dataset.l||b.textContent))||tab||"").trim().slice(0,60)}
 function sgLigne(x,adm){return `<div class="card" style="margin:6px 0"><div style="display:flex;justify-content:space-between;align-items:center;gap:6px"><b>${esc(SG_T[x.type]||x.type)}</b>${sgBadge(x)}</div>
   <div class="mu" style="font-size:12px">${adm?esc(x.nom)+(x.service?" · "+esc(x.service):"")+" · ":""}${new Date(x.cree_le).toLocaleString("fr-FR",{dateStyle:"short",timeStyle:"short"})}${x.ecran?" · écran « "+esc(x.ecran)+" »":""}</div>
@@ -632,7 +637,7 @@ async function sgSend(){if(sgBusy)return;const t=String(($("#sg_txt")||{}).value
     $("#sg_txt").value="";$("#sg_n").textContent="0 / 2000";toast("Merci ! Votre message a été transmis au Service Archivage. Vous recevrez la réponse par e-mail.");sgMes()}
   catch(e){toast((e&&e.message)||"Envoi impossible pour le moment.")}
   finally{sgBusy=false;if(b){b.disabled=false;b.textContent="Envoyer"}}}
-async function sgLoad(force){if(!force&&SG.t&&Date.now()-SG.t<30000)return;SG.t=Date.now();try{SG.tous=await toutLire(()=>gsb().from("suggestions").select("*").order("cree_le",{ascending:false}))}catch(e){SG.tous=SG.tous||[]}const o=$("#sgbox");if(o)o.innerHTML=sgCorps()}
+async function sgLoad(force){if(!force&&SG.t&&Date.now()-SG.t<30000)return;SG.t=Date.now();try{SG.tous=await toutLire(()=>gsb().from("suggestions").select("*").order("cree_le",{ascending:false}));SGN=(SG.tous||[]).filter(x=>x.statut==="nouvelle").length;SGNt=Date.now()}catch(e){SG.tous=SG.tous||[]}const o=$("#sgbox");if(o)o.innerHTML=sgCorps()}
 function sgCorps(){const L=SG.tous;if(!L)return '<div class="sk" style="height:70px"></div>';
   const f=SG.fil,V=L.filter(x=>f==="toutes"||(f==="ouvertes"?(x.statut==="nouvelle"||x.statut==="en_cours"):x.statut===f));
   const n=k=>L.filter(x=>k==="ouvertes"?(x.statut==="nouvelle"||x.statut==="en_cours"):k==="toutes"||x.statut===k).length;

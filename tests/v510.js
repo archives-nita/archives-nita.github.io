@@ -50,7 +50,7 @@ function pdfEssai(n) {
   await p.waitForTimeout(1200);
   const n1 = notes.filter(x => /Erreur d’essai 5\.10/.test(x.p_message || '')).length;
   ok(n1 >= 1 && n1 <= 5, 'erreur inattendue notée au serveur, 5 fois au plus pour un même message (' + n1 + ')');
-  ok(notes.length && /v5\.1\d/.test(notes[0].p_ecran || '') && notes[0].p_version, 'écran et version joints (' + (notes[0] || {}).p_ecran + ')');
+  ok(notes.length && /v5\.\d\d/.test(notes[0].p_ecran || '') && notes[0].p_version, 'écran et version joints (' + (notes[0] || {}).p_ecran + ')');
   ok(await p.evaluate(() => !!document.getElementById('errbx')), 'le message « Un problème est survenu » reste proposé à l’utilisateur');
 
   // (2) panneau Santé du système

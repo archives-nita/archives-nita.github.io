@@ -475,7 +475,7 @@ document.getElementById("dlg")&&document.getElementById("dlg").addEventListener(
 
 /* ---- 5.02 : le bouton « + » ne recouvre plus rien : il s’efface dès qu’un bouton, une pastille ou un champ se trouve dessous (les boutons « + Ajouter » et « + Nouvelle entrée » restent en haut de page) ---- */
 (function(){const ZONE="button,a,input,select,textarea,summary,label,.b,.kpi,[data-a],[data-g],[role=button]";let t=0;
-  function libre(){t=0;const fb=document.getElementById("fab"),B=document.body.classList;if(!fb)return;const cs=getComputedStyle(fb);
+  function libre(){t=0;const fb=document.getElementById("fab"),B=document.body.classList;if(!fb)return;if(fb.style.visibility==="hidden"){B.remove("fabc");return}const cs=getComputedStyle(fb);
     if(cs.display==="none"||fb.style.visibility==="hidden"){B.remove("fabc");return}
     const w=fb.offsetWidth,h=fb.offsetHeight,W=document.documentElement.clientWidth,H=innerHeight,x0=W-(parseFloat(cs.right)||16)-w,y0=H-(parseFloat(cs.bottom)||18)-h,m=6;
     const pe=fb.style.pointerEvents;fb.style.pointerEvents="none";let gene=false;
@@ -485,6 +485,6 @@ document.getElementById("dlg")&&document.getElementById("dlg").addEventListener(
     if(gene){clearTimeout(libre.r);libre.r=0;B.add("fabc")}else if(B.contains("fabc")){if(libre.ok)B.remove("fabc");else if(!libre.r)libre.r=setTimeout(()=>{libre.r=0;requestAnimationFrame(()=>{libre.ok=1;libre()})},700)}libre.ok=0}
   let t2=0;const plus=()=>{if(!t)t=requestAnimationFrame(libre);clearTimeout(t2);t2=setTimeout(()=>{if(!t)t=requestAnimationFrame(libre)},400)};window.fabLibre=plus;
   addEventListener("scroll",plus,{passive:true});addEventListener("resize",plus);
-  const app=document.getElementById("app");if(app&&window.MutationObserver)new MutationObserver(plus).observe(app,{childList:true,subtree:true});plus()})();
+  const app=document.getElementById("app");if(app&&window.MutationObserver)new MutationObserver(()=>{const fb=document.getElementById("fab");if(fb&&fb.style.visibility!=="hidden")plus()}).observe(app,{childList:true,subtree:true});plus()})();
 
 }catch(e){setTimeout(()=>{throw e})}

@@ -12,7 +12,7 @@ const thmMeta=m=>{const x=document.querySelector('meta[name="color-scheme"]');if
 const THMQ=matchMedia("(prefers-color-scheme: dark)");let THM="nita";
 function thmApply(m){THM=m;const e=m==="auto"?(THMQ.matches?"dark":"doux"):m;document.documentElement.dataset.theme=e;thmMeta(e)}
 (function(){let t=null;try{if(localStorage.getItem("arch_theme_v")!=="3"){localStorage.setItem("arch_theme","nita");localStorage.setItem("arch_theme_v","3")}t=localStorage.getItem("arch_theme")}catch(e){}thmApply(["auto","doux","light","dark","nita"].includes(t)?t:"nita");try{THMQ.addEventListener("change",()=>{if(THM==="auto"){thmApply("auto");if(typeof thmPaint==="function")thmPaint()}})}catch(e){}})();
-const NAVI={recus:'<path d="M6 3h12v18l-2-1.4-2 1.4-2-1.4-2 1.4-2-1.4L6 21z"/><path d="M9 8h6M9 12h6M9 16h4"/>',adm:'<path d="M12 3 4.5 6v5.5c0 4.6 3.1 8.2 7.5 9.5 4.4-1.3 7.5-4.9 7.5-9.5V6z"/><path d="m9 12 2 2 4-4"/>',dash:'<rect x="3" y="3" width="7" height="9" rx="2"/><rect x="14" y="3" width="7" height="5" rx="2"/><rect x="14" y="12" width="7" height="9" rx="2"/><rect x="3" y="16" width="7" height="5" rx="2"/>',
+const NAVI={lettres:'<path d="M4 6h16v12H4z"/><path d="m4 7 8 6 8-6"/>',recus:'<path d="M6 3h12v18l-2-1.4-2 1.4-2-1.4-2 1.4-2-1.4L6 21z"/><path d="M9 8h6M9 12h6M9 16h4"/>',adm:'<path d="M12 3 4.5 6v5.5c0 4.6 3.1 8.2 7.5 9.5 4.4-1.3 7.5-4.9 7.5-9.5V6z"/><path d="m9 12 2 2 4-4"/>',dash:'<rect x="3" y="3" width="7" height="9" rx="2"/><rect x="14" y="3" width="7" height="5" rx="2"/><rect x="14" y="12" width="7" height="9" rx="2"/><rect x="3" y="16" width="7" height="5" rx="2"/>',
 inv:'<rect x="3" y="4" width="18" height="5" rx="1.5"/><path d="M5 9v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9M10 13h4"/>',
 vers:'<path d="M12 3v10m-4-4 4 4 4-4"/><path d="M3 14h5l1.5 3h5L16 14h5v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
 ged:'<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M12 16v-6m-3 3 3-3 3 3"/>',
@@ -38,6 +38,8 @@ function navH(b,n){const l=b.dataset.l||b.textContent;return navIco(b.dataset.v|
 /* Téléphone et tablette : 4 onglets principaux + « Plus » (les autres onglets dans un panneau) */
 const NAV_PRI=["dash","inv","ged","pret","vers","isad","rap","cons"];
 function navMore(){const nv=document.querySelector("nav");if(!nv)return;let pb=document.getElementById("nplus");
+  /* 5.20 : rien à recalculer si les boutons, l’onglet actif, les pastilles et la largeur n’ont pas changé */
+  var cle=innerWidth+"|"+[].map.call(nv.querySelectorAll("button"),function(b){return b===pb?"":(b.dataset.v||b.id)+(b.style.display==="none"?"-":"+")+(b.hidden?"h":"")+(b.classList.contains("on")?"*":"")+(b._h||"").length}).join(",");if(pb&&nv._nmk===cle)return;nv._nmk=cle;
   if(!pb){pb=document.createElement("button");pb.type="button";pb.id="nplus";pb.setAttribute("aria-haspopup","dialog");nv.appendChild(pb);pb.addEventListener("click",navMoreOpen)}
   const all=[...nv.querySelectorAll("button")].filter(b=>b!==pb);all.forEach(b=>b.classList.remove("nmore"));
   const vis=all.filter(b=>b.style.display!=="none"&&getComputedStyle(b).display!=="none"),keep=[];

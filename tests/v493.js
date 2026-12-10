@@ -26,7 +26,7 @@ async function releve(root, mobile) {
     const n = await releve(root, mobile);
     ok(/\d+\.\d\d[a-z]?$/.test(n.info.ver), app + ' : version ' + (n.info.ver || '').split(' ').pop() + ' chargée');
     ok(n.info.integres === 0, app + ' : aucun script intégré dans la page');
-    ok(n.files.filter(l => !/\/js\/outils\.js\?v=/.test(l)).length === 9 && ['css/app.css', 'js/navigateur.js', 'js/demarrage.js', 'js/ecran.js', 'js/noyau.js', 'js/archives.js', 'js/admin.js', 'js/ged.js', 'js/complements.js'].every(f => n.files.some(l => l.includes('/' + f + '?v='))), app + ' : les 9 fichiers chargés avec leur numéro de version (' + n.files.length + ', outils d’administration à la demande compris)');
+    ok(n.files.filter(l => !/\/js\/(outils|cours|recus|lettres)\.js\?v=/.test(l)).length === 9 && ['css/app.css', 'js/navigateur.js', 'js/demarrage.js', 'js/ecran.js', 'js/noyau.js', 'js/archives.js', 'js/admin.js', 'js/ged.js', 'js/complements.js'].every(f => n.files.some(l => l.includes('/' + f + '?v='))), app + ' : les 9 fichiers chargés avec leur numéro de version (' + n.files.length + ', outils d’administration à la demande compris)');
     ok(!n.info.csp.length, app + ' : aucune violation de la CSP ' + JSON.stringify(n.info.csp.slice(0, 3)));
     const err = n.errors.filter(e => !/net::ERR_FAILED|Failed to load resource|ERR_ABORTED|fonts/.test(e));
     ok(!err.length, app + ' : aucune erreur JavaScript ' + JSON.stringify(err.slice(0, 3)));
@@ -50,7 +50,7 @@ async function releve(root, mobile) {
     await p.goto(h.origin.replace('127.0.0.1', 'localhost') + '/'); await p.waitForFunction(() => navigator.serviceWorker && navigator.serviceWorker.controller, null, { timeout: 15000 }).catch(() => { });
     await p.waitForTimeout(2000);
     const k1 = await p.evaluate(async () => { const c = await caches.open('archives-v4.94'); return (await c.keys()).map(r => new URL(r.url).pathname + new URL(r.url).search) });
-    ok(k1.filter(k => /\/(css|js)\/.*\?v=/.test(k)).length === 9, 'service worker : les 9 fichiers mis en cache à l’installation (' + k1.length + ' entrées)');
+    ok(k1.filter(k => /\/(css|js)\/.*\?v=/.test(k) && !/\/js\/(outils|cours|recus|lettres)\.js/.test(k)).length === 9, 'service worker : les 9 fichiers mis en cache à l’installation (' + k1.length + ' entrées)');
     // nouvelle version d'un fichier : nouvelle adresse, l'ancienne est retirée du cache
     fs.appendFileSync(path.join(tmp, 'js/admin.js'), '\n/* modification */\n'); spawnSync(process.execPath, [path.join(__dirname, 'csp.js'), path.join(tmp, 'index.html')]);
     const nv = (fs.readFileSync(path.join(tmp, 'index.html'), 'utf8').match(/js\/admin\.js\?v=([0-9a-f]+)/) || [])[1];
