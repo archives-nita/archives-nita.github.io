@@ -76,12 +76,14 @@ function vAcc(){
   <div class="card"><h3 class="rch">Cartons par zone</h3>${bars(grp(C,c=>zl(c.zone)))}</div>
   <div class="card"><h3 class="rch">Couverture par mois</h3>${ys.length?`<div class="rcsc"><table class="rccov"><thead><tr><th></th>${ML.map(m=>`<th>${m.slice(0,3)}</th>`).join("")}</tr></thead><tbody>${ys.map(y=>`<tr><th>${y}</th>${ML.map((_,i)=>{const v=cov[y+"|"+(i+1)]||0;return v?`<td style="background:color-mix(in srgb,var(--or) ${Math.round(25+v/mx*65)}%,transparent)">${v}</td>`:'<td class="e"></td>'}).join("")}</tr>`).join("")}</tbody></table></div><div class="mu" style="margin-top:6px">Nombre de cartons par mois ; une case vide signale un mois sans carton archivé.</div>`:'<div class="mu">Aucune donnée.</div>'}</div>`}
 /* ---------- Cartons ---------- */
+/* 5.20 : sacs vidés lors de la mise en cartons, déduits du stock de la zone */
+const satt=z=>{const n=Math.max(0,stock()[z]||0);return n?"En attente pour cette zone : "+pl(n,"sac","sacs")+". Ils seront déduits du stock.":"Aucun sac en attente pour cette zone."};
 function formC(){const D=RCU.D,e=RCU.edit;if(!D.zone){const z=zNiamey()[0];D.zone=z?z.id:""}
   const emp=[...new Set(RCU.cartons.map(c=>c.empl).filter(Boolean))].sort();
   return `<div class="card rcform"><h3 class="rch">${e?"Modifier le carton":"Nouveaux cartons de reçus"}</h3><div class="rcg">
   ${fld("Année des reçus",sel("d_annee",years(),D.annee))}${fld("Mois",sel("d_m",ML.map((m,i)=>[i+1,m]),D.m))}
   ${fld("Zone",zsel("d_zone",D.zone,"",true),1)}${fld("Type de reçu",sel("d_type",TY.includes(D.type)?TY:TY.concat([D.type]),D.type),1)}
-  ${fld("N° du carton (automatique)",`<input id="rc_lot" value="${nextLot(D)}" readonly>`)}${e?"":fld("Nombre de cartons",`<input type="number" min="1" max="${MAXF}" data-rcf="d_qty" value="${D.qty}" inputmode="numeric">`)}
+  ${fld("N° du carton (automatique)",`<input id="rc_lot" value="${nextLot(D)}" readonly>`)}${e?"":fld("Nombre de cartons",`<input type="number" min="1" max="${MAXF}" data-rcf="d_qty" value="${D.qty}" inputmode="numeric">`)}${e?"":fld("Sacs vidés pour ces cartons",`<input type="number" min="0" data-rcf="d_sacs" value="${D.sacs||""}" placeholder="0" inputmode="numeric" aria-describedby="rc_satt"><small class="mu" id="rc_satt">${satt(D.zone)}</small>`)}
   ${fld("Emplacement (rayonnage, tablette…)",`<input data-rcf="d_empl" maxlength="120" list="rc_empl" value="${esc(D.empl)}" placeholder="Ex. : Rayonnage 3 – Tablette 2">`,1)}</div>
   <datalist id="rc_empl">${emp.map(x=>`<option value="${esc(x)}">`).join("")}</datalist>
   <div class="acts"><button class="pri" data-rc="csave">${e?"Enregistrer les modifications":"Enregistrer"}</button><button data-rc="ccancel">Annuler</button></div></div>`}
@@ -97,9 +99,13 @@ async function cSave(){if(RCU.busy)return;const D=RCU.D;if(!D.zone)return toast(
   try{
     if(RCU.edit){const o=RCU.cartons.find(c=>c.id===RCU.edit);if(!o)return;const same=o.annee===base.annee&&o.m===base.m&&o.zone===base.zone&&o.type===base.type;
       await db.doc("rc_cartons/"+o.id).update(Object.assign(base,{lot:same?o.lot:nextLot(base)}));jr("Reçus : carton modifié",zl(base.zone)+" · "+base.type+" · "+ML[base.m-1]+" "+base.annee+" · carton "+base.lot);toast("Carton mis à jour.");RCU.edit=null}
-    else{const q=Math.max(1,Math.min(MAXF,+D.qty||1)),l0=nextLot(base),ops=[];for(let i=0;i<q;i++)ops.push({k:"i",p:"rc_cartons/"+nid("c"),o:Object.assign({},base,{lot:l0+i,saisie:today(),cat:"RC1"})});
+    else{const q=Math.max(1,Math.min(MAXF,+D.qty||1)),l0=nextLot(base),ops=[],sv=Math.max(0,Math.floor(+D.sacs||0)),st=Math.max(0,stock()[base.zone]||0);
+      if(sv>st){RCU.busy=false;return toast("Seulement "+pl(st,"sac","sacs")+" en attente pour cette zone : corrigez le nombre de sacs vidés.")}
+      for(let i=0;i<q;i++)ops.push({k:"i",p:"rc_cartons/"+nid("c"),o:Object.assign({},base,{lot:l0+i,saisie:today(),cat:"RC1"})});
+      if(sv)ops.push({k:"i",p:"rc_sacs/"+nid("s"),o:{date:today(),zone:base.zone,n:sv,kind:"traitement",mode:"collective",note:"Mise en cartons : "+pl(q,"carton","cartons")+" ("+base.type+", "+ML[base.m-1]+" "+base.annee+(q>1?", n° "+l0+" à "+(l0+q-1):", n° "+l0)+")",par:P.id||""}});
       await db.lot(ops);jr("Reçus : cartons enregistrés",pl(q,"carton","cartons")+" · "+zl(base.zone)+" · "+base.type+" · "+ML[base.m-1]+" "+base.annee+(q>1?" · cartons "+l0+" à "+(l0+q-1):" · carton "+l0));
-      toast(q>1?q+" cartons enregistrés (n° "+l0+" à "+(l0+q-1)+").":"Carton n° "+l0+" enregistré.");D.qty=1}
+      if(sv)jr("Reçus : sacs traités",zl(base.zone)+" · "+pl(sv,"sac","sacs")+" vidé(s) pour la mise en cartons");
+      toast((q>1?q+" cartons enregistrés (n° "+l0+" à "+(l0+q-1)+")":"Carton n° "+l0+" enregistré")+(sv?" ; "+pl(sv,"sac déduit","sacs déduits")+" du stock.":"."));D.qty=1;D.sacs=0}
   }catch(e){fail(e)}finally{RCU.busy=false;rr()}}
 async function cDel(id){const c=RCU.cartons.find(x=>x.id===id);if(!c)return;
   if(!await ask("Supprimer ce carton ?\n"+zl(c.zone)+" · "+c.type+" · "+ML[c.m-1]+" "+c.annee+" · carton n° "+c.lot+"\n\nLes autres cartons gardent leur numéro.","Supprimer"))return;
@@ -265,7 +271,7 @@ document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest
     case"rk":RCU.R.k=v;RCU.R.mode=v==="cartons"?"mois":"last";RCU.R.base="saisie";RCU.R.annee=Y;RCU.R.m=M0;render();break;case"rpdf":rPdf();break;case"rxls":rXls();break;
   }});
 const setF=(f,val)=>{const D=RCU.D,CF=RCU.CF,R=RCU.R,F=RCU.F;
-  if(f.startsWith("d_")){const k=f.slice(2);D[k]=k==="annee"||k==="m"||k==="qty"?+val:val;const l=$("#rc_lot");if(l)l.value=nextLot(D);return false}
+  if(f.startsWith("d_")){const k=f.slice(2);D[k]=k==="annee"||k==="m"||k==="qty"||k==="sacs"?+val:val;const l=$("#rc_lot");if(l)l.value=nextLot(D);if(k==="zone"){const a=$("#rc_satt");if(a)a.textContent=satt(val)}return false}
   if(f==="q"){F.q=val;RCU.shown=60;const l=$("#rc_list");if(l)l.innerHTML=rowsC();return false}
   if(f.startsWith("f_")){F[f.slice(2)]=val;RCU.shown=60;return true}
   if(f.startsWith("cf_")){const k=f.slice(3);CF[k]=val;return k==="tz"}

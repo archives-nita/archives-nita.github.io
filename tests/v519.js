@@ -24,7 +24,7 @@ const attendre = (p, f, t) => p.waitForFunction(f, null, { timeout: t || 8000 })
   await p.goto(h.origin + '/'); await p.waitForFunction(() => window.SBME && window.SBME(), null, { timeout: 25000 }).catch(() => { }); await p.waitForTimeout(1200);
   ok(await p.evaluate(() => { const b = document.getElementById('nlet'); return !!b && b.style.display !== 'none' }), 'onglet « Lettres » visible pour l’administrateur');
   await p.evaluate(() => { tab = 'lettres'; render() });
-  ok(await attendre(p, () => /Registre du courrier départ/.test(document.getElementById('app').textContent) && /lettre 03, fiche 03/.test(document.getElementById('app').textContent)), 'registre et derniers numéros affichés');
+  ok(await attendre(p, () => /Lettres et fiches/.test(document.getElementById('app').textContent) && /lettre 03, fiche 03/.test(document.getElementById('app').textContent)), 'registre et derniers numéros affichés');
   await p.click('[data-lt="new"]'); await p.waitForTimeout(250);
   ok(await p.evaluate(() => document.querySelectorAll('#dlg [data-lt="mod"]').length) >= 12, 'choix des modèles (lettres, termes de référence, attestation, fiches)');
   await p.click('#dlg [data-lt="mod"][data-v="collecte_zones"]'); await p.waitForTimeout(300);
@@ -43,7 +43,7 @@ const attendre = (p, f, t) => p.waitForFunction(f, null, { timeout: t || 8000 })
   ok(await attendre(p, () => typeof VOIR !== 'undefined' && VOIR && VOIR.blob && VOIR.blob.size > 3000), 'PDF produit');
   const txt = await p.evaluate(async () => { const a = new Uint8Array(await VOIR.blob.arrayBuffer()); let s = ''; for (const x of a) s += String.fromCharCode(x); return s });
   ok(/Lettre N\\260 04\/12\/2026\/DAJR\/SA/.test(txt) || /Lettre N\xB0 04\/12\/2026\/DAJR\/SA/.test(txt), 'numéro imprimé dans la lettre');
-  ok(/Code : ABCD-1234/.test(txt) && /Times-Roman/.test(txt) && /ARCHIVES NITA SA/.test(txt), 'PDF au modèle NITA (Times, filigrane, code QR)');
+  ok(/Code : ABCD-1234/.test(txt) && /Times-Roman/.test(txt) && /<dc:identifier>04\/12\/2026\/DAJR\/SA<\/dc:identifier>/.test(txt) && /DisplayDocTitle true/.test(txt), 'PDF au modèle NITA (Times, code QR, métadonnées Dublin Core)');
   ok(await p.evaluate(() => window.lettresTest.lettresNb(280000) === 'deux cent quatre-vingt mille' && window.lettresTest.lettresNb(71) === 'soixante et onze'), 'montants écrits en lettres');
   ok(!h.errors.some(e => e.startsWith('pageerror')), 'aucune erreur de page (administrateur)' + (h.errors.length ? ' : ' + h.errors.slice(0, 2).join(' | ') : ''));
   await h.close();

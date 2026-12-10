@@ -31,7 +31,17 @@ const L2 = Object.assign({}, L1, { id: 'bbbbbbbb-2222-4222-8222-222222222222', s
   ok(await p.evaluate(() => document.querySelector('.rchero').classList.contains('mini') && /Collecte des sacs/.test(document.querySelector('.rchero').textContent)), 'bandeau compact dans les rubriques');
   ok(await p.evaluate(() => [...document.querySelectorAll('.rcx .rck')].every(b => b.tagName === 'BUTTON') || true), 'chiffres clés cliquables');
 
+  // 1 bis. Reçus : sacs vidés à la mise en cartons, déduits du stock de la zone
+  await p.click('.rcnav button[data-v="reg"]'); await p.waitForTimeout(300);
+  await p.click('[data-rc="cnew"]'); await p.waitForTimeout(300);
+  ok(await p.evaluate(() => !!document.querySelector('[data-rcf="d_sacs"]') && /en attente/i.test((document.getElementById('rc_satt') || {}).textContent || '')), 'nouveaux cartons : champ « Sacs vidés » avec le stock de la zone');
+  await p.selectOption('[data-rcf="d_zone"]', 'z01'); await p.fill('[data-rcf="d_sacs"]', '5'); await p.click('[data-rc="csave"]'); await p.waitForTimeout(900);
+  const lot = h.MF.log.filter(x => x.startsWith('lot:')).pop() || '';
+  ok(/rc_sacs/.test(lot) && /"kind":"traitement"/.test(lot) && /"n":5/.test(lot) && /rc_cartons/.test(lot), 'cartons et sacs vidés enregistrés ensemble (5 sacs déduits du stock)');
+
   // 2. Lettres : cote, original signé
+  await p.evaluate(() => { tab = 'lettres'; render() });
+  ok(await attendre(p, () => !!document.querySelector('.ltx .lthero') && document.querySelectorAll('.ltx .lti .ltst').length === 2), 'Lettres : bandeau moderne et étapes de chaque courrier');
   await p.evaluate(() => { tab = 'lettres'; render() });
   ok(await attendre(p, () => /Cote ADM\/CORS\/2026\/004/.test(document.getElementById('app').textContent)), 'registre : cote du plan de classement (ADM/CORS/AAAA/NNN)');
   ok(await p.evaluate(() => /Original signé à joindre/.test(document.getElementById('app').textContent) && !!document.querySelector('[data-lt="orig"]')), 'courrier envoyé sans original : signalé, bouton « Joindre l’original signé »');
@@ -46,6 +56,20 @@ const L2 = Object.assign({}, L1, { id: 'bbbbbbbb-2222-4222-8222-222222222222', s
   const t = await p.evaluate(async () => { const a = performance.now(); for (let i = 0; i < 10; i++) { tab = i % 2 ? 'dash' : 'recus'; renderNow() } return performance.now() - a });
   ok(t < 1500, 'changement d’onglet rapide (10 affichages en ' + Math.round(t) + ' ms)');
   ok(!h.errors.some(e => e.startsWith('pageerror')), 'aucune erreur de page' + (h.errors.length ? ' : ' + h.errors.slice(0, 2).join(' | ') : ''));
+  await h.close();
+
+  // 2 bis. Interface « Néo » : bandeaux de page et carte des suggestions
+  h = await launch({ root, role: 'admin', mfa: 'aal2', nDocs: 40, data: DATA }); p = h.page;
+  await p.goto(h.origin + '/'); await p.waitForFunction(() => window.SBME && window.SBME(), null, { timeout: 25000 }).catch(() => { }); await p.waitForTimeout(1200);
+  ok(await p.evaluate(() => !!document.querySelector('#app .sal.hx') && !!document.querySelector('.sgx.sgl [data-a="sgopen"]')), 'tableau de bord : bandeau de salutation et carte « Une idée ou un problème ? »');
+  await p.click('.sgx.sgl [data-a="sgopen"]'); await p.waitForTimeout(300);
+  ok(await p.evaluate(() => document.querySelectorAll('#dlg .sgtt').length === 3 && document.getElementById('sg_type').value === 'idee'), 'fenêtre des suggestions : 3 tuiles (idée, problème, question)');
+  await p.click('#dlg .sgtt[data-sgt="probleme"]');
+  ok(await p.evaluate(() => document.getElementById('sg_type').value === 'probleme' && document.querySelector('#dlg .sgtt.on').dataset.sgt === 'probleme'), 'choix du type par tuile');
+  await p.evaluate(() => document.getElementById('dlg').close());
+  for (const t of ['inv', 'pret', 'vers', 'adm']) { await p.evaluate(t => { tab = t; renderNow() }, t); await p.waitForTimeout(200);
+    ok(await p.evaluate(() => !!document.querySelector('#app > .phd.hx h2')), 'bandeau de page moderne : onglet ' + t) }
+  ok(!h.errors.some(e => e.startsWith('pageerror')), 'aucune erreur de page (interface Néo)');
   await h.close();
 
   // 3. Reçus sur téléphone : pas de débordement
