@@ -110,7 +110,8 @@ function gedList(){
 }
 function gedDocs(){
   const mine=gmine();
-  if(!mine.length)return `<div class="card"><b>Aucun espace ne vous est encore ouvert.</b><div class="mu">Demandez à l’administrateur de vous donner un accès à l’espace de votre service.</div></div>`;
+  /* 5.23 : état vide illustré, comme dans les autres pages */
+  if(!mine.length)return typeof empty==="function"?empty("ged","Aucun espace ne vous est encore ouvert.","Demandez à l’administrateur de vous donner un accès à l’espace de votre service."):`<div class="card"><b>Aucun espace ne vous est encore ouvert.</b><div class="mu">Demandez à l’administrateur de vous donner un accès à l’espace de votre service.</div></div>`;
   const dn=s=>s.direction||"Sans direction",dirs=[...new Set(mine.map(dn))].sort(ocmp),cs=gsrv(G.srv),nd=id=>+(G.res[id]||{}).docs||0,tot=Object.values(G.res).reduce((n,r)=>n+(+r.octets||0),0);
   const nav=`<aside class="gnav"><div class="gnt">Directions et services</div>${dirs.map(d=>{const ss=mine.filter(s=>dn(s)===d);return `<details data-gd="${esc(d)}" ${d===dn(cs)||G.open[d]?"open":""}><summary><span>${esc(d)}</span><span class="gct">${ss.reduce((k,s)=>k+nd(s.id),0)}</span></summary>${ss.map(s=>`<button class="gsv ${s.id===G.srv?"on":""}" data-g="srv" data-id="${esc(s.id)}"><span>${esc(s.nom)}</span><span class="gct">${nd(s.id)}</span></button>`).join("")}</details>`}).join("")}
   ${ixHTML()}<div class="gquota"><div class="mu">Espace utilisé</div><b>${gsz(tot)}</b> <span class="mu">· ${Object.values(G.res).reduce((n,r)=>n+(+r.docs||0),0).toLocaleString("fr-FR")} document(s)</span></div></aside>`;
@@ -136,7 +137,8 @@ function gedView(){
   gR2Pre();gPdfPrechauffe();if(!G.seen){G.seen=true;G.prevVu=gVu();gVuSet();window.GNEW=0;const nb=document.querySelector('nav button[data-v="ged"]');if(nb&&window.navH){nb.innerHTML=navH(nb,0);nb._h=nb.innerHTML}}
   if(G.view==="acces"&&!P.admin)G.view="docs";if(G.view==="journal"&&!gJ())G.view="docs";
   const tb=(v,l)=>`<button class="gtab ${G.view===v?"on":""}" data-g="view" data-id="${esc(v)}">${l}</button>`;
-  const head=`<div class="ghd"><div><h2 class="ptit" style="margin:0">GED</h2><div class="mu">Gestion électronique des documents</div></div><div class="gtabs">${tb("docs","Documents")}${tb("recent","Récents")}${gJ()?tb("journal","Journal et rapports"):""}${P.admin?tb("acces","Gestion des accès"):""}</div></div>`;
+  /* 5.23 : même bandeau que les autres pages (Inventaire, Prêts…) */
+  const head=(typeof phd==="function"&&PH.ged?phd("ged"):`<h2 class="ptit">GED</h2>`)+`<div class="ghd"><div class="gtabs">${tb("docs","Documents")}${tb("recent","Récents")}${gJ()?tb("journal","Journal et rapports"):""}${P.admin?tb("acces","Gestion des accès"):""}</div></div>`;
   if(G.err)return head+`<div class="card late"><b>La GED n’a pas pu être chargée.</b><div class="mu">${esc(G.err)}</div><div class="acts"><button class="sm pri" data-g="refresh">Réessayer</button></div></div>`;
   return head+(G.view==="acces"?gedAccView():G.view==="journal"?gedJrnView():G.view==="recent"?gedRecView():gedDocs());
 }
