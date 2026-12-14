@@ -4,6 +4,7 @@ const { launch } = require('./harness');
 const fs = require('fs'), path = require('path'), os = require('os'), { spawnSync } = require('child_process');
 let pass = 0, fail = 0; const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? '  ok  ' : 'ECHEC ') + m) };
 const H = { 'content-type': 'application/json', 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
+const SWV = (fs.readFileSync(path.join(__dirname, '..', 'sw.js'), 'utf8').match(/const V = "([^"]+)"/) || [])[1];
 const reseau = p => p.route(/\/functions\/v1\/reseau/, r => r.fulfill({ status: 200, headers: H, body: '{"vpn":false}' }));
 const pret = async p => { await p.waitForFunction(() => window.SBME && window.SBME(), null, { timeout: 20000 }).catch(() => { }); await p.waitForTimeout(1500) };
 const ONGLETS = ['dash', 'inv', 'vers', 'pret', 'cons', 'isad', 'rap', 'team', 'adm'];
@@ -49,17 +50,17 @@ async function releve(root, mobile) {
   { const h = await launch({ root: tmp, mfa: 'aal2', mobile: true, sw: true }); const p = h.page; await reseau(p);
     await p.goto(h.origin.replace('127.0.0.1', 'localhost') + '/'); await p.waitForFunction(() => navigator.serviceWorker && navigator.serviceWorker.controller, null, { timeout: 15000 }).catch(() => { });
     await p.waitForTimeout(2000);
-    const k1 = await p.evaluate(async () => { const c = await caches.open('archives-v4.94'); return (await c.keys()).map(r => new URL(r.url).pathname + new URL(r.url).search) });
+    const k1 = await p.evaluate(async SWV => { const c = await caches.open(SWV); return (await c.keys()).map(r => new URL(r.url).pathname + new URL(r.url).search) }, SWV);
     ok(k1.filter(k => /\/(css|js)\/.*\?v=/.test(k) && !/\/js\/(outils|cours|recus|lettres)\.js/.test(k)).length === 9, 'service worker : les 9 fichiers mis en cache à l’installation (' + k1.length + ' entrées)');
     // nouvelle version d'un fichier : nouvelle adresse, l'ancienne est retirée du cache
     fs.appendFileSync(path.join(tmp, 'js/admin.js'), '\n/* modification */\n'); spawnSync(process.execPath, [path.join(__dirname, 'csp.js'), path.join(tmp, 'index.html')]);
     const nv = (fs.readFileSync(path.join(tmp, 'index.html'), 'utf8').match(/js\/admin\.js\?v=([0-9a-f]+)/) || [])[1];
     await p.reload(); await p.waitForTimeout(2500); await p.reload(); await p.waitForTimeout(2500);
-    const k2 = await p.evaluate(async () => { const c = await caches.open('archives-v4.94'); return (await c.keys()).map(r => new URL(r.url).pathname + new URL(r.url).search) });
+    const k2 = await p.evaluate(async SWV => { const c = await caches.open(SWV); return (await c.keys()).map(r => new URL(r.url).pathname + new URL(r.url).search) }, SWV);
     const adm = k2.filter(k => k.includes('/js/admin.js'));
     ok(adm.length === 1 && adm[0].endsWith(nv), 'service worker : nouvelle version gardée, ancienne retirée (' + JSON.stringify(adm) + ')');
     // un contenu qui ne correspond pas au numéro de version n'est jamais gardé
-    const bad = await p.evaluate(async () => { const r = await fetch('js/ged.js?v=0000000000'); const c = await caches.open('archives-v4.94'); return { st: r.status, garde: !!(await c.match('js/ged.js?v=0000000000')) } });
+    const bad = await p.evaluate(async SWV => { const r = await fetch('js/ged.js?v=0000000000'); const c = await caches.open(SWV); return { st: r.status, garde: !!(await c.match('js/ged.js?v=0000000000')) } }, SWV);
     ok(bad.st === 200 && !bad.garde, 'service worker : contenu non conforme à la version jamais mis en cache');
     ok(await p.evaluate(() => typeof APP_VER === 'string'), 'service worker : application chargée depuis le cache');
     await h.close(); }

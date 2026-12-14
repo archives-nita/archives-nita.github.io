@@ -11,7 +11,7 @@ const erreurs = h => h.errors.filter(e => /pageerror/.test(e));
   const lire = f => fs.readFileSync(path.join(root, f), 'utf8');
   const noyau = lire('js/noyau.js'), sw = lire('sw.js'), nav = lire('js/navigateur.js');
   ok(/const APP_VER="[^"]*5\.(1[5-9]|[2-9]\d)[a-z]?"/.test(noyau), 'version 5.15 ou suivante dans js/noyau.js');
-  ok(/purgerFic\(c, nouveau \+ \(ancien \? await ancien : ""\)\)/.test(sw), 'service worker : fichiers de la page affichée gardés pendant la mise à jour');
+  ok(/purgerFic\(c, nouveau \+ \(ancien \? await ancien : ""\)\)/.test(sw) || /fetch\(e\.request\.url, \{ cache: "no-store"/.test(sw), 'service worker : jamais de page sans les fichiers qu’elle appelle (5.27 : page demandée au réseau d’abord)');
   ok(/nita_css_rep/.test(nav) && !/=>|\blet\b|\bconst\b/.test(nav.split('5.14 – Secours')[1] || '=>'), 'secours de mise en forme écrit en JavaScript ancien (ES5)');
 
   const h = await launch({ root, role: 'admin', mfa: 'aal2', mobile: false, viewport: { width: 1100, height: 800 }, nDocs: 60 }); const p = h.page;

@@ -1,5 +1,5 @@
-/* Archives NITA – service worker (v5.14 : fichiers de la page affichée gardés pendant une mise à jour ; v5.02 : modules chargés à la demande, pas mis en cache d’avance ; v4.99 : polices hébergées par l’application ; v4.93 : page découpée en fichiers css/ et js/ ; v4.5 : notifications, mise à jour forcée des pages anciennes) */
-const V = "archives-v4.94";
+/* Archives NITA – service worker (v5.27 : page toujours demandée au réseau d’abord (plus de page périmée dont la mise en forme manque) ; v5.14 : fichiers de la page affichée gardés pendant une mise à jour ; v5.02 : modules chargés à la demande, pas mis en cache d’avance ; v4.99 : polices hébergées par l’application ; v4.93 : page découpée en fichiers css/ et js/ ; v4.5 : notifications, mise à jour forcée des pages anciennes) */
+const V = "archives-v5.27";
 const SHELL = ["./", "manifest.json", "icone-192.png", "icone-512.png"];
 /* fichiers du site appelés par la page : « css/app.css?v=… », « js/noyau.js?v=… » (v = début de l'empreinte SHA-256 du contenu) */
 const RE_FIC = /(?:css|js)\/[A-Za-z0-9_-]+\.(?:css|js)\?v=[0-9a-f]{10}/g;
@@ -16,32 +16,32 @@ self.addEventListener("install", e => { e.waitUntil((async () => { try { const c
 async function purgerFic(c, page) { const garde = new Set((page.match(RE_FIC) || []).map(f => new URL(f, self.registration.scope).href));
   for (const k of await c.keys()) { try { if (estFic(new URL(k.url)) && !garde.has(k.url)) await c.delete(k); } catch (x) {} } }
 async function fichier(req) { const c = await caches.open(V), hit = await c.match(req); if (hit) return hit; const r = await fetch(req); await garderFic(c, req.url, r); return r; }
-self.addEventListener("activate", e => { e.waitUntil((async () => { for (const k of await caches.keys()) if (k !== V && k.startsWith("archives-")) await caches.delete(k); if (self.registration.navigationPreload) try { await self.registration.navigationPreload.enable(); } catch (x) {} await self.clients.claim();
+self.addEventListener("activate", e => { e.waitUntil((async () => { for (const k of await caches.keys()) if (k !== V && k.startsWith("archives-")) await caches.delete(k); if (self.registration.navigationPreload) try { await self.registration.navigationPreload.disable(); } catch (x) {}   /* 5.27 : préchargement retiré (il pouvait servir une page gardée par le navigateur) */ await self.clients.claim();
   /* nouvelle version installée : les pages en arrière-plan sont rechargées tout de suite ; les pages affichées sont prévenues
      et se mettent à jour dès que l'utilisateur n'est pas en train de saisir (versions anciennes : rechargement à la prochaine ouverture, le cache ayant été vidé) */
   for (const c of await self.clients.matchAll({ type: "window" })) { try { if (c.visibilityState === "hidden" && c.navigate) await c.navigate(c.url); else c.postMessage({ t: "maj" }); } catch (x) {} }
 })()); });
 const okToStore = r => r && r.ok && (r.type === "basic" || r.type === "cors");
 const HORS_LIGNE = () => new Response("<h1>Hors connexion</h1><p>Reconnectez-vous puis actualisez.</p>", { headers: { "content-type": "text/html; charset=utf-8" } });
+/* 5.27 : la page est toujours demandée au réseau d'abord. L'application ne fonctionne pas hors connexion (règle du service),
+   garder une page d'avance n'apportait rien et, après plusieurs mises à jour publiées le même jour, le téléphone affichait
+   une page ancienne dont la feuille de style n'avait jamais été téléchargée : page de connexion sans mise en forme.
+   La copie en cache ne sert plus que si le réseau ne répond pas (message « Hors connexion » ou dernière page affichée). */
 async function pageFast(e) {
   const c = await caches.open(V);
-  const hit = await c.match("./");
-  const ancien = hit ? hit.clone().text() : null;
-  const net = (async () => {
-    const r = (await e.preloadResponse) || (await fetch(e.request, { cache: "no-store" }));
+  try {
+    const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 10000);
+    const r = await fetch(e.request.url, { cache: "no-store", credentials: "same-origin", signal: ctl.signal }); clearTimeout(t);
     if (okToStore(r)) {
       const nouveau = await r.clone().text();
       await c.put("./", r.clone());
-      /* 5.14 : on garde aussi les fichiers de la page déjà affichée (servie depuis le cache) : sans cela, après une mise à jour,
-         l'ancienne page demandait des fichiers venant d'être retirés, recevait les nouveaux et le navigateur les refusait
-         (empreinte différente) : page de connexion sans mise en forme. Ils seront retirés à l'ouverture suivante. */
-      const pf = (async () => purgerFic(c, nouveau + (ancien ? await ancien : "")))().catch(() => {}); try { e.waitUntil(pf); } catch (x) {}
-      if (ancien && (await ancien) !== nouveau) { for (const cl of await self.clients.matchAll({ type: "window" })) cl.postMessage({ t: "maj" }); }
+      const pf = purgerFic(c, nouveau).catch(() => {}); try { e.waitUntil(pf); } catch (x) {}
     }
     return r;
-  })();
-  if (hit) { e.waitUntil(net.catch(() => {})); return hit; }
-  try { return await net; } catch (x) { return HORS_LIGNE(); }
+  } catch (x) {
+    const hit = await c.match("./");
+    return hit || HORS_LIGNE();
+  }
 }
 async function cacheFirst(req) { const c = await caches.open(V), hit = await c.match(req); if (hit) return hit; const r = await fetch(req); if (okToStore(r)) c.put(req, r.clone()); return r; }
 async function staleWhileRevalidate(req) { const c = await caches.open(V), hit = await c.match(req); const net = fetch(req).then(r => { if (okToStore(r)) c.put(req, r.clone()); return r; }).catch(() => hit); return hit || net; }

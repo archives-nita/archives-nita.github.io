@@ -73,24 +73,31 @@
 })();
 
 /* 5.14 – Secours : si la mise en forme (css/app.css) n'a pas pu être chargée (mise à jour en cours, fichier refusé),
-   la page vide le cache de l'application et se recharge une seule fois, au lieu d'afficher une page de connexion brute. */
+   la page vide le cache de l'application et se recharge, au lieu d'afficher une page de connexion brute.
+   5.27 : une feuille refusée par le navigateur est bien reconnue comme absente (avant, l'erreur de lecture était prise pour un succès
+   et le secours ne se déclenchait jamais) ; le secours peut se relancer après 2 minutes (avant : une seule fois par session,
+   et une application installée sur iPhone garde sa session) et demande au service worker de se mettre à jour. */
 (function () {
   var K = "nita_css_rep";
   function cssOk() {
     try { var s = document.styleSheets, i, h;
-      for (i = 0; i < s.length; i++) { h = s[i].href || ""; if (h.indexOf("css/app.css") >= 0) { try { return s[i].cssRules.length > 0; } catch (e) { return true; } } }
+      for (i = 0; i < s.length; i++) { h = s[i].href || ""; if (h.indexOf("css/app.css") >= 0) { try { return s[i].cssRules.length > 0; } catch (e) { return false; } } }
     } catch (e) {}
     return false;
   }
+  function lire() { try { return parseInt(localStorage.getItem(K) || "0", 10) || 0; } catch (e) { return 0; } }
   window.addEventListener("load", function () {
-    if (cssOk()) { try { sessionStorage.removeItem(K); } catch (e) {} return; }
-    try { if (sessionStorage.getItem(K)) return; sessionStorage.setItem(K, "1"); } catch (e) { return; }
-    var go = function () { location.reload(); };
+    if (cssOk()) { try { localStorage.removeItem(K); sessionStorage.removeItem(K); } catch (e) {} return; }
+    var now = new Date().getTime();
+    if (now - lire() < 120000) return;
+    try { localStorage.setItem(K, String(now)); } catch (e) { return; }
+    var fait = false, go = function () { if (fait) return; fait = true; location.reload(); };
+    setTimeout(go, 4000);
     try {
-      if (window.caches && caches.keys) {
-        caches.keys().then(function (ks) { var p = [], i; for (i = 0; i < ks.length; i++) if (ks[i].indexOf("archives-") === 0) p.push(caches["delete"](ks[i])); return Promise.all(p); }).then(go, go);
-        return;
-      }
+      var p = [];
+      if (navigator.serviceWorker && navigator.serviceWorker.getRegistration) p.push(navigator.serviceWorker.getRegistration().then(function (r) { if (r) return r.update(); })["catch"](function () {}));
+      if (window.caches && caches.keys) p.push(caches.keys().then(function (ks) { var q = [], i; for (i = 0; i < ks.length; i++) if (ks[i].indexOf("archives-") === 0) q.push(caches["delete"](ks[i])); return Promise.all(q); }));
+      if (p.length) { Promise.all(p).then(go, go); return; }
     } catch (e) {}
     go();
   });
