@@ -339,7 +339,7 @@ try{
       ["Stabilité visuelle (CLS)",`<span class="${cl(M.cls,.1,.25)}">${M.cls.toFixed(3)}</span>`],
       ["Blocages du processeur",Math.round(M.lt)+" ms"],
       ["Mémoire JavaScript",performance.memory?(performance.memory.usedJSHeapSize/1048576).toFixed(1)+" Mo":"–"],
-      ["Mise en cache (service worker)",ctl?'<span class="g">active</span> · ouverture instantanée (page seulement, aucune donnée gardée)':swOk?'<span class="w">en cours d’installation</span>':"indisponible ici"],
+      ["Mise en cache (service worker)",ctl?'<span class="g">active</span> · page toujours à jour (demandée au réseau), aucune donnée gardée':swOk?'<span class="w">en cours d’installation</span>':"indisponible ici"],
       ["Stockage sur l’appareil",st+" · persistant : "+pers],
       ["Sécurité de la page",(csp?'<span class="g">CSP stricte</span>':'<span class="r">sans CSP</span>')+" · "+sri+(sri>1?" bibliothèques vérifiées":" bibliothèque vérifiée")+" (SRI) · "+(window.isSecureContext?"HTTPS":"non sécurisé")+(top===self?"":" · encadrée !")],
       ["Face ID / empreinte",window.SBPK&&window.SBPK.ok()?'<span class="g">pris en charge</span>':"non pris en charge"]];
