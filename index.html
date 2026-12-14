@@ -5,7 +5,7 @@
   Tous droits réservés. Ce code est publié uniquement pour l'hébergement de l'application.
   Toute reproduction, modification, réutilisation ou diffusion, totale ou partielle, est interdite sans autorisation écrite de NITA SA.
 -->
-<!-- Repère de version lu par la vérification des mises à jour (identique à js/noyau.js) : const APP_VER="14 déc. 2026 – Transmettre un document de la GED à un collègue (accès à ce seul fichier, durée limitée, journal) 5.29" -->
+<!-- Repère de version lu par la vérification des mises à jour (identique à js/noyau.js) : const APP_VER="14 déc. 2026 – Échanges GED : dossiers, discussion, confirmation de lecture, rapport mensuel 5.31" -->
 <html lang="fr"><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js https://cdn.jsdelivr.net/npm/@e965/xlsx@0.20.3/dist/xlsx.full.min.js https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js https://cdn.jsdelivr.net/gh/cozmo/jsQR@8e6a036beafa7053dd44b1b76ac578d22b1b3311/dist/jsQR.js https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/legacy/build/pdf.min.mjs https://cdn.jsdelivr.net/npm/tesseract.js@7.0.0/dist/tesseract.min.js 'wasm-unsafe-eval' blob:; style-src 'self' 'unsafe-inline'; font-src 'self' https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/standard_fonts/ data:; img-src 'self' data: blob:; connect-src 'self' https://api.pwnedpasswords.com https://cdn.jsdelivr.net/npm/@e965/xlsx@0.20.3/dist/xlsx.full.min.js https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/ https://cdn.jsdelivr.net/npm/tesseract.js@7.0.0/dist/worker.min.js https://cdn.jsdelivr.net/npm/tesseract.js-core@7.0.0/ https://cdn.jsdelivr.net/npm/@tesseract.js-data/fra@1.0.0/ https://yyuvzfibbpexundcxsrb.supabase.co wss://yyuvzfibbpexundcxsrb.supabase.co https://f92edec61ff92d382d5b06cca034e830.r2.cloudflarestorage.com data: blob:; frame-src blob: https://f92edec61ff92d382d5b06cca034e830.r2.cloudflarestorage.com; worker-src 'self' blob:; object-src blob:; media-src blob:; manifest-src 'self' data:; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <title>Archives – inventaire et suivi</title>
 <meta name="description" content="NITA SA – Service Archivage : inventaire, GED, prêts et suivi des archives (accès réservé).">
-<link rel="stylesheet" href="css/app.css?v=bc54882cd0" integrity="sha384-GYniVjjkH18HHCdWnl7F0z7w256a15/HhI5j8/J6U5oNbmx0cXoOgDLwnPI0QcM4">
+<link rel="stylesheet" href="css/app.css?v=c0616d38fd" integrity="sha384-C5Km3FzY30+xDT7bBRRmyf7aynCQIot2JaBU+I1z5wRvkhsvj36LVg9Qr+uJfEQW">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="default"><meta name="apple-mobile-web-app-title" content="Archives NITA"><meta name="application-name" content="Archives NITA">
 <link rel="apple-touch-icon" href="icone-192.png"><link rel="icon" type="image/png" href="icone-192.png">
 <link rel="manifest" href="manifest.json">
@@ -50,7 +50,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 
 
-<script src="js/noyau.js?v=9ebceac0a3" integrity="sha384-3hMbVwGCjf+NP/E/IlTptv3Iyc8vnLcmnaIBZ9Lg1eYJ2xRIEaD+SGgTCAuk5xlz"></script><script src="js/archives.js?v=d0f5ff36c0" integrity="sha384-DqEGYWcrPEtMSMBPiV2WyGIcKuZIjlCSH5A2lX0bWJ1itliIeMJABMtr1E/0Rtqe"></script><script src="js/admin.js?v=2bd8f600c5" integrity="sha384-XPMculZ/EUFPPakVK4J3tORhh40VHbU2DCwoGfFPy67X8UJ2R5OXXELGgmhfg+FF"></script><script src="js/ged.js?v=1c55191709" integrity="sha384-Im3zgIcUL/VHsjCC/DX+GgkTGwB5V5vWBrOe1L4rH0fnhcZkEfT7V+tt2Qd3L49h"></script>
+<script src="js/noyau.js?v=d72e818d43" integrity="sha384-qHUQn4dXBOI8U0q6BK/lx8vYWIGhWI1Civ+0C1O5vEmR0Wf5GbLLRGZ7VyEI++In"></script><script src="js/archives.js?v=d0f5ff36c0" integrity="sha384-DqEGYWcrPEtMSMBPiV2WyGIcKuZIjlCSH5A2lX0bWJ1itliIeMJABMtr1E/0Rtqe"></script><script src="js/admin.js?v=2bd8f600c5" integrity="sha384-XPMculZ/EUFPPakVK4J3tORhh40VHbU2DCwoGfFPy67X8UJ2R5OXXELGgmhfg+FF"></script><script src="js/ged.js?v=3b37812ceb" integrity="sha384-xlCUHzCn3cHqamdAoHBSrtGH7/U9MqcbDqaNfmC0be3OZ083PH8d9tUatm42kGRd"></script>
 <link rel="nita-module" data-mod="outils" href="js/outils.js?v=124a505370" integrity="sha384-C8l9W6XBZ7rddHyPl/W35qHwlBdvDUHnjgNjJDGUb4IbJiEDRYrqEVe5dYwjQ2CT">
 <link rel="nita-module" data-mod="recus" href="js/recus.js?v=2231975aa9" integrity="sha384-o5J4mta6Jy9y7u2YiSO+K2j1zhGF0RseySF+HrGTbnapqsZo5L6o1EH6RNu92sOO">
 <link rel="nita-module" data-mod="cours" href="js/cours.js?v=5a8b8ecdb3" integrity="sha384-9HKzRKWU+lemq+XoV5RnXxeYap1ExbBzDKUkZxR1Qodzvk6HAspWPA1IiLBZXWMc">

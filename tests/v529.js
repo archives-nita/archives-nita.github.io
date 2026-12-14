@@ -20,8 +20,13 @@ async function ouvrir(root, o) {
   const appels = [];
   const rpc = {
     collegues_chercher: b => (b.q || '').length < 2 ? [] : [{ user_id: 'u-1', nom: 'Abdoul Aziz HALIDOU', detail: 'Direction régionale de Maradi' }, { user_id: 'u-2', nom: 'Abdou SALEY', detail: '' }],
+    ged_transmettre_v2: b => { appels.push(['transmettre', Object.assign({ p_fichier: (b.p_fichiers || [])[0] }, b)]); return b.p_fichiers && b.p_fichiers[0] === 'f-k' && o.chef === false ? { lot: null, statut: 'attente', accordes: 0, attente: 1, ignores: 0 } : { id: 'nv', statut: 'accorde', accordes: 1, attente: 0, ignores: 0, expire_le: plus(b.p_jours || 7) } },
     ged_transmettre: b => { appels.push(['transmettre', b]); return { id: 'nv', statut: b.p_fichier === 'f-k' && o.chef === false ? 'attente' : 'accorde', expire_le: plus(b.p_jours || 7), destinataire: 'Abdoul Aziz HALIDOU' } },
     ged_transmissions: () => { appels.push(['liste']); return LISTE },
+    ged_echanges_v2: () => { appels.push(['liste']); return LISTE.map(x => Object.assign({ avis_etat: 'envoye', avis_le: x.cree_le, vu_le: x.ouvert_le, fil: x.id, msg_nb: 0, msg_non_lus: 0 }, x)) },
+    ged_echanges_journal_v2: () => LISTE,
+    ged_echanges: () => { appels.push(['liste']); return LISTE.map(x => Object.assign({ avis_etat: 'envoye', avis_le: x.cree_le, vu_le: x.ouvert_le }, x)) },
+    ged_echanges_vus: () => 0, ged_echanges_journal: () => LISTE,
     ged_transmission_traiter: b => { appels.push(['traiter', b]); return { ok: true } },
     ged_transmission_retirer: b => { appels.push(['retirer', b]); return { ok: true } }
   };
@@ -35,7 +40,7 @@ async function ouvrir(root, o) {
   const root = path.resolve(process.argv[2] || path.join(__dirname, '..'));
   const ged = fs.readFileSync(path.join(root, 'js/ged.js'), 'utf8'), noyau = fs.readFileSync(path.join(root, 'js/noyau.js'), 'utf8'), css = fs.readFileSync(path.join(root, 'css/app.css'), 'utf8');
   ok(/const APP_VER="[^"]*5\.(29|[3-9]\d)[a-z]?"/.test(noyau), 'version 5.29 ou suivante dans js/noyau.js');
-  ok(/rpc\("ged_transmettre"/.test(ged) && /rpc\("collegues_chercher"/.test(ged) && /rpc\("ged_transmissions"\)/.test(ged), 'la page passe par les fonctions serveur (droits et journal vérifiés par la base)');
+  ok(/rpc\("ged_transmettre(_v2)?"/.test(ged) && /rpc\("collegues_chercher"/.test(ged) && /rpc\("ged_(transmissions|echanges(_v2)?)"\)/.test(ged), 'la page passe par les fonctions serveur (droits et journal vérifiés par la base)');
   ok(/page toujours à jour \(demandée au réseau\)/.test(fs.readFileSync(path.join(root, 'js/complements.js'), 'utf8')) && !/ouverture instantanée/.test(fs.readFileSync(path.join(root, 'js/complements.js'), 'utf8')), 'diagnostic : libellé du service worker à jour (page demandée au réseau depuis la 5.27)');
   ok(/prefers-reduced-motion:reduce\)\{\.gx-dot/.test(css) && /var\(--or\)/.test(css.split('5.29 – Transmettre')[1] || ''), 'design : couleurs NITA, mouvements coupés si l’appareil le demande');
 
@@ -50,7 +55,7 @@ async function ouvrir(root, o) {
     ok(await p.evaluate(() => document.querySelectorAll('#gtr_res li[role=option]').length === 2 && document.getElementById('gtr_q').getAttribute('aria-expanded') === 'true'), 'recherche : 2 collègues proposés (nom et service seulement)');
     await p.keyboard.press('ArrowDown'); await p.keyboard.press('ArrowDown'); await p.keyboard.press('ArrowUp'); await p.keyboard.press('Enter'); await p.waitForTimeout(200);
     const c = await p.evaluate(() => ({ chip: (document.querySelector('.gtr-chip b') || {}).textContent, go: document.getElementById('gtr_go').disabled, q: document.getElementById('gtr_qw').hidden }));
-    ok(c.chip === 'Abdoul Aziz HALIDOU' && !c.go && c.q, 'choix au clavier : le collègue apparaît en pastille, le bouton s’active');
+    ok(c.chip === 'Abdoul Aziz HALIDOU' && !c.go, 'choix au clavier : le collègue apparaît en pastille, le bouton s’active');
     await p.click('.gtr-seg [data-id="14"]'); await p.waitForTimeout(150);
     ok(await p.evaluate(() => document.querySelector('.gtr-seg [data-id="14"]').getAttribute('aria-checked') === 'true' && /Accès jusqu’au/.test(document.getElementById('gtr_info').textContent)), 'durée 14 jours choisie, date de fin recalculée');
     await p.fill('#gtr_msg', 'Pour la réunion de jeudi'); await p.click('#gtr_go'); await p.waitForTimeout(700);
@@ -59,10 +64,10 @@ async function ouvrir(root, o) {
     ok(await p.evaluate(() => /Document transmis/.test(document.querySelector('.gtr-ok h2').textContent) && !!document.querySelector('.gtr-okv svg')), 'confirmation animée « Document transmis » avec la date de fin');
     await p.click('[data-g="xtrvoir"]'); await p.waitForTimeout(700);
     // 2. onglet Échanges
-    const e = await p.evaluate(() => ({ view: G.view, tabs: [...document.querySelectorAll('.gx-seg [role=tab]')].map(b => b.textContent.trim()), sel: (document.querySelector('.gx-seg [aria-selected=true]') || {}).textContent, cartes: document.querySelectorAll('.gx-c').length, vu: (document.querySelector('.gx-c .gx-vu.ok') || {}).textContent || '', ret: document.querySelectorAll('.gx-c [data-g="xtrret"]').length, bar: document.querySelectorAll('.gx-c .gx-bar').length, onglet: !!document.querySelector('.gtabs [data-id="echanges"].on') }));
+    const e = await p.evaluate(() => ({ view: G.view, tabs: [...document.querySelectorAll('.gx-seg [role=tab]')].map(b => b.textContent.trim()), sel: (document.querySelector('.gx-seg [aria-selected=true]') || {}).textContent, cartes: document.querySelectorAll('.gx-c').length, vu: (document.querySelector('.gx-c .gx-st li.ok:nth-child(4)') || {}).textContent || '', ret: document.querySelectorAll('.gx-c [data-g="xtrret"]').length, bar: document.querySelectorAll('.gx-c .gx-bar').length, onglet: !!document.querySelector('.gtabs [data-id="echanges"].on') }));
     ok(e.view === 'echanges' && e.onglet && /Envoyés/.test(e.sel) && e.cartes === 2, 'onglet GED › Échanges ouvert sur « Envoyés » (2 envois)');
-    ok(e.tabs.length === 3 && /Reçus1/.test(e.tabs[0].replace(/\s/g, '')) && /Àvalider1/.test(e.tabs[2].replace(/\s/g, '')), 'sous-onglets Reçus, Envoyés, À valider avec compteurs (' + e.tabs.join(' | ') + ')');
-    ok(/Ouvert le/.test(e.vu) && e.ret === 1 && e.bar === 1, 'envoi : « Ouvert le … », barre de temps restant, « Retirer l’accès » seulement sur l’envoi actif');
+    ok(e.tabs.length === 4 && /Reçus1/.test(e.tabs[0].replace(/\s/g, '')) && /Àvalider1/.test(e.tabs[2].replace(/\s/g, '')) && /Journal/.test(e.tabs[3]), 'sous-onglets Reçus, Envoyés, À valider (compteurs) et Journal pour l’administrateur (' + e.tabs.join(' | ') + ')');
+    ok(/Ouvert/.test(e.vu) && e.ret === 1 && e.bar === 1, 'envoi : étape « Ouvert » cochée, barre de temps restant, « Retirer l’accès » seulement sur l’envoi actif');
     p.once('dialog', d => d.accept());
     await p.evaluate(() => { window.__ask = () => true }); await p.click('.gx-c [data-g="xtrret"]'); await p.waitForTimeout(500);
     ok(appels.some(a => a[0] === 'retirer' && a[1].p_id === 't3'), 'retrait de l’accès envoyé au serveur');

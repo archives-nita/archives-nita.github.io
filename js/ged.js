@@ -12,7 +12,7 @@ const gMaxF=()=>gTel()?GMAX_TEL:GMAX_PC,GMAX=GMAX_TEL;
 const GR={deposant:1,lecteur:2,contributeur:3,responsable:4},GRN=[null,"deposant","lecteur","contributeur","responsable"];
 const GNIV={admin:"Administrateur (tous les droits)",archiviste:"Archiviste (tous les espaces)",deposant:"Déposant (voit seulement ses propres dépôts)",lecteur:"Lecture seule",contributeur:"Lecture et dépôt",responsable:"Lecture, dépôt et modification"};
 const GROLE={admin:"Administrateur",archiviste:"Archiviste",responsable:"Responsable de service",demandeur:"Demandeur",lecteur:"Lecteur",observateur:"Observateur"};
-const GACT={depot:"Dépôt",nouvelle_version:"Nouvelle version",consultation:"Consultation",telechargement:"Téléchargement",verification:"Vérification d’intégrité",corbeille:"Mise à la corbeille",restauration:"Restauration",archivage:"Archivage",desarchivage:"Retrait des archives",gel:"Gel",degel:"Levée du gel",renommage:"Renommage",deplacement:"Déplacement",fiche:"Fiche modifiée",suppression_definitive:"Suppression définitive",chiffrement:"Chiffrement (clé NITA)",capture:"Tentative de capture d’écran"};
+const GACT={depot:"Dépôt",nouvelle_version:"Nouvelle version",consultation:"Consultation",telechargement:"Téléchargement",verification:"Vérification d’intégrité",corbeille:"Mise à la corbeille",restauration:"Restauration",archivage:"Archivage",desarchivage:"Retrait des archives",gel:"Gel",degel:"Levée du gel",renommage:"Renommage",deplacement:"Déplacement",fiche:"Fiche modifiée",suppression_definitive:"Suppression définitive",chiffrement:"Chiffrement (clé NITA)",capture:"Tentative de capture d’écran",transmission:"Transmission à un collègue",transmission_validee:"Transmission acceptée (chef de service)",transmission_refusee:"Transmission refusée",transmission_retiree:"Accès transmis retiré",transmission_prolongee:"Accès transmis prolongé",transmission_confirmee:"Prise de connaissance confirmée"};
 const GCONS=["consultation","telechargement","verification"];
 const gext=n=>((String(n).match(/\.([a-z0-9]+)$/i)||[])[1]||"").toLowerCase();
 const gkind=f=>{const e=gext(f.nom);return e==="pdf"?"PDF":/^(png|jpe?g|webp)$/.test(e)?"IMG":/^docx?$/.test(e)?"DOC":/^(xlsx?|csv)$/.test(e)?"XLS":/^pptx?$/.test(e)?"PPT":"TXT"};
@@ -127,7 +127,7 @@ function gedDocs(){
   <div class="row"><input id="gq" type="search" placeholder="Rechercher (nom, description, catégorie, personne…)" value="${esc(G.q)}">
   <select id="gtyp" aria-label="Type de fichier" style="max-width:170px"><option value="">Tous les types</option>${[["PDF","PDF"],["IMG","Images"],["DOC","Word"],["XLS","Excel et CSV"],["PPT","PowerPoint"],["TXT","Texte"]].map(o=>`<option value="${esc(o[0])}" ${G.typ===o[0]?"selected":""}>${o[1]}</option>`).join("")}</select>
   <select id="gtri" aria-label="Tri" style="max-width:190px">${[["nom","Tri : nom"],["date","Tri : plus récents"],["taille","Tri : plus volumineux"]].map(o=>`<option value="${esc(o[0])}" ${G.tri===o[0]?"selected":""}>${o[1]}</option>`).join("")}</select></div>
-  <div class="gbc">${G.vue==="corbeille"?'<b>Corbeille</b>':`<button class="glink" data-g="dos" data-id="">${esc(cs.nom)}</button>${bc.map(d=>` › <button class="glink" data-g="dos" data-id="${esc(d.id)}">${esc(d.nom)}</button>`).join("")}${G.dos&&gM()?` <button class="sm" data-g="rendos">Renommer</button><button class="sm" data-g="deldos">Supprimer le dossier</button>`:""}`}
+  <div class="gbc">${G.vue==="corbeille"?'<b>Corbeille</b>':`<button class="glink" data-g="dos" data-id="">${esc(cs.nom)}</button>${bc.map(d=>` › <button class="glink" data-g="dos" data-id="${esc(d.id)}">${esc(d.nom)}</button>`).join("")}${G.dos&&gM()?` <button class="sm" data-g="rendos">Renommer</button><button class="sm" data-g="deldos">Supprimer le dossier</button>`:""}${G.dos&&!P.obs&&gniv(G.srv)&&G.vue!=="corbeille"?` <button class="sm gtr-b" data-g="xtrdos" data-id="${esc(G.dos)}" title="Transmettre tout ce dossier (sous-dossiers compris) à un ou plusieurs collègues">${gTrIco.send}<span>Transmettre le dossier</span></button>`:""}`}
   <span style="flex:1"></span>${G.vue!=="corbeille"&&G.F.some(f=>f.courant&&f.statut!=="corbeille")?'<button class="sm" data-g="zip">Tout télécharger (ZIP)</button>':""}${gM()?`<button class="sm" data-g="vue">${G.vue==="corbeille"?"← Retour aux documents":"Corbeille ("+nt+")"}</button>`:""}<button class="sm" data-g="refresh">Actualiser</button></div>
   <div id="glist" class="${gW()?"gdrop":""}">${gedList()}</div><div id="gcont">${gContHTML()}</div><div id="gother">${gOtherHTML()}</div></div></div>`;
 }
@@ -1069,7 +1069,7 @@ async function gRangeDoc(L,f,url,onp,usage,h,ctl){h=h||{};
   const tr=new L.PDFDataRangeTransport(T,null);
   // morceaux c0..c1-1 lus en une requête et transmis au lecteur
   const run=(c0,c1,hi)=>{const tk={hi:!!hi};for(let c=c0;c<c1;c++)TK.set(c,tk);const pr=fetchR(c0*C,Math.min(T,c1*C),tk).then(d=>{lu+=d.length;if(onp)onp(Math.min(100,Math.floor(lu/T*100)),lu,T);return d});
-    for(let c=c0;c<c1;c++){const k=c;M.set(k,pr.then(d=>d.subarray((k-c0)*C,(k-c0+1)*C)))}pr.catch(e=>{for(let c=c0;c<c1;c++)M.delete(c);if(onp)onp(-1,0,T,e)});return pr};
+    for(let c=c0;c<c1;c++){const k=c,q=pr.then(d=>d.subarray((k-c0)*C,(k-c0+1)*C));q.catch(()=>{});M.set(k,q)}   /* 5.30 : lecture abandonnée (aperçu fermé) sans erreur signalée */pr.catch(e=>{for(let c=c0;c<c1;c++)M.delete(c);if(onp)onp(-1,0,T,e)});return pr};
   const want=(a,b,hi)=>{const c0=Math.floor(a/C),c1=Math.min(NC,Math.ceil(b/C));let s=-1,up=false;for(let c=c0;c<=c1;c++){if(c<c1&&!M.has(c)){if(s<0)s=c}else{if(s>=0){run(s,c,hi);s=-1}if(hi&&c<c1){const t=TK.get(c);if(t&&!t.hi){t.hi=true;up=true}}}}if(up)pump();
     const ps=[];for(let c=c0;c<c1;c++)ps.push(M.get(c));return Promise.all(ps)};
   // chaque demande du lecteur reçoit ses morceaux (même déjà lus par anticipation)
@@ -1432,13 +1432,17 @@ document.addEventListener("click",e=>{const t=e.target.closest&&e.target.closest
 document.addEventListener("change",e=>{if(e.target.id==="f_ddir"){dsSrv();return fillDocs()}if(e.target.id==="f_dsrv"||e.target.id==="f_dan")return fillDocs();if(e.target.dataset&&e.target.dataset.dd){const id=e.target.dataset.dd,d=docs.find(z=>z.id===id);if(e.target.checked&&d)DS.set(id,d.intitule+" ("+d.annee+")");else DS.delete(id);return dsSel()}if(e.target.id==="xf")return modOutils(()=>readXls(e.target.files[0]));if(e.target.id==="rf")return readRest(e.target.files[0]);if(rptChange(e))return;const m={fs:"s",fd:"dir",fv:"srv",fa:"an",ft:"typ",fe:"st"}[e.target.id];if(m){f[m]=e.target.value;lim=LIM0;if(m==="dir"){f.srv="";render()}else $("#lst").innerHTML=listHTML()}});
 init();
 
-/* ===== 5.29 : Transmettre un document de la GED à un collègue =====
-   Le collègue reçoit le droit d'ouvrir CE SEUL fichier, pour 1 à 30 jours (7 par défaut), avec son propre compte,
-   où qu'il soit (autre région, autre pays) : pas de copie, pas d'accès à l'espace, pas de retransmission.
-   Document confidentiel : accord du chef de service de l'espace, puis lecture seule (filigrane, sans téléchargement).
-   Tout est vérifié et inscrit au journal par le serveur (ged_transmettre, ged_transmission_traiter, ged_transmission_retirer). */
-const GT={L:null,t:0,sous:"",dest:null,jours:7,res:[],qt:0,sel:-1,refus:""};
-const GTJ=[1,3,7,14,30];
+/* ===== 5.29 – 5.31 : Transmettre un document de la GED à un ou plusieurs collègues, et suivre chaque envoi =====
+   Le collègue reçoit le droit d'ouvrir CE SEUL fichier, pour 1 à 30 jours (7 par défaut), avec son propre compte, où qu'il soit :
+   pas de copie, pas d'accès à l'espace, pas de retransmission. Confidentiel : accord du chef de service, puis lecture seule.
+   5.30 : suivi de chaque envoi (envoyé, prévenu par e-mail, vu dans l'application, ouvert, téléchargé), accusé de lecture à
+   l'expéditeur, relance (manuelle et automatique à 2 jours), prolongation, plusieurs destinataires (10 au plus), regroupement
+   par date et recherche, journal complet et exportable pour le Service Archivage, carte du tableau de bord.
+   5.31 : transmission d'un dossier entier (sous-dossiers compris, un seul e-mail), discussion par échange (expéditeur et
+   destinataire seulement, messages conservés), confirmation de lecture « J'ai pris connaissance » inscrite au journal scellé.
+   Tout est vérifié et inscrit au journal par le serveur. */
+const GT={dos:null,conf:false,fil:null,L:null,t:0,sous:"",dest:[],jours:7,res:[],qt:0,sel:-1,refus:"",q:"",J:null,jp:"30",js:"",jq:"",jt:0,vus:false};
+const GTJ=[1,3,7,14,30],GTMAX=10;
 const gTrIco={
   send:'<svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 3L10 14"/><path d="M21 3l-7 18-4-7-7-4z"/></svg>',
   lock:'<svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2.5"/><path d="M8 10V7a4 4 0 018 0v3"/></svg>',
@@ -1446,6 +1450,13 @@ const gTrIco={
   eye:'<svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>',
   shield:'<svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 4.6-3.4 8.4-8 9-4.6-.6-8-4.4-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg>',
   undo:'<svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 010 12h-3"/></svg>',
+  bell:'<svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16V11a6 6 0 0112 0v5l2 2H4z"/><path d="M10 21h4"/></svg>',
+  plus:'<svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>',
+  dl:'<svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11"/><path d="M7 10l5 5 5-5"/><path d="M5 20h14"/></svg>',
+  search:'<svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>',
+  chat:'<svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/></svg>',
+  folder:'<svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z"/></svg>',
+  sign:'<svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12l5 5L20 6"/></svg>',
   x:'<svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>',
   check:'<svg viewBox="0 0 52 52" aria-hidden="true"><circle class="gtr-okc" cx="26" cy="26" r="23"/><path class="gtr-okp" d="M15 27l7 7 15-16"/></svg>'
 };
@@ -1453,62 +1464,75 @@ const gTrIco={
 const gTrPeut=f=>!!f&&!P.obs&&!!gniv(f.service_id)&&f.statut!=="corbeille"&&(gniv(f.service_id)!=="deposant"||f.cree_par===P.id);
 /* confidentiel ouvert sans droit sur l'espace (transmission ou accès ponctuel) : lecture seule */
 const gTrLS=f=>!!f&&!!f.confidentiel&&!gniv(f.service_id);
-const gTrBtn=(f,sm)=>gTrPeut(f)?`<button class="${sm?"sm ":""}gtr-b" data-g="xtr" data-id="${esc(f.id)}" title="Transmettre ce document à un collègue (accès à ce seul fichier)">${gTrIco.send}<span>Transmettre</span></button>`:"";
-const gTrIni=n=>String(n||"?").split(/\s+/).filter(Boolean).slice(0,2).map(x=>x[0]).join("").toUpperCase()||"?";
+const gTrBtn=(f,sm)=>gTrPeut(f)?`<button class="${sm?"sm ":""}gtr-b" data-g="xtr" data-id="${esc(f.id)}" title="Transmettre ce document à un ou plusieurs collègues (accès à ce seul fichier)">${gTrIco.send}<span>Transmettre</span></button>`:"";
+const gTrIni=n=>String(n||"?").split(/[\s→]+/).filter(Boolean).slice(0,2).map(x=>x[0]).join("").toUpperCase()||"?";
 const gTrAv=(n,c)=>`<span class="gtr-av${c?" "+c:""}" aria-hidden="true">${esc(gTrIni(n))}</span>`;
-const gTrDate=t=>new Date(t).toLocaleString("fr-FR",{day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"}).replace(" ", " à ").replace(":","h");
+const gTrDate=t=>t?new Date(t).toLocaleString("fr-FR",{day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"}).replace(" "," à ").replace(":","h"):"";
+const gTrCourt=t=>{if(!t)return "";const d=new Date(t),n=new Date(),h=d.toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"}).replace(":","h");
+  const k=Math.floor((new Date(n.toDateString())-new Date(d.toDateString()))/864e5);return k<=0?"aujourd’hui à "+h:k===1?"hier à "+h:d.toLocaleDateString("fr-FR",{day:"numeric",month:"short"})+" à "+h};
 const gTrFin=j=>gTrDate(Date.now()+j*864e5);
 function gTrReste(t){const ms=new Date(t)-Date.now();if(ms<=0)return "expiré";const h=Math.round(ms/36e5);return h<48?`encore ${Math.max(1,h)} h`:`encore ${Math.round(ms/864e5)} jours`}
-const gTrNb=()=>{const L=GT.L||[];return L.filter(x=>x.sens==="a_valider").length+L.filter(x=>x.sens==="recu"&&x.en_cours&&!x.ouvert_le).length};
+const gTrFils=(L,f)=>[...new Set(L.filter(f).map(x=>x.fil||x.id))];
+const gTrNonLus=L=>{const m=new Map();L.forEach(x=>m.set(x.fil||x.id,+x.msg_non_lus||0));return [...m.values()].reduce((a,b)=>a+b,0)};
+const gTrAConf=L=>gTrFils(L,x=>x.sens==="recu"&&x.en_cours&&x.confirmation_requise&&!x.confirme_le).length;
+const gTrNb=()=>{const L=GT.L||[];return gTrFils(L,x=>x.sens==="a_valider").length+gTrFils(L,x=>x.sens==="recu"&&x.en_cours&&!x.ouvert_le).length+gTrNonLus(L)};
+const gTrJournalOK=()=>!!(P.admin||P.arch||P.obs);
 
 async function gTrLoad(force){
   if(!force&&GT.L&&Date.now()-GT.t<20000)return GT.L;
-  GT.t=Date.now();
-  try{const {data,error}=await gsb().rpc("ged_transmissions");if(error)throw error;GT.L=data||[]}catch(e){GT.L=GT.L||[];GT.err=(e&&e.message)||String(e)}
-  if(tab==="ged"&&G.view==="echanges"&&!$("#dlg").open)render();
-  return GT.L;
+  if(GT.chg)return GT.chg;GT.t=Date.now();
+  GT.chg=(async()=>{try{const {data,error}=await gsb().rpc("ged_echanges_v2");if(error)throw error;GT.L=data||[];GT.err=""}catch(e){GT.L=GT.L||[];GT.err=(e&&e.message)||String(e)}
+    GT.chg=null;if(!$("#dlg").open&&(tab==="dash"||(tab==="ged"&&G.view==="echanges")))render();return GT.L})();
+  return GT.chg;
 }
 
-/* ---- fenêtre « Transmettre » ---- */
-function gTrOuvrir(f){
-  if(!gTrPeut(f))return toast(P.obs?"Compte Observateur : consultation seulement.":"Ce document vous a été transmis : vous ne pouvez pas le retransmettre.");
-  GT.f=f;GT.dest=null;GT.jours=7;GT.res=[];GT.sel=-1;
-  const k=gkind(f),s=gsrv(f.service_id);
+/* ---- fenêtre « Transmettre » (un ou plusieurs collègues) ---- */
+/* fichiers d'un dossier et de ses sous-dossiers (pour l'affichage ; le serveur refait le calcul) */
+function gTrArbre(id){const ids=new Set([id]);let n=-1;while(n!==ids.size){n=ids.size;(G.D||[]).forEach(d=>{if(d.parent&&ids.has(d.parent))ids.add(d.id)})}return (G.F||[]).filter(f=>ids.has(f.dossier)&&f.courant&&f.statut!=="corbeille")}
+function gTrOuvrir(f,dos){
+  if(dos){const fs=gTrArbre(dos.id);if(P.obs||!gniv(G.srv))return toast("Vous ne pouvez transmettre que les dossiers de vos espaces.");if(!fs.length)return toast("Ce dossier ne contient aucun document à transmettre.");
+    f={id:"",nom:dos.nom,taille:fs.reduce((a,x)=>a+(+x.taille||0),0),service_id:G.srv,confidentiel:fs.some(x=>x.confidentiel),_dos:dos.id,_n:fs.length}}
+  else if(!gTrPeut(f))return toast(P.obs?"Compte Observateur : consultation seulement.":"Ce document vous a été transmis : vous ne pouvez pas le retransmettre.");
+  GT.f=f;GT.dos=dos||null;GT.dest=[];GT.jours=7;GT.res=[];GT.sel=-1;GT.conf=false;
+  const k=f._dos?"DOS":gkind(f),s=gsrv(f.service_id);
   gDlg(`<div class="gtr" aria-labelledby="gtr_t">
-    <div class="gtr-hd"><span class="gtr-ic">${gTrIco.send}</span><div><h2 id="gtr_t">Transmettre à un collègue</h2><p class="mu">Il pourra ouvrir <b>ce seul document</b> avec son compte, où qu’il soit. Il n’aura pas accès à votre espace.</p></div></div>
-    <div class="gtr-doc"><span class="gk gk-${k}">${k}</span><div class="gtr-docm"><b>${esc(f.nom)}</b><div class="mu">${gsz(f.taille)} · ${esc(s.nom||"Espace")}</div></div>${f.confidentiel?`<span class="b er">Confidentiel</span>`:""}</div>
-    <label for="gtr_q">Destinataire</label>
-    <div class="gtr-dest" id="gtr_dest"></div>
-    <div class="gtr-qw" id="gtr_qw"><input id="gtr_q" type="search" autocomplete="off" spellcheck="false" placeholder="Nom ou prénom du collègue" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="gtr_res" maxlength="60">
+    <div class="gtr-hd"><span class="gtr-ic">${gTrIco.send}</span><div><h2 id="gtr_t">${f._dos?"Transmettre le dossier":"Transmettre à des collègues"}</h2><p class="mu">Ils pourront ouvrir <b>${f._dos?"les documents de ce dossier":"ce seul document"}</b> avec leur compte, où qu’ils soient. Ils n’auront pas accès au reste de votre espace.</p></div></div>
+    <div class="gtr-doc"><span class="gk gk-${k}">${f._dos?gTrIco.folder:k}</span><div class="gtr-docm"><b>${esc(f.nom)}</b><div class="mu">${f._dos?`${f._n} document(s), sous-dossiers compris · `:""}${gsz(f.taille)} · ${esc(s.nom||"Espace")}</div></div>${f.confidentiel?`<span class="b er">${f._dos?"Contient du confidentiel":"Confidentiel"}</span>`:""}</div>
+    <label for="gtr_q">Destinataires <span class="mu" id="gtr_nb">(${GTMAX} au plus)</span></label>
+    <div class="gtr-dest" id="gtr_dest" aria-live="polite"></div>
+    <div class="gtr-qw" id="gtr_qw"><span class="gtr-qi">${gTrIco.search}</span><input id="gtr_q" type="search" autocomplete="off" spellcheck="false" placeholder="Nom ou prénom du collègue" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="gtr_res" maxlength="60">
       <ul class="gtr-res" id="gtr_res" role="listbox" aria-label="Collègues trouvés"></ul></div>
     <div class="gtr-lab" id="gtr_jl">Durée de l’accès</div>
     <div class="gtr-seg" role="radiogroup" aria-labelledby="gtr_jl">${GTJ.map(j=>`<button type="button" role="radio" aria-checked="${j===GT.jours}" class="${j===GT.jours?"on":""}" data-g="xtrj" data-id="${j}">${j} ${j>1?"jours":"jour"}</button>`).join("")}</div>
     <label for="gtr_msg">Message <span class="mu">(facultatif)</span></label>
     <textarea id="gtr_msg" rows="2" maxlength="500" placeholder="Ex. : pour la réunion de jeudi"></textarea>
+    <label class="gtr-sw"><input type="checkbox" id="gtr_conf" role="switch"><span class="gtr-swt" aria-hidden="true"></span><span><b>Demander une confirmation de lecture</b><small class="mu">Après lecture, le collègue touche « J’ai pris connaissance » ; la date est inscrite au journal scellé.</small></span></label>
     <ul class="gtr-info" id="gtr_info">${gTrInfo(f)}</ul>
-    <div class="acts"><button class="pri gtr-go" id="gtr_go" data-g="xtrgo" disabled>${gTrIco.send}<span>${f.confidentiel&&!["admin","archiviste","responsable"].includes(gniv(f.service_id))?"Demander l’accord et transmettre":"Transmettre"}</span></button><button data-a="close">Annuler</button></div>
+    <div class="acts"><button class="pri gtr-go" id="gtr_go" data-g="xtrgo" disabled>${gTrIco.send}<span id="gtr_gol">Transmettre</span></button><button data-a="close">Annuler</button></div>
   </div>`);
   gTrDest();
   const q=$("#gtr_q");if(q){q.addEventListener("input",gTrChercher);q.addEventListener("keydown",gTrClavier);if(!gTel())q.focus()}
 }
 function gTrInfo(f){
   const chef=["admin","archiviste","responsable"].includes(gniv(f.service_id));
-  return `<li>${gTrIco.clock}<span>Accès jusqu’au <b>${esc(gTrFin(GT.jours))}</b>, puis coupé automatiquement</span></li>`
+  return `<li>${gTrIco.clock}<span>Accès jusqu’au <b>${esc(gTrFin(GT.jours))}</b>, puis coupé automatiquement ; vous pourrez le prolonger</span></li>`
    +(f.confidentiel?`<li class="gtr-wa">${gTrIco.lock}<span>${chef?"Confidentiel : ":"Confidentiel : <b>accord du chef de service</b> avant l’envoi, puis "}lecture seule, nom du lecteur en filigrane, sans téléchargement</span></li>`:"")
-   +`<li>${gTrIco.eye}<span>Vous verrez quand il l’ouvre ; vous pouvez retirer l’accès à tout moment</span></li>`
+   +`<li>${gTrIco.eye}<span>Vous suivez chaque envoi (prévenu, vu, ouvert) et êtes averti à la première ouverture ; rappel automatique s’il n’est pas ouvert sous 2 jours</span></li>`
    +`<li>${gTrIco.shield}<span>Aucune copie envoyée ; chaque étape est inscrite au journal scellé (ISO 15489, ISO/IEC 27001)</span></li>`;
 }
 function gTrDest(){
-  const w=$("#gtr_dest"),qw=$("#gtr_qw"),go=$("#gtr_go");if(!w)return;
-  if(GT.dest){w.innerHTML=`<div class="gtr-chip">${gTrAv(GT.dest.nom)}<div><b>${esc(GT.dest.nom)}</b>${GT.dest.detail?`<div class="mu">${esc(GT.dest.detail)}</div>`:""}</div><button type="button" class="gtr-chx" data-g="xtrdx" aria-label="Changer de destinataire">${gTrIco.x}</button></div>`;if(qw)qw.hidden=true}
-  else{w.innerHTML="";if(qw)qw.hidden=false}
-  if(go)go.disabled=!GT.dest;
+  const w=$("#gtr_dest"),qw=$("#gtr_qw"),go=$("#gtr_go"),gl=$("#gtr_gol"),nb=$("#gtr_nb");if(!w)return;
+  w.innerHTML=GT.dest.map((d,i)=>`<div class="gtr-chip">${gTrAv(d.nom)}<div><b>${esc(d.nom)}</b>${d.detail?`<div class="mu">${esc(d.detail)}</div>`:""}</div><button type="button" class="gtr-chx" data-g="xtrdx" data-id="${i}" aria-label="Retirer ${esc(d.nom)}">${gTrIco.x}</button></div>`).join("");
+  if(qw)qw.hidden=GT.dest.length>=GTMAX;
+  if(nb)nb.textContent=GT.dest.length?`(${GT.dest.length} / ${GTMAX})`:`(${GTMAX} au plus)`;
+  if(go)go.disabled=!GT.dest.length;
+  if(gl){const att=GT.f&&GT.f.confidentiel&&!GT.f._dos&&!["admin","archiviste","responsable"].includes(gniv(GT.f.service_id));gl.textContent=(att?"Demander l’accord et transmettre":GT.f&&GT.f._dos?"Transmettre le dossier":"Transmettre")+(GT.dest.length>1?` à ${GT.dest.length} collègues`:"")}
 }
 function gTrChercher(e){
   const v=e.target.value.trim(),ul=$("#gtr_res");clearTimeout(GT.qt);GT.sel=-1;
   if(v.length<2){GT.res=[];if(ul)ul.innerHTML="";e.target.setAttribute("aria-expanded","false");return}
   GT.qt=setTimeout(async()=>{let r=[];try{const {data,error}=await gsb().rpc("collegues_chercher",{q:v});if(error)throw error;r=data||[]}catch(x){r=[];toast("Recherche impossible : "+((x&&x.message)||x))}
-    if(($("#gtr_q")||{}).value?.trim()!==v)return;GT.res=r;gTrListe()},220);
+    const q=$("#gtr_q");if(!q||q.value.trim()!==v)return;GT.res=r.filter(c=>!GT.dest.some(d=>d.user_id===c.user_id));gTrListe()},220);
 }
 function gTrListe(){
   const ul=$("#gtr_res"),q=$("#gtr_q");if(!ul)return;
@@ -1516,90 +1540,274 @@ function gTrListe(){
   if(q){q.setAttribute("aria-expanded",GT.res.length?"true":"false");if(GT.sel>=0)q.setAttribute("aria-activedescendant","gtr_o"+GT.sel);else q.removeAttribute("aria-activedescendant")}
 }
 function gTrClavier(e){
+  if(e.key==="Backspace"&&!e.target.value&&GT.dest.length){GT.dest.pop();gTrDest();return}
   if(!GT.res.length)return;
   if(e.key==="ArrowDown"||e.key==="ArrowUp"){e.preventDefault();GT.sel=(GT.sel+(e.key==="ArrowDown"?1:-1)+GT.res.length)%GT.res.length;gTrListe()}
   else if(e.key==="Enter"){e.preventDefault();gTrChoisir(GT.sel>=0?GT.sel:0)}
+  else if(e.key==="Escape"){e.preventDefault();GT.res=[];gTrListe()}
 }
-function gTrChoisir(i){const c=GT.res[+i];if(!c)return;GT.dest=c;GT.res=[];const ul=$("#gtr_res");if(ul)ul.innerHTML="";const q=$("#gtr_q");if(q){q.value="";q.setAttribute("aria-expanded","false")}gTrDest();const m=$("#gtr_msg");if(m&&!gTel())m.focus()}
+function gTrChoisir(i){const c=GT.res[+i];if(!c||GT.dest.length>=GTMAX)return;if(!GT.dest.some(d=>d.user_id===c.user_id))GT.dest.push(c);GT.res=[];const ul=$("#gtr_res");if(ul)ul.innerHTML="";const q=$("#gtr_q");if(q){q.value="";q.setAttribute("aria-expanded","false");if(!gTel()&&GT.dest.length<GTMAX)q.focus()}gTrDest()}
 async function gTrEnvoyer(){
-  const f=GT.f,go=$("#gtr_go");if(!f||!GT.dest)return;
+  const f=GT.f,go=$("#gtr_go");if(!f||!GT.dest.length)return;
   if(go){go.disabled=true;go.classList.add("busy")}
-  let r;try{const {data,error}=await gsb().rpc("ged_transmettre",{p_fichier:f.id,p_dest:GT.dest.user_id,p_jours:GT.jours,p_message:($("#gtr_msg")||{}).value||""});if(error)throw error;r=data}
-  catch(x){if(go){go.disabled=false;go.classList.remove("busy")}return toast("Transmission impossible : "+((x&&x.message)||x))}
-  const att=r&&r.statut==="attente";GT.L=null;gTrLoad(true);
+  const msg=($("#gtr_msg")||{}).value||"",R=[];
+  const conf=!!($("#gtr_conf")||{}).checked;
+  for(const d of GT.dest){try{const {data,error}=await gsb().rpc("ged_transmettre_v2",{p_fichiers:f._dos?null:[f.id],p_dest:d.user_id,p_jours:GT.jours,p_message:msg,p_confirmation:conf,p_dossier:f._dos||null});if(error)throw error;R.push({d,r:data})}catch(x){R.push({d,err:(x&&x.message)||String(x)})}}
+  const ok=R.filter(x=>!x.err),att=ok.filter(x=>x.r&&!x.r.accordes&&x.r.attente),ko=R.filter(x=>x.err);
+  if(!ok.length){if(go){go.disabled=false;go.classList.remove("busy")}return toast("Transmission impossible : "+ko[0].err)}
+  GT.L=null;gTrLoad(true);
   if(navigator.vibrate&&gTel())try{navigator.vibrate([10,40,14])}catch(e){}
+  const tousAtt=att.length===ok.length,fin=ok.find(x=>x.r&&x.r.expire_le);
   gDlg(`<div class="gtr gtr-ok" role="status">
-    <div class="gtr-okv${att?" att":""}">${gTrIco.check}</div>
-    <h2>${att?"Demande envoyée au chef de service":"Document transmis"}</h2>
-    <p>${att?`<b>${esc(GT.dest.nom)}</b> recevra <b>${esc(f.nom)}</b> dès l’accord du chef de service de l’espace. Vous serez prévenu de sa décision.`
-      :`<b>${esc(GT.dest.nom)}</b> a été prévenu par e-mail et sur son téléphone. Il peut ouvrir <b>${esc(f.nom)}</b> jusqu’au <b>${esc(gTrDate(r.expire_le))}</b>.`}</p>
-    <div class="acts"><button class="pri" data-g="xtrvoir" data-id="envoye">Voir mes échanges</button><button data-a="close">Fermer</button></div></div>`);
+    <div class="gtr-okv${tousAtt?" att":""}">${gTrIco.check}</div>
+    <h2>${tousAtt?"Demande envoyée au chef de service":(f._dos?"Dossier transmis":"Document transmis")+(ok.length>1?` à ${ok.length} collègues`:"")}</h2>
+    <p>${tousAtt?`<b>${esc(f.nom)}</b> sera transmis dès l’accord du chef de service de l’espace. Vous serez prévenu de sa décision.`
+      :`<b>${esc(f.nom)}</b>${fin?` · accès jusqu’au <b>${esc(gTrDate(fin.r.expire_le))}</b>`:""}. Vos collègues sont prévenus par e-mail et sur leur téléphone ; vous serez averti à leur première ouverture.`}</p>
+    <ul class="gtr-bilan">${R.map(x=>`<li>${gTrAv(x.d.nom,"sm")}<span><b>${esc(x.d.nom)}</b></span>${x.err?`<span class="gx-pill er" title="${esc(x.err)}">Non transmis</span>`:!x.r.accordes&&x.r.attente?'<span class="gx-pill wa">Attend l’accord</span>':`<span class="gx-pill ok">Transmis${f._dos?` (${x.r.accordes})`:""}</span>${x.r.attente?`<span class="gx-pill wa">${x.r.attente} en attente d’accord</span>`:""}${x.r.ignores?`<span class="gx-pill" title="déjà transmis ou hors de vos droits">${x.r.ignores} non repris</span>`:""}`}</li>`).join("")}</ul>
+    ${ko.length?`<p class="mu gtr-ko">${ko.map(x=>`${esc(x.d.nom)} : ${esc(x.err)}`).join("<br>")}</p>`:""}
+    <div class="acts"><button class="pri" data-g="xtrvoir" data-id="envoye">Suivre mes envois</button><button data-a="close">Fermer</button></div></div>`);
 }
 
-/* ---- onglet « Échanges » : reçus, envoyés, à valider ---- */
-function gTrView(){
-  if(!GT.L){gTrLoad();return '<div class="sk" style="height:46px;margin-bottom:10px"></div><div class="sk" style="height:110px"></div><div class="sk" style="height:110px"></div>'}
-  const L=GT.L,par={recu:L.filter(x=>x.sens==="recu"),envoye:L.filter(x=>x.sens==="envoye"),a_valider:L.filter(x=>x.sens==="a_valider")};
-  if(!GT.sous)GT.sous=par.a_valider.length?"a_valider":par.recu.length||!par.envoye.length?"recu":"envoye";
-  const sg=[["recu","Reçus",par.recu.filter(x=>x.en_cours&&!x.ouvert_le).length],["envoye","Envoyés",0]].concat(par.a_valider.length||GT.sous==="a_valider"?[["a_valider","À valider",par.a_valider.length]]:[]);
-  const V=par[GT.sous]||[];
-  const intro={recu:"Documents que des collègues vous ont transmis. Vous n’avez accès qu’à ces fichiers, jusqu’à la date indiquée.",
-    envoye:"Documents que vous avez transmis. Vous voyez s’ils ont été ouverts et pouvez retirer l’accès à tout moment.",
-    a_valider:"Transmissions de documents confidentiels de vos espaces, en attente de votre accord."}[GT.sous];
-  const vide={recu:["Aucun document reçu","Quand un collègue vous transmet un document de la GED, il apparaît ici, et vous êtes prévenu par e-mail et sur votre téléphone."],
-    envoye:["Aucun document transmis","Ouvrez un document de vos espaces puis touchez « Transmettre » pour l’envoyer à un collègue, même dans une autre région ou un autre pays."],
-    a_valider:["Rien à valider","Les demandes de transmission de documents confidentiels de vos espaces apparaîtront ici."]}[GT.sous];
-  return `<div class="gx">
-    <div class="gx-seg" role="tablist" aria-label="Échanges">${sg.map(([k,l,n])=>`<button role="tab" aria-selected="${GT.sous===k}" class="${GT.sous===k?"on":""}" data-g="xtrs" data-id="${k}">${l}${n?`<span class="gx-n">${n}</span>`:""}</button>`).join("")}</div>
-    <p class="mu gx-intro">${intro}</p>
-    ${V.length?V.map(gTrCarte).join(""):`<div class="card gx-vide"><span class="gtr-ic">${gTrIco.send}</span><b>${vide[0]}</b><div class="mu">${vide[1]}</div></div>`}
-  </div>`;
+/* ---- suivi d'un envoi : envoyé → prévenu → vu → ouvert → téléchargé ---- */
+function gTrSuivi(x,mini){
+  if(x.statut==="attente")return `<ol class="gx-st${mini?" mini":""}" aria-label="Suivi"><li class="ok" title="Demande envoyée ${esc(gTrDate(x.cree_le))}"><i></i><span>Demandé</span></li><li class="wa" title="En attente de l’accord du chef de service"><i></i><span>Accord du chef</span></li><li><i></i><span>Prévenu</span></li><li><i></i><span>Ouvert</span></li></ol>`;
+  const av=x.avis_etat,et=[
+    ["Envoyé",x.cree_le,"ok"],
+    ["Prévenu",x.avis_le,av==="envoye"?"ok":av==="echec"?"er":av==="attente"||av==="envoi"?"wa":"",av==="envoye"?"E-mail parti "+gTrDate(x.avis_le):av==="echec"?"E-mail non remis : vérifiez son adresse":av?"E-mail en cours d’envoi":"Pas d’e-mail (notifications du compte désactivées) : il le verra dans l’application"],
+    ["Vu",x.vu_le,x.vu_le?"ok":"","Vu dans sa liste « Reçus »"],
+    ["Ouvert",x.ouvert_le,x.ouvert_le?"ok":""]];
+  if(x.ouv_part)et[3]=["Ouvert "+x.ouv_part,x.ouvert_le,x.ouvert_le?"ok":x.ouv_n?"wa":"","Documents ouverts : "+x.ouv_part];
+  if(!x.lecture_seule&&!x.ouv_part)et.push(["Téléchargé",x.telecharge_le,x.telecharge_le?"ok":""]);
+  if(x.confirmation_requise)et.push([x.conf_part?"Confirmé "+x.conf_part:"Confirmé",x.confirme_le,x.confirme_le?"ok":x.conf_n?"wa":"","Prise de connaissance confirmée par le destinataire"]);
+  return `<ol class="gx-st${mini?" mini":""}" aria-label="Suivi de l’envoi">${et.map(([l,t,c,tt])=>`<li class="${c}" title="${esc(tt||(t?l+" "+gTrDate(t):l+" : pas encore"))}"><i></i><span>${l}${!mini&&t&&c==="ok"?`<small>${esc(gTrCourt(t))}</small>`:""}</span></li>`).join("")}</ol>`;
 }
 function gTrEtat(x){
   if(x.statut==="attente")return '<span class="gx-pill wa">En attente du chef de service</span>';
   if(x.statut==="refuse")return '<span class="gx-pill er">Refusée</span>';
   if(x.statut==="retire")return '<span class="gx-pill er">Accès retiré</span>';
   if(!x.en_cours)return '<span class="gx-pill">Expiré</span>';
-  return `<span class="gx-pill ok"><i class="gx-dot" aria-hidden="true"></i>Actif · ${esc(gTrReste(x.expire_le))}</span>`;
+  const bientot=new Date(x.expire_le)-Date.now()<864e5;
+  return `<span class="gx-pill ${bientot?"wa":"ok"}"><i class="gx-dot" aria-hidden="true"></i>${bientot?"Expire bientôt":"Actif"} · ${esc(gTrReste(x.expire_le))}</span>`;
+}
+const gTrGroupe=t=>{const d=new Date(t),n=new Date(),k=Math.floor((new Date(n.toDateString())-new Date(d.toDateString()))/864e5);return k<=0?"Aujourd’hui":k===1?"Hier":k<7?"Cette semaine":k<31?"Ce mois-ci":"Plus ancien"};
+const gTrCherche=(x,q)=>!q||norm([x.fichier_nom,x.lot_nom||"",x.de_nom,x.a_nom,x.message||""].join(" ")).includes(norm(q));
+/* 5.31 : regroupe les documents d'un même dossier transmis en une seule carte */
+function gTrItems(V){const m=new Map(),out=[];for(const x of V){if(x.lot){const k=x.sens+":"+x.lot;let it=m.get(k);if(!it){it={lot:true,x,rows:[]};m.set(k,it);out.push(it)}it.rows.push(x)}else out.push({lot:false,x,rows:[x]})}return out}
+
+/* ---- onglet « Échanges » : reçus, envoyés, à valider, journal (Service Archivage) ---- */
+function gTrView(){
+  if(!GT.L){gTrLoad();return '<div class="sk" style="height:46px;margin-bottom:10px"></div><div class="sk" style="height:120px"></div><div class="sk" style="height:120px"></div>'}
+  const L=GT.L,par={recu:L.filter(x=>x.sens==="recu"),envoye:L.filter(x=>x.sens==="envoye"),a_valider:L.filter(x=>x.sens==="a_valider")};
+  if(!GT.sous)GT.sous=par.a_valider.length?"a_valider":par.recu.length||!par.envoye.length?"recu":"envoye";
+  if(GT.sous==="journal"&&!gTrJournalOK())GT.sous="recu";
+  const sg=[["recu","Reçus",par.recu.filter(x=>x.en_cours&&!x.ouvert_le).length],["envoye","Envoyés",par.envoye.filter(x=>x.en_cours&&!x.ouvert_le).length,"n2"]]
+    .concat(par.a_valider.length||GT.sous==="a_valider"?[["a_valider","À valider",par.a_valider.length]]:[]).concat(gTrJournalOK()?[["journal","Journal",0]]:[]);
+  const seg=`<div class="gx-bar0"><div class="gx-seg" role="tablist" aria-label="Échanges">${sg.map(([k,l,n,c])=>`<button role="tab" aria-selected="${GT.sous===k}" class="${GT.sous===k?"on":""}" data-g="xtrs" data-id="${k}">${l}${n?`<span class="gx-n${c?" "+c:""}" title="${c?"non ouverts par le destinataire":"à traiter"}">${n}</span>`:""}</button>`).join("")}</div>
+    ${GT.sous!=="journal"?`<label class="gx-q"><span class="sr">Rechercher dans les échanges</span>${gTrIco.search}<input id="gx_q" type="search" placeholder="Rechercher un document, un collègue…" value="${esc(GT.q)}" autocomplete="off"></label>`:""}</div>`;
+  if(GT.sous==="journal")return `<div class="gx">${seg}${gTrJournal()}</div>`;
+  if(GT.sous==="recu"&&!GT.vus&&par.recu.some(x=>x.en_cours&&!x.vu_le)){GT.vus=true;gsb().rpc("ged_echanges_vus").then(()=>{const t=new Date().toISOString();(GT.L||[]).forEach(x=>{if(x.sens==="recu"&&x.en_cours&&!x.vu_le)x.vu_le=t})},()=>{})}
+  return `<div class="gx">${seg}<div id="gx_lst">${gTrListeHTML()}</div></div>`;
+}
+function gTrListeHTML(){
+  const L=GT.L||[],V=L.filter(x=>x.sens===GT.sous&&gTrCherche(x,GT.q));
+  const intro={recu:"Documents que des collègues vous ont transmis. Vous n’avez accès qu’à ces fichiers, jusqu’à la date indiquée.",
+    envoye:"Suivez chaque envoi : prévenu, vu, ouvert. Relancez, prolongez ou retirez l’accès à tout moment.",
+    a_valider:"Transmissions de documents confidentiels de vos espaces, en attente de votre accord."}[GT.sous];
+  const vide=GT.q?["Aucun résultat","Aucun échange ne correspond à « "+GT.q+" »."]:{recu:["Aucun document reçu","Quand un collègue vous transmet un document de la GED, il apparaît ici, et vous êtes prévenu par e-mail et sur votre téléphone."],
+    envoye:["Aucun document transmis","Ouvrez un document de vos espaces puis touchez « Transmettre » pour l’envoyer à un ou plusieurs collègues, même dans une autre région ou un autre pays."],
+    a_valider:["Rien à valider","Les demandes de transmission de documents confidentiels de vos espaces apparaîtront ici."]}[GT.sous];
+  if(!V.length)return `<p class="mu gx-intro">${intro}</p><div class="card gx-vide"><span class="gtr-ic">${gTrIco.send}</span><b>${esc(vide[0])}</b><div class="mu">${esc(vide[1])}</div></div>`;
+  let g="";return `<p class="mu gx-intro">${intro}</p>`+gTrItems(V).map(it=>{const k=gTrGroupe(it.x.cree_le),h=k!==g?`<h4 class="gx-g">${k}</h4>`:"";g=k;return h+(it.lot?gTrCarteLot(it):gTrCarte(it.x))}).join("");
 }
 function gTrCarte(x){
   const k=gkind({nom:x.fichier_nom,mime:x.mime}),qui=x.sens==="recu"?x.de_nom:x.sens==="envoye"?x.a_nom:x.de_nom+" → "+x.a_nom;
   const tot=(x.duree_jours||7)*864e5,pc=x.en_cours&&x.expire_le?Math.max(2,Math.min(100,Math.round((new Date(x.expire_le)-Date.now())/tot*100))):0;
-  const vu=x.ouvert_le?`<span class="gx-vu ok">${gTrIco.eye}Ouvert le ${esc(gTrDate(x.ouvert_le))}</span>`:(x.en_cours?`<span class="gx-vu">${gTrIco.eye}Pas encore ouvert</span>`:"");
+  const relOK=x.sens==="envoye"&&x.en_cours&&!x.ouvert_le&&(x.relances||0)<5&&(!x.relance_le||Date.now()-new Date(x.relance_le)>12*36e5);
   let acts="";
-  if(x.sens==="recu"&&x.en_cours)acts=`<button class="sm pri" data-g="xtro" data-id="${esc(x.fichier_id)}">Ouvrir</button>${x.lecture_seule?`<span class="gx-ls">${gTrIco.lock}Lecture seule</span>`:`<button class="sm" data-g="xtrdl" data-id="${esc(x.fichier_id)}">Télécharger</button>`}`;
-  if(x.sens==="envoye"&&(x.en_cours||x.statut==="attente"))acts=`<button class="sm" data-g="xtrret" data-id="${esc(x.id)}">${gTrIco.undo}<span>Retirer l’accès</span></button>`;
+  if(x.sens==="recu"&&x.en_cours)acts=`<button class="sm pri" data-g="xtro" data-id="${esc(x.fichier_id)}">${gTrIco.eye}<span>Ouvrir</span></button>${x.lecture_seule?`<span class="gx-ls">${gTrIco.lock}Lecture seule</span>`:`<button class="sm" data-g="xtrdl" data-id="${esc(x.fichier_id)}">${gTrIco.dl}<span>Télécharger</span></button>`}${x.confirmation_requise&&!x.confirme_le?`<button class="sm gx-sig" data-g="xtrconf" data-id="${esc(x.fil||x.id)}" title="${x.ouvert_le?"Confirmer avoir lu ce document":"Ouvrez d’abord le document"}">${gTrIco.sign}<span>J’ai pris connaissance</span></button>`:""}`;
+  if(x.sens==="envoye"){
+    if(relOK)acts+=`<button class="sm" data-g="xtrrel" data-id="${esc(x.id)}" title="Renvoyer un rappel par e-mail et sur le téléphone">${gTrIco.bell}<span>Relancer</span></button>`;
+    if(x.statut==="accorde")acts+=`<button class="sm" data-g="xtrpro" data-id="${esc(x.id)}" title="Prolonger l’accès de 7 jours (30 jours au plus)">${gTrIco.plus}<span>Prolonger 7 j</span></button>`;
+    if(x.en_cours||x.statut==="attente")acts+=`<button class="sm gx-dan" data-g="xtrret" data-id="${esc(x.id)}">${gTrIco.undo}<span>Retirer l’accès</span></button>`;
+  }
   if(x.sens==="a_valider")acts=GT.refus===x.id?`<label class="gx-mot" for="gx_m">Motif du refus</label><input id="gx_m" maxlength="300" placeholder="Ex. : document réservé à la Direction"><button class="sm" data-g="xtrkogo" data-id="${esc(x.id)}">Confirmer le refus</button><button class="sm" data-g="xtrkox" data-id="">Annuler</button>`
     :`<button class="sm pri" data-g="xtrok" data-id="${esc(x.id)}">Accepter</button><button class="sm" data-g="xtrko" data-id="${esc(x.id)}">Refuser</button><button class="sm" data-g="xtro" data-id="${esc(x.fichier_id)}">Voir le document</button>`;
-  return `<article class="card gx-c${x.en_cours?" on":""}${x.statut==="attente"?" att":""}">
-    <div class="gx-top"><span class="gk gk-${k}">${k}</span><div class="gx-m"><b class="gx-nom">${esc(x.fichier_nom)}</b>
-      <div class="gx-qui">${gTrAv(qui,"sm")}<span>${x.sens==="recu"?"De":x.sens==="envoye"?"À":""} <b>${esc(qui)}</b> · ${esc(gTrDate(x.cree_le))} · ${gsz(x.taille)}</span></div></div>${gTrEtat(x)}</div>
+  if(x.sens!=="a_valider")acts+=gTrDiscBtn(x);
+  const neuf=x.sens==="recu"&&x.en_cours&&!x.ouvert_le;
+  return `<article class="card gx-c${x.en_cours?" on":""}${x.statut==="attente"?" att":""}${neuf?" neuf":""}">
+    <div class="gx-top"><span class="gk gk-${k}">${k}</span><div class="gx-m"><b class="gx-nom">${neuf?'<i class="gx-new" aria-label="Nouveau"></i>':""}${esc(x.fichier_nom)}</b>
+      <div class="gx-qui">${gTrAv(qui,"sm")}<span>${x.sens==="recu"?"De":x.sens==="envoye"?"À":""} <b>${esc(qui)}</b> · ${esc(gTrCourt(x.cree_le))} · ${gsz(x.taille)}</span></div></div>${gTrEtat(x)}</div>
     ${x.message?`<blockquote class="gx-msg">${esc(x.message)}</blockquote>`:""}
+    ${x.sens!=="recu"&&x.statut!=="refuse"?gTrSuivi(x):""}${x.sens==="recu"&&x.confirmation_requise?`<div class="gx-cf${x.confirme_le?" ok":""}">${gTrIco.sign}${x.confirme_le?"Prise de connaissance confirmée "+esc(gTrCourt(x.confirme_le)):"Confirmation de lecture demandée par l’expéditeur"}</div>`:""}
     ${x.en_cours?`<div class="gx-bar" role="img" aria-label="Temps d’accès restant : ${pc} %"><i style="width:${pc}%"></i></div>`:""}
-    <div class="gx-meta">${vu}${x.confidentiel?`<span class="b er">Confidentiel</span>`:""}${x.statut==="refuse"&&x.motif?`<span class="mu">Motif : ${esc(x.motif)}</span>`:""}${x.retire_nom?`<span class="mu">Retiré par ${esc(x.retire_nom)}</span>`:""}${x.sens!=="a_valider"&&x.traite_nom&&x.confidentiel&&x.statut!=="attente"?`<span class="mu">Accord : ${esc(x.traite_nom)}</span>`:""}</div>
+    <div class="gx-meta">${x.sens==="recu"&&x.ouvert_le?`<span class="gx-vu ok">${gTrIco.eye}Ouvert ${esc(gTrCourt(x.ouvert_le))}</span>`:""}${x.confidentiel?`<span class="b er">Confidentiel</span>`:""}${x.relances?`<span class="mu">${x.relances} rappel(s) envoyé(s)</span>`:""}${x.statut==="refuse"&&x.motif?`<span class="mu">Motif : ${esc(x.motif)}</span>`:""}${x.retire_nom?`<span class="mu">Retiré par ${esc(x.retire_nom)}</span>`:""}${x.sens!=="a_valider"&&x.traite_nom&&x.confidentiel&&x.statut!=="attente"?`<span class="mu">Accord : ${esc(x.traite_nom)}</span>`:""}</div>
     ${acts?`<div class="acts gx-acts">${acts}</div>`:""}
   </article>`;
 }
+
+/* ---- journal de tous les échanges (Service Archivage, administrateur, observateur) ---- */
+async function gTrJLoad(){
+  const p=GT.jp,du=p==="tout"?null:new Date(Date.now()-(+p)*864e5).toISOString().slice(0,10);
+  GT.J=null;const t=++GT.jt;
+  try{const {data,error}=await gsb().rpc("ged_echanges_journal_v2",{p_du:du,p_au:null});if(error)throw error;if(t!==GT.jt)return;GT.J=data||[]}catch(e){if(t!==GT.jt)return;GT.J=[];toast("Journal indisponible : "+((e&&e.message)||e))}
+  if(tab==="ged"&&G.view==="echanges"&&GT.sous==="journal"&&!$("#dlg").open)render();
+}
+const gTrJEtat=x=>x.statut==="attente"?"attente":x.statut==="refuse"?"refuse":x.statut==="retire"?"retire":!x.en_cours?"expire":x.ouvert_le?"ouvert":"non_ouvert";
+const GTJE={ouvert:"Ouvert",non_ouvert:"Pas encore ouvert",attente:"En attente d’accord",retire:"Accès retiré",refuse:"Refusé",expire:"Expiré"};
+function gTrJournal(){
+  if(!GT.J){if(!GT.jt||GT.J===null)gTrJLoad();return '<div class="kpis gx-k">'+'<div class="kpi sk" style="height:84px"></div>'.repeat(4)+'</div><div class="sk" style="height:200px"></div>'}
+  const J=GT.J,V=J.filter(x=>(!GT.js||gTrJEtat(x)===GT.js)&&gTrCherche(x,GT.jq));
+  const n=J.length,cq=J.filter(x=>x.confirmation_requise).length,cok=J.filter(x=>x.confirme_le).length,ouv=J.filter(x=>x.ouvert_le).length,acc=J.filter(x=>x.statut==="accorde").length,att=J.filter(x=>x.statut==="attente").length,non=J.filter(x=>x.en_cours&&!x.ouvert_le).length,conf=J.filter(x=>x.confidentiel).length;
+  const pct=acc?Math.round(ouv/acc*100):0;
+  const per=[["7","7 jours"],["30","30 jours"],["365","12 mois"],["tout","Tout"]];
+  return `<div class="kpis gx-k">
+      <div class="kpi"><b>${n}</b><span class="mu">Documents transmis${cq?` · ${cok}/${cq} lectures confirmées`:""}</span></div>
+      <div class="kpi"><b>${pct} %</b><span class="mu">Ouvertes par le destinataire</span><i class="gx-kb" style="--p:${pct}%"></i></div>
+      <button class="kpi" data-g="xtrjs" data-id="non_ouvert"><b style="color:${non?"var(--wa)":"inherit"}">${non}</b><span class="mu">En cours, pas encore ouvertes</span></button>
+      <button class="kpi" data-g="xtrjs" data-id="attente"><b style="color:${att?"var(--or)":"inherit"}">${att}</b><span class="mu">En attente d’accord${conf?` · ${conf} confidentielle(s)`:""}</span></button></div>
+    <div class="gx-jf"><div class="gx-seg sm" role="radiogroup" aria-label="Période">${per.map(([k,l])=>`<button role="radio" aria-checked="${GT.jp===k}" class="${GT.jp===k?"on":""}" data-g="xtrjp" data-id="${k}">${l}</button>`).join("")}</div>
+      <select id="gx_js" aria-label="État"><option value="">Tous les états</option>${Object.entries(GTJE).map(([k,l])=>`<option value="${k}" ${GT.js===k?"selected":""}>${l}</option>`).join("")}</select>
+      <label class="gx-q"><span class="sr">Rechercher dans le journal</span>${gTrIco.search}<input id="gx_jq" type="search" placeholder="Document, expéditeur, destinataire…" value="${esc(GT.jq)}" autocomplete="off"></label>
+      <button class="sm" data-g="xtrcsv" ${V.length?"":"disabled"}>${gTrIco.dl}<span>Exporter (${V.length})</span></button></div>
+    <div id="gx_jl">${gTrJListe(V)}</div>`;
+}
+function gTrJListe(V){
+  if(!V.length)return '<div class="card gx-vide"><b>Aucune transmission</b><div class="mu">Aucun échange ne correspond à ces filtres.</div></div>';
+  return `<div class="gx-tw"><table class="gx-t"><thead><tr><th scope="col">Date</th><th scope="col">Document</th><th scope="col">De → À</th><th scope="col">Suivi</th><th scope="col">État</th></tr></thead><tbody>${V.slice(0,500).map(x=>`<tr>
+    <td data-l="Date">${esc(gTrDate(x.cree_le))}</td>
+    <td data-l="Document"><b>${esc(x.fichier_nom)}</b>${x.confidentiel?' <span class="b er">Confidentiel</span>':""}<div class="mu">${x.lot?`${gTrIco.folder} Dossier « ${esc(x.lot_nom||"")} » · `:""}${esc(gsrv(x.service_id).nom||"")}${+x.msg_nb?` · ${x.msg_nb} message(s)`:""}</div></td>
+    <td data-l="De → À">${esc(x.de_nom||"")} <span class="mu">→</span> <b>${esc(x.a_nom||"")}</b>${x.message?`<div class="mu">« ${esc(x.message)} »</div>`:""}</td>
+    <td data-l="Suivi">${x.statut==="refuse"?`<span class="mu">${esc(x.motif||"")}</span>`:gTrSuivi(Object.assign({},x,{mime:""}),true)}</td>
+    <td data-l="État"><span class="gx-pill ${({ouvert:"ok",non_ouvert:"wa",attente:"wa",retire:"er",refuse:"er"})[gTrJEtat(x)]||""}">${GTJE[gTrJEtat(x)]}</span>${x.relances?`<div class="mu">${x.relances} rappel(s)</div>`:""}</td></tr>`).join("")}</tbody></table></div>${V.length>500?`<p class="mu">500 premières lignes affichées ; l’export contient les ${V.length}.</p>`:""}`;
+}
+function gTrCSV(){
+  const V=(GT.J||[]).filter(x=>(!GT.js||gTrJEtat(x)===GT.js)&&gTrCherche(x,GT.jq)),d=t=>t?new Date(t).toLocaleString("fr-FR"):"",c=v=>{v=String(v==null?"":v);if(/^[=+\-@]/.test(v))v="'"+v;return /[;"\n\r]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+  const L=[["Date d’envoi","Document","Dossier transmis","Espace","Confidentiel","Expéditeur","Destinataire","Message","Durée (jours)","État","E-mail parti le","Vu le","Ouvert le","Téléchargé le","Confirmation demandée","Confirmé le","Messages échangés","Rappels","Accès jusqu’au","Accord ou refus par","Retiré par","Motif"]]
+    .concat(V.map(x=>[d(x.cree_le),x.fichier_nom,x.lot_nom||"",gsrv(x.service_id).nom||"",x.confidentiel?"oui":"non",x.de_nom,x.a_nom,x.message||"",x.duree_jours||"",GTJE[gTrJEtat(x)],d(x.avis_le),d(x.vu_le),d(x.ouvert_le),d(x.telecharge_le),x.confirmation_requise?"oui":"non",d(x.confirme_le),x.msg_nb||0,x.relances||0,d(x.expire_le),x.traite_nom||"",x.retire_nom||"",x.motif||""]));
+  const csv="﻿"+L.map(r=>r.map(c).join(";")).join("\r\n");
+  gOffer(new Blob([csv],{type:"text/csv;charset=utf-8"}),"journal-echanges-ged-"+new Date().toISOString().slice(0,10)+".csv","Exporter le journal des échanges");
+}
+
+/* ---- carte du tableau de bord : ce qui attend l'utilisateur, et où en sont ses envois ---- */
+function gTrDash(){
+  if(!GT.L){if(!GT.chg&&Date.now()-GT.t>20000)gTrLoad();return ""}
+  const L=GT.L,it=f=>gTrItems(L.filter(f)).map(i=>i.lot?Object.assign(gTrAgrege(i.rows),{_lot:i.rows.length}):i.x);
+  const av=it(x=>x.sens==="a_valider"),rn=it(x=>x.sens==="recu"&&x.en_cours&&!x.ouvert_le),env=it(x=>x.sens==="envoye"&&(x.en_cours||x.statut==="attente")),en=env.filter(x=>x.en_cours&&!x.ouvert_le);
+  const ac=gTrAConf(L),nl=gTrNonLus(L);
+  if(!av.length&&!rn.length&&!env.length&&!ac&&!nl&&!L.some(x=>x.sens==="recu"&&x.en_cours))return "";
+  const ligne=(x,act)=>{const k=x._lot?"DOS":gkind({nom:x.fichier_nom,mime:x.mime});return `<div class="gxd-l"><span class="gk gk-${k} sm">${x._lot?gTrIco.folder:k}</span><div class="gxd-m"><b>${x._lot?`Dossier « ${esc(x.lot_nom||"")} » (${x._lot})`:esc(x.fichier_nom)}</b><span class="mu">${x.sens==="recu"?"De "+esc(x.de_nom):x.sens==="envoye"?"À "+esc(x.a_nom):esc(x.de_nom)+" → "+esc(x.a_nom)} · ${esc(gTrCourt(x.cree_le))}</span>${x.sens==="envoye"?gTrSuivi(x,true):""}</div>${act}</div>`};
+  const rows=[].concat(av.slice(0,2).map(x=>ligne(x,`<button class="sm pri" data-g="xtrvoir" data-id="a_valider">Valider</button>`)),
+    rn.slice(0,3).map(x=>ligne(x,x._lot?`<button class="sm pri" data-g="xtrvoir" data-id="recu">Voir</button>`:`<button class="sm pri" data-g="xtro" data-id="${esc(x.fichier_id)}">Ouvrir</button>`)),
+    env.slice(0,Math.max(0,4-Math.min(2,av.length)-Math.min(3,rn.length))).map(x=>ligne(x,x.ouvert_le?`<span class="gx-pill ok">Ouvert</span>`:x.statut==="attente"?`<span class="gx-pill wa">Accord</span>`:`<span class="gx-pill wa">Non ouvert</span>`)));
+  return `<section class="card gxd" aria-labelledby="gxd_t">
+    <div class="gxd-h"><span class="gtr-ic sm">${gTrIco.send}</span><div><h3 id="gxd_t">Échanges de documents</h3><div class="gxd-c">
+      ${rn.length?`<span class="gx-pill or">${rn.length} reçu(s) à ouvrir</span>`:""}${av.length?`<span class="gx-pill wa">${av.length} à valider</span>`:""}${ac?`<span class="gx-pill or">${ac} lecture(s) à confirmer</span>`:""}${nl?`<button class="gx-pill ac" data-g="xtrvoir" data-id="${L.some(x=>x.sens==="recu"&&+x.msg_non_lus)?"recu":"envoye"}">${gTrIco.chat}${nl} message(s) non lu(s)</button>`:""}${env.length?`<span class="gx-pill">${env.length} envoi(s) en cours${en.length?` · ${en.length} non ouvert(s)`:""}</span>`:""}</div></div>
+      <button class="sm gxd-all" data-g="xtrvoir" data-id="${av.length?"a_valider":rn.length?"recu":"envoye"}">Tout voir</button></div>
+    ${rows.join("")||'<p class="mu">Rien en attente.</p>'}</section>`;
+}
+
 async function gTrFichier(id){
   let f=gfile(id);if(f)return f;
   const {data,error}=await gsb().from("ged_fichiers").select(GCOLS).eq("id",id).maybeSingle();if(error)throw error;
   if(!data)throw new Error("Vous n’avez plus accès à ce document (accès expiré ou retiré).");
   const m=new Map((G.SR||[]).map(x=>[x.id,x]));m.set(data.id,data);G.SR=[...m.values()].slice(-300);return data;
 }
+function gTrMaj(){const l=$("#gx_lst");if(l&&GT.sous!=="journal")l.innerHTML=gTrListeHTML();else render()}
 async function gTrAct(g,id){
   if(g==="xtr"){const f=gfile(id);return gTrOuvrir(f)}
+  if(g==="xtrdos"){const d=(G.D||[]).find(x=>x.id===id);if(!d)return;return gTrOuvrir(null,{id:d.id,nom:d.nom})}
+  if(g==="xtrmsg")return gTrFil(id);
+  if(g==="xtrmsgenv"){const t=$("#gfil_t2"),v=((t||{}).value||"").trim();if(!v)return t&&t.focus();const b=document.querySelector(".gfil-env");if(b)b.disabled=true;
+    const {error}=await gsb().rpc("ged_echange_ecrire",{p_fil:id,p_texte:v});if(b)b.disabled=false;if(error)return toast("Message non envoyé : "+error.message);if(t){t.value="";t.focus()}await gTrFilCharger(id);return}
+  if(g==="xtrconf"){const {data,error}=await gsb().rpc("ged_transmission_confirmer",{p_fil:id});if(error)return toast(error.message);toast("Prise de connaissance confirmée"+(data&&data.restants?` · ${data.restants} document(s) restent à ouvrir puis confirmer`:"")+" : l’expéditeur est prévenu.");return gTrLoad(true)}
+  if(g==="xtrlot"){const [a,lot]=id.split("|"),x=(GT.L||[]).find(y=>y.lot===lot);if(!x)return;
+    if(a==="retirer"&&!await ask(`Retirer l’accès de ${x.a_nom} à tout le dossier « ${x.lot_nom} » ?\n\nIl ne pourra plus ouvrir aucun de ses documents. L’action est inscrite au journal.`,"Retirer l’accès"))return;
+    const {data,error}=await gsb().rpc("ged_lot_agir",{p_lot:lot,p_action:a,p_jours:7});if(error)return toast(error.message);
+    toast(a==="retirer"?"Accès au dossier retiré.":a==="prolonger"?"Accès au dossier prolongé de 7 jours : votre collègue est prévenu.":"Rappel envoyé par e-mail et sur son téléphone.");return gTrLoad(true)}
+  if(g==="xtrlok"){const {data,error}=await gsb().rpc("ged_transmission_traiter_lot",{p_lot:id,p_accorder:true,p_motif:""});if(error)return toast("Validation impossible : "+error.message);toast(`${(data&&data.traites)||0} document(s) acceptés : le collègue est prévenu.`);return gTrLoad(true)}
+  if(g==="xtrlkogo"){const m=(($("#gx_m")||{}).value||"").trim();if(m.length<3)return toast("Indiquez le motif du refus (3 caractères au moins).");
+    const {error}=await gsb().rpc("ged_transmission_traiter_lot",{p_lot:id,p_accorder:false,p_motif:m});if(error)return toast("Refus impossible : "+error.message);GT.refus="";toast("Transmission refusée : l’expéditeur est prévenu.");return gTrLoad(true)}
   if(g==="xtrj"){GT.jours=+id||7;document.querySelectorAll(".gtr-seg button").forEach(b=>{const on=+b.dataset.id===GT.jours;b.classList.toggle("on",on);b.setAttribute("aria-checked",on)});const i=$("#gtr_info");if(i&&GT.f)i.innerHTML=gTrInfo(GT.f);return}
   if(g==="xtrd")return gTrChoisir(id);
-  if(g==="xtrdx"){GT.dest=null;gTrDest();const q=$("#gtr_q");if(q)q.focus();return}
+  if(g==="xtrdx"){GT.dest.splice(+id,1);gTrDest();const q=$("#gtr_q");if(q)q.focus();return}
   if(g==="xtrgo")return gTrEnvoyer();
-  if(g==="xtrvoir"){gClose();G.view="echanges";GT.sous=id||"envoye";return render()}
-  if(g==="xtrs"){GT.sous=id;GT.refus="";gTrLoad();return render()}
+  if(g==="xtrvoir"){gClose();G.view="echanges";GT.sous=id||"envoye";GT.q="";const ch=tab!=="ged";tab="ged";renderNow();if(ch)window.scrollTo(0,0);return}
+  if(g==="xtrs"){GT.sous=id;GT.refus="";if(id==="journal"){GT.J=null;GT.jt=0}else gTrLoad();return render()}
+  if(g==="xtrjp"){GT.jp=id;GT.J=null;GT.jt=0;return render()}
+  if(g==="xtrjs"){GT.js=GT.js===id?"":id;return render()}
+  if(g==="xtrcsv")return gTrCSV();
   if(g==="xtro"||g==="xtrdl"){const f=await gTrFichier(id);return gedAct(g==="xtro"?"open":"dl",f.id).then(()=>gTrLoad(true))}
   if(g==="xtrret"){const x=(GT.L||[]).find(y=>y.id===id);if(!x)return;if(!await ask(`Retirer l’accès de ${x.a_nom} au document « ${x.fichier_nom} » ?\n\nIl ne pourra plus l’ouvrir. L’action est inscrite au journal.`,"Retirer l’accès"))return;
     const {error}=await gsb().rpc("ged_transmission_retirer",{p_id:id});if(error)return toast("Retrait impossible : "+error.message);toast("Accès retiré.");return gTrLoad(true)}
+  if(g==="xtrrel"){const {error}=await gsb().rpc("ged_transmission_relancer",{p_id:id});if(error)return toast("Relance impossible : "+error.message);toast("Rappel envoyé par e-mail et sur son téléphone.");return gTrLoad(true)}
+  if(g==="xtrpro"){const {data,error}=await gsb().rpc("ged_transmission_prolonger",{p_id:id,p_jours:7});if(error)return toast("Prolongation impossible : "+error.message);toast("Accès prolongé jusqu’au "+gTrDate(data&&data.expire_le)+" : votre collègue est prévenu.");return gTrLoad(true)}
   if(g==="xtrok"){const {error}=await gsb().rpc("ged_transmission_traiter",{p_id:id,p_accorder:true,p_motif:""});if(error)return toast("Validation impossible : "+error.message);toast("Transmission acceptée : le collègue est prévenu.");return gTrLoad(true)}
-  if(g==="xtrko"){GT.refus=id;render();const m=$("#gx_m");if(m)m.focus();return}
-  if(g==="xtrkox"){GT.refus="";return render()}
+  if(g==="xtrko"){GT.refus=id;gTrMaj();const m=$("#gx_m");if(m)m.focus();return}
+  if(g==="xtrkox"){GT.refus="";return gTrMaj()}
   if(g==="xtrkogo"){const m=(($("#gx_m")||{}).value||"").trim();if(m.length<3)return toast("Indiquez le motif du refus (3 caractères au moins).");
     const {error}=await gsb().rpc("ged_transmission_traiter",{p_id:id,p_accorder:false,p_motif:m});if(error)return toast("Refus impossible : "+error.message);GT.refus="";toast("Transmission refusée : l’expéditeur est prévenu.");return gTrLoad(true)}
+}
+document.addEventListener("input",e=>{const t=e.target;
+  if(t.id==="gx_q"){GT.q=t.value;const l=$("#gx_lst");if(l)l.innerHTML=gTrListeHTML()}
+  else if(t.id==="gx_jq"){GT.jq=t.value;const l=$("#gx_jl");if(l)l.innerHTML=gTrJListe((GT.J||[]).filter(x=>(!GT.js||gTrJEtat(x)===GT.js)&&gTrCherche(x,GT.jq)))}});
+document.addEventListener("change",e=>{if(e.target.id==="gx_js"){GT.js=e.target.value;render()}});
+
+/* ---- 5.31 : carte d'un dossier transmis ---- */
+const gTrDiscBtn=x=>`<button class="sm gx-dis" data-g="xtrmsg" data-id="${esc(x.fil||x.id)}" title="Discuter avec ${esc(x.sens==="recu"?x.de_nom:x.a_nom)} au sujet de cet échange">${gTrIco.chat}<span>Discussion${+x.msg_nb?` (${x.msg_nb})`:""}</span>${+x.msg_non_lus?`<i class="gx-nl" aria-label="${x.msg_non_lus} non lu(s)">${x.msg_non_lus}</i>`:""}</button>`;
+function gTrAgrege(R){const x=R[0],n=R.length,ouv=R.filter(r=>r.ouvert_le),cq=R.filter(r=>r.confirmation_requise),cok=cq.filter(r=>r.confirme_le),enc=R.filter(r=>r.en_cours),att=R.filter(r=>r.statut==="attente");
+  const mn=a=>a.length?a.reduce((m,v)=>v<m?v:m):null,mx=a=>a.length?a.reduce((m,v)=>v>m?v:m):null;
+  return Object.assign({},x,{statut:enc.length?"accorde":att.length?"attente":x.statut,en_cours:enc.length>0,expire_le:mx(R.map(r=>r.expire_le).filter(Boolean))||x.expire_le,
+    vu_le:mn(R.map(r=>r.vu_le).filter(Boolean)),ouvert_le:ouv.length===n?mx(ouv.map(r=>r.ouvert_le)):null,ouv_part:ouv.length+"/"+n,ouv_n:ouv.length,lecture_seule:true,
+    confirmation_requise:cq.length>0,confirme_le:cq.length&&cok.length===cq.length?mx(cok.map(r=>r.confirme_le)):null,conf_part:cq.length?cok.length+"/"+cq.length:"",conf_n:cok.length,
+    relances:Math.max(...R.map(r=>+r.relances||0)),relance_le:mx(R.map(r=>r.relance_le).filter(Boolean)),taille:R.reduce((a,r)=>a+(+r.taille||0),0),confidentiel:R.some(r=>r.confidentiel),msg_nb:x.msg_nb,msg_non_lus:x.msg_non_lus})}
+function gTrCarteLot(it){
+  const R=it.rows,a=gTrAgrege(R),n=R.length,qui=a.sens==="recu"?a.de_nom:a.sens==="envoye"?a.a_nom:a.de_nom+" → "+a.a_nom;
+  const tot=(a.duree_jours||7)*864e5,pc=a.en_cours&&a.expire_le?Math.max(2,Math.min(100,Math.round((new Date(a.expire_le)-Date.now())/tot*100))):0,lid=a.lot;
+  const nonOuv=R.filter(r=>r.en_cours&&!r.ouvert_le).length,relOK=a.sens==="envoye"&&a.en_cours&&nonOuv&&a.relances<5&&(!a.relance_le||Date.now()-new Date(a.relance_le)>12*36e5);
+  const etat=r=>r.statut==="attente"?'<span class="gx-pill wa">Attend l’accord</span>':r.statut==="refuse"?'<span class="gx-pill er">Refusé</span>':r.statut==="retire"?'<span class="gx-pill er">Retiré</span>':!r.en_cours?'<span class="gx-pill">Expiré</span>'
+    :r.confirme_le?'<span class="gx-pill ok">Confirmé</span>':r.ouvert_le?`<span class="gx-pill ok" title="${esc(gTrDate(r.ouvert_le))}">Ouvert</span>`:'<span class="gx-pill wa">Non ouvert</span>';
+  const liste=R.map(r=>{const k=gkind({nom:r.fichier_nom,mime:r.mime});return `<li><span class="gk gk-${k} sm">${k}</span><span class="gx-lf">${esc(r.fichier_nom)}<small class="mu">${gsz(r.taille)}${r.confidentiel?" · confidentiel":""}</small></span>${etat(r)}${a.sens==="recu"&&r.en_cours?`<button class="sm" data-g="xtro" data-id="${esc(r.fichier_id)}" aria-label="Ouvrir ${esc(r.fichier_nom)}">Ouvrir</button>`:a.sens==="a_valider"?`<button class="sm" data-g="xtro" data-id="${esc(r.fichier_id)}">Voir</button>`:""}</li>`}).join("");
+  let acts="";
+  if(a.sens==="recu"&&a.en_cours&&a.confirmation_requise&&!a.confirme_le)acts+=`<button class="sm pri gx-sig" data-g="xtrconf" data-id="${esc(lid)}">${gTrIco.sign}<span>J’ai pris connaissance des documents ouverts</span></button>`;
+  if(a.sens==="envoye"){
+    if(relOK)acts+=`<button class="sm" data-g="xtrlot" data-id="relancer|${esc(lid)}">${gTrIco.bell}<span>Relancer</span></button>`;
+    if(a.en_cours)acts+=`<button class="sm" data-g="xtrlot" data-id="prolonger|${esc(lid)}">${gTrIco.plus}<span>Prolonger 7 j</span></button>`;
+    if(a.en_cours||a.statut==="attente")acts+=`<button class="sm gx-dan" data-g="xtrlot" data-id="retirer|${esc(lid)}">${gTrIco.undo}<span>Retirer l’accès</span></button>`;
+  }
+  if(a.sens==="a_valider")acts=GT.refus===lid?`<label class="gx-mot" for="gx_m">Motif du refus</label><input id="gx_m" maxlength="300" placeholder="Ex. : documents réservés à la Direction"><button class="sm" data-g="xtrlkogo" data-id="${esc(lid)}">Confirmer le refus</button><button class="sm" data-g="xtrkox" data-id="">Annuler</button>`
+    :`<button class="sm pri" data-g="xtrlok" data-id="${esc(lid)}">Accepter (${n})</button><button class="sm" data-g="xtrko" data-id="${esc(lid)}">Refuser</button>`;
+  if(a.sens!=="a_valider")acts+=gTrDiscBtn(a);
+  const neuf=a.sens==="recu"&&a.en_cours&&nonOuv;
+  return `<article class="card gx-c gx-lot${a.en_cours?" on":""}${a.statut==="attente"?" att":""}${neuf?" neuf":""}">
+    <div class="gx-top"><span class="gk gk-DOS">${gTrIco.folder}</span><div class="gx-m"><b class="gx-nom">${neuf?'<i class="gx-new" aria-label="Nouveau"></i>':""}Dossier « ${esc(a.lot_nom||"")} »</b>
+      <div class="gx-qui">${gTrAv(qui,"sm")}<span>${a.sens==="recu"?"De":a.sens==="envoye"?"À":""} <b>${esc(qui)}</b> · ${n} document(s) · ${esc(gTrCourt(a.cree_le))} · ${gsz(a.taille)}</span></div></div>${gTrEtat(a)}</div>
+    ${a.message?`<blockquote class="gx-msg">${esc(a.message)}</blockquote>`:""}
+    ${a.sens!=="recu"&&a.statut!=="refuse"?gTrSuivi(a):""}
+    ${a.en_cours?`<div class="gx-bar" role="img" aria-label="Temps d’accès restant : ${pc} %"><i style="width:${pc}%"></i></div>`:""}
+    <details class="gx-ld"${a.sens==="recu"&&neuf?" open":""}><summary>${n} document(s) du dossier · ${R.filter(r=>r.ouvert_le).length} ouvert(s)${a.confirmation_requise?` · ${R.filter(r=>r.confirme_le).length} confirmé(s)`:""}</summary><ul>${liste}</ul></details>
+    <div class="gx-meta">${a.confidentiel?`<span class="b er">Contient du confidentiel</span>`:""}${a.relances?`<span class="mu">${a.relances} rappel(s) envoyé(s)</span>`:""}</div>
+    ${acts?`<div class="acts gx-acts">${acts}</div>`:""}
+  </article>`;
+}
+
+/* ---- 5.31 : discussion d'un échange (expéditeur et destinataire seulement ; messages conservés) ---- */
+async function gTrFil(fil){
+  const x=(GT.L||[]).find(y=>(y.fil||y.id)===fil);if(!x)return;
+  const titre=x.lot?"le dossier « "+x.lot_nom+" »":"« "+x.fichier_nom+" »",avec=x.sens==="recu"?x.de_nom:x.a_nom;GT.fil=fil;
+  gDlg(`<div class="gtr gfil" aria-labelledby="gfil_t">
+    <div class="gtr-hd"><span class="gtr-ic">${gTrIco.chat}</span><div><h2 id="gfil_t">Discussion avec ${esc(avec)}</h2><p class="mu">Au sujet de <b>${esc(titre)}</b>. Seuls vous deux voyez ces messages ; ils sont conservés avec l’échange.</p></div></div>
+    <div class="gfil-l" id="gfil_l" role="log" aria-live="polite" aria-label="Messages"><div class="sk" style="height:48px"></div><div class="sk" style="height:48px;margin-left:30%"></div></div>
+    <div class="gfil-w"><label class="sr" for="gfil_t2">Votre message</label><textarea id="gfil_t2" rows="2" maxlength="1000" placeholder="Votre message… (Ctrl + Entrée pour envoyer)"></textarea><button class="pri gfil-env" data-g="xtrmsgenv" data-id="${esc(fil)}" aria-label="Envoyer">${gTrIco.send}</button></div>
+    <div class="acts"><button data-a="close">Fermer</button></div></div>`,true);
+  const t=$("#gfil_t2");if(t){t.addEventListener("keydown",e=>{if(e.key==="Enter"&&(e.ctrlKey||e.metaKey)){e.preventDefault();gTrAct("xtrmsgenv",fil)}});if(!gTel())t.focus()}
+  await gTrFilCharger(fil);
+}
+async function gTrFilCharger(fil){
+  let M=[];try{const {data,error}=await gsb().rpc("ged_echange_messages",{p_fil:fil});if(error)throw error;M=data||[]}catch(e){const l=$("#gfil_l");if(l)l.innerHTML=`<p class="mu">Messages indisponibles : ${esc((e&&e.message)||e)}</p>`;return}
+  (GT.L||[]).forEach(y=>{if((y.fil||y.id)===fil){y.msg_non_lus=0;y.msg_nb=M.length}});
+  const l=$("#gfil_l");if(!l)return;let j="";
+  l.innerHTML=M.length?M.map(m=>{const d=gTrGroupe(m.cree_le),h=d!==j?`<div class="gfil-j"><span>${d}</span></div>`:"";j=d;
+    return h+`<div class="gfil-m${m.moi?" moi":""}"><div class="gfil-b">${esc(m.texte).replace(/\n/g,"<br>")}</div><span class="gfil-h">${m.moi?"Vous":esc(m.auteur_nom)} · ${esc(gTrCourt(m.cree_le))}</span></div>`}).join("")
+    :`<div class="gfil-v">${gTrIco.chat}<b>Aucun message pour l’instant</b><span class="mu">Posez une question, précisez une page, ou confirmez la bonne réception.</span></div>`;
+  l.scrollTop=l.scrollHeight;
 }
