@@ -1030,3 +1030,41 @@ dialog h2{letter-spacing:-.02em}
 @media(prefers-reduced-motion:no-preference){#app>.hx{animation:rcin .35s cubic-bezier(.2,.8,.2,1) both}}
 @media(max-width:600px){#app .kpi .mu,#app .kpi span{letter-spacing:.02em}}
 .ltpr2 .dest small,.ltpr2 .ref small{display:block}.ltpr2 .dest b{display:block;margin-top:2px}
+/* 5.24 : flèche de repli du menu latéral (ordinateur) */
+#sidecol{display:none}
+@media(min-width:1024px){
+#sidecol{display:inline-flex;align-items:center;justify-content:flex-end;width:100%;min-height:0;margin:0 0 2px;padding:2px 8px 4px;background:none;border:0;box-shadow:none;color:var(--mu);border-radius:12px}
+#sidecol:hover{background:none;border:0;box-shadow:none;color:var(--or)}
+#sidecol .ni{width:22px;height:22px;transition:transform .3s cubic-bezier(.2,.8,.2,1)}
+.side{position:relative}
+:root.scol main{grid-template-columns:60px minmax(0,1fr)}
+:root.scol .side{padding:16px 6px 18px;align-items:stretch}
+:root.scol #sidecol{justify-content:center;padding:2px 0 6px}
+:root.scol #sidecol .ni{transform:rotate(180deg)}
+:root.scol .hd{grid-template-columns:1fr;gap:8px;padding:6px 2px;background:none;border:0;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
+:root.scol .hd>img,:root.scol .hd>.hdt,:root.scol #scanb,:root.scol #acct{display:none}
+:root.scol .hd .thm{width:46px;height:44px;min-height:44px;padding:0;justify-content:center;grid-column:auto}
+:root.scol .hd .thm .tl,:root.scol .hd .thm .kb{display:none}
+:root.scol nav{padding:6px 4px}
+:root.scol nav button{flex-direction:column;justify-content:center;gap:0;padding:11px 0;text-align:center}
+:root.scol nav button .nl{display:none}
+:root.scol nav button .ni{width:22px;height:22px}
+:root.scol nav button .nbg{position:absolute;top:4px;right:8px;margin:0}
+}
+/* 5.25 : flèche de repli de la barre des espaces de la GED (ordinateur) */
+.gnavtgl{display:none}
+@media(min-width:861px){
+.gnavtgl{display:inline-flex;align-items:center;gap:7px;min-height:0;padding:8px 12px;border-radius:12px;background:var(--cd);border:1px solid var(--bd);color:var(--mu);font-weight:600;font-size:13px;white-space:nowrap}
+.gnavtgl:hover{color:var(--ac);border-color:color-mix(in srgb,var(--ac) 40%,var(--bd))}
+.gnavtgl .ni{width:18px;height:18px;transition:transform .3s cubic-bezier(.2,.8,.2,1)}
+:root.gncol .gwrap{grid-template-columns:minmax(0,1fr)}
+:root.gncol .gnav{display:none}
+:root.gncol .gnavtgl .ni{transform:rotate(180deg)}
+}
+/* 5.26 : flèche de repli du panneau de fiche (à droite, ordinateur) */
+.latclose{display:none}
+@media(min-width:1100px){
+dialog.lat .latclose{display:inline-flex;align-items:center;justify-content:center;float:right;width:34px;height:34px;min-height:0;padding:0;margin:-2px -4px 0 10px;border-radius:10px;background:var(--cd);border:1px solid var(--bd);color:var(--mu)}
+dialog.lat .latclose:hover{color:var(--or);border-color:color-mix(in srgb,var(--or) 40%,var(--bd))}
+dialog.lat .latclose .ni{width:18px;height:18px}
+}

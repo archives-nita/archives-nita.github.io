@@ -164,17 +164,19 @@ function fillDocs(){
       :`<div class="mu" style="margin-top:6px;font-size:13px">Vous ne trouvez pas le document ? <button class="sm" data-a="rcdepuis">Publier une recherche</button></div>`}
   $("#f_dn").textContent=all.length>60?`${all.length} résultats, 60 affichés : précisez l’intitulé ou filtrez par direction, service et année.`:`${all.length} document(s) disponible(s).`;
 }
-function openDem(){
+function openDem(preMode){
   DS=new Map();const dirs=[...new Set(docs.filter(d=>d.statut==="disponible").map(d=>d.direction).filter(Boolean))].sort(ocmp);
-  $("#dlg").innerHTML=`<h2>Demande de consultation</h2><label for="f_dq">Rechercher un document (intitulé)</label><input id="f_dq" placeholder="Écrivez l’intitulé du document…" autocomplete="off">
+  $("#dlg").innerHTML=`<h2>${preMode==="Prêt interne"?"Demande de prêt":"Demande de consultation"}</h2><label for="f_dq">Rechercher un document (intitulé)</label><input id="f_dq" placeholder="Écrivez l’intitulé du document…" autocomplete="off">
   <div class="row" style="gap:8px"><select id="f_ddir"><option value="">Toutes les directions</option>${dirs.map(x=>`<option>${esc(x)}</option>`).join("")}</select><select id="f_dsrv"><option value="">Tous les services</option></select><select id="f_dan"><option value="">Toutes les années</option>${[...new Set(docs.filter(d=>d.statut==="disponible"&&d.annee).map(d=>String(d.annee)))].sort().map(x=>`<option>${esc(x)}</option>`).join("")}</select></div>
   <div class="mu" id="f_dn" style="margin:4px 0"></div><div id="f_dl" style="max-height:230px;overflow:auto;border:1px solid var(--bd);border-radius:10px"></div><div id="f_drc"></div>
   <div class="mu" id="f_dsel" style="margin:6px 0 2px"></div>
-  <div id="dm_moi"><div class="mu">Chargement de votre compte…</div></div><label for="f_mode">Modalité souhaitée</label><select id="f_mode">${[...MODES,"Copie scannée"].map(m=>`<option value="${m}">${m==="Copie scannée"?"Reproduction (copie scannée)":m}</option>`).join("")}</select>
+  <div id="dm_moi"><div class="mu">Chargement de votre compte…</div></div><label for="f_mode">Modalité souhaitée</label><select id="f_mode">${[...MODES,"Copie scannée"].map(m=>`<option value="${m}"${m===preMode?" selected":""}>${m==="Copie scannée"?"Reproduction (copie scannée)":m}</option>`).join("")}</select>
   ${inp("objet","Objet de la consultation (pour une reproduction : pièce voulue)")}${inp("sou","Date souhaitée",today(),'type="date"')}
+  <div id="f_retwrap"${["Prêt interne","Remise au service"].includes(preMode)?"":" hidden"}>${inp("ret","Date de retour souhaitée (pour un prêt)",plus(7),'type="date"')}</div>
   <div class="mu">Vous pouvez cocher plusieurs documents dans une même demande. Votre chef de service ou directeur valide la demande, puis les archives la traitent sous 24 heures ouvrables.</div>
   <div class="acts"><button class="pri" data-a="savedem">Envoyer la demande</button><button data-a="close">Annuler</button></div>`;
   $("#dlg").showModal();dsSrv();dsSel();requestAnimationFrame(()=>requestAnimationFrame(()=>{if($("#f_dl"))fillDocs()}));demMoi();
+  const mm=$("#f_mode");if(mm)mm.addEventListener("change",()=>{const w=$("#f_retwrap");if(w)w.hidden=!["Prêt interne","Remise au service"].includes(mm.value)});
 }
 /* 5.16 : nom et service repris du compte connecté (le serveur les impose aussi) ; le Service Archivage peut saisir pour une autre personne */
 async function demMoi(autre){const o=$("#dm_moi");if(!o)return;
@@ -190,9 +192,10 @@ async function demMoi(autre){const o=$("#dm_moi");if(!o)return;
 async function saveDem(){
   const g=k=>$("#f_"+k).value.trim(),sel=[...DS.keys()].map(id=>docs.find(x=>x.id===id)).filter(Boolean);
   if(!sel.length||!g("nom")||!g("srv")||!g("poste")||!g("objet"))return toast("Au moins un document, le nom et prénom, le service, le poste et l’objet sont obligatoires.");
+  const loan=["Prêt interne","Remise au service"].includes(g("mode"));if(loan&&!g("ret"))return toast("Indiquez la date de retour souhaitée du document.");
   const items=sel.map(d=>({id:d.id,label:`${d.intitule} (${d.annee}, ${d.service})`})),label=items.length>1?`${items[0].label} + ${items.length-1} autre(s)`:items[0].label;
   try{localStorage.setItem("nita_poste",g("poste"))}catch(e){}
-  try{await db.collection("demandes").doc().set({docId:items[0].id,docLabel:label,items,nom:g("nom"),srv:g("srv"),poste:g("poste"),mode:g("mode"),objet:g("objet"),sou:g("sou"),statut:"a_valider",par:P.id||"x",creeLe:today()});jr("Demande créée",items.length+" document(s) · "+items[0].label+" · "+g("nom")+" ("+g("srv")+")");$("#dlg").close()}catch(e){fail(e)}
+  try{await db.collection("demandes").doc().set({docId:items[0].id,docLabel:label,items,nom:g("nom"),srv:g("srv"),poste:g("poste"),mode:g("mode"),objet:g("objet"),sou:g("sou"),ret:loan?g("ret"):"",statut:"a_valider",par:P.id||"x",creeLe:today()});jr("Demande créée",items.length+" document(s) · "+items[0].label+" · "+g("nom")+" ("+g("srv")+")");$("#dlg").close()}catch(e){fail(e)}
 }
 async function treatDem(id){
   const x=demandes.find(y=>y.id===id);if(!x)return;
@@ -205,7 +208,7 @@ async function treatDem(id){
   try{
     /* 4.96 : sorties, documents et demande enregistrés ensemble (tout ou rien) */
     await db.lot([...ok.flatMap(d=>[
-      {k:"i",p:"prets/"+db.collection("prets").doc().id,o:{demId:id,docId:d.id,docLabel:`${d.intitule} (${d.annee}, ${d.service})`,titre:d.intitule||"",type:d.type||"",cote:d.cote||"",annee:d.annee||"",direction:d.direction||"",dservice:d.service||"",ref,grp,demandeur:nom,emp:x.par||"",service:x.srv,mode:x.mode,valide:"",valideUid:x.valPar||"",sortie:today(),prevu:sp?today():in7,retour:"",statut:"en_cours",par:P.id||""}},
+      {k:"i",p:"prets/"+db.collection("prets").doc().id,o:{demId:id,docId:d.id,docLabel:`${d.intitule} (${d.annee}, ${d.service})`,titre:d.intitule||"",type:d.type||"",cote:d.cote||"",annee:d.annee||"",direction:d.direction||"",dservice:d.service||"",ref,grp,demandeur:nom,emp:x.par||"",service:x.srv,mode:x.mode,valide:"",valideUid:x.valPar||"",sortie:today(),prevu:sp?today():(x.ret||in7),retour:"",statut:"en_cours",par:P.id||""}},
       {k:"u",p:"docs/"+d.id,o:{statut:"en_pret"}}]),{k:"u",p:"demandes/"+id,o:{statut:"traitee"}}]);
     jr(ok.length>1?"Sortie groupée (demande traitée)":"Demande traitée : sortie enregistrée",ref+" · "+ok.length+" document(s) · "+nom);
   }catch(e){fail(e)}
@@ -860,7 +863,7 @@ function qrSvg(text){
 }
 function openFiche(id){
   const d=docs.find(x=>x.id===id);if(!d)return;
-  $("#dlg").innerHTML=`<h2>${esc(d.intitule)}</h2>
+  $("#dlg").innerHTML=`<button type="button" class="latclose" data-a="close" aria-label="Replier le panneau" title="Replier le panneau"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button><h2>${esc(d.intitule)}</h2>
   <div class="fil" role="navigation" aria-label="Classement"><button type="button" class="lnk" data-a="ffil" data-k="dir" data-d="${esc(d.id)}">${esc(d.direction)}</button> › <button type="button" class="lnk" data-a="ffil" data-k="srv" data-d="${esc(d.id)}">${esc(d.service)}</button> › <button type="button" class="lnk" data-a="ffil" data-k="an" data-d="${esc(d.id)}">${esc(d.annee)}</button>${d.mois?" › "+esc(d.mois):""}</div>
   <div style="margin:8px 0"><span class="b ${d.statut==="detruit"?"er":d.statut==="en_pret"?"wa":"ok"}">${d.statut==="detruit"?"Détruit":d.statut==="en_pret"?"En sortie":"Disponible"}</span> ${cb(d)}</div>
   <dl class="kv"><dt>Cote</dt><dd>${d.cote?`<b>${esc(d.cote)}</b> <button type="button" class="lnk cpc" data-a="cpcote" data-v="${esc(d.cote)}" aria-label="Copier la cote">Copier</button>`:"–"}</dd><dt>Support</dt><dd>${esc(d.type)} · ${esc(d.nb)} unité(s)</dd><dt>Emplacement</dt><dd>${esc(d.empl||"–")}</dd><dt>Période</dt><dd>${d.mois?esc(d.mois)+" ":""}${esc(d.annee)}</dd>${(c=>c?`<dt>Conservation</dt><dd>${esc(c[0])} – ${esc(c[1])} (${c[2]?esc(c[2])+" ans":"conservation définitive"})</dd>`:"")(cal(d.cat))}</dl>
@@ -869,7 +872,7 @@ function openFiche(id){
   ${(()=>{const h=prets.filter(p=>p.docId===d.id).sort((a,b)=>cmp(b.sortie||"",a.sortie||""));return h.length?`<h4>Historique des sorties (${h.length})</h4>`+h.slice(0,10).map(p=>`<div class="mu">${fmt(p.sortie)} → ${p.statut==="annule"?"annulée":p.retour?fmt(p.retour):"en cours"} · ${esc(p.demandeur)} (${esc(p.service)}) · ${esc(p.mode)}</div>`).join(""):""})()}
   ${P.admin&&window.GEDSB?`<details class="vh" data-id="${esc(d.id)}"><summary>Historique des modifications</summary><div class="vhl mu">Chargement…</div></details>`:""}
   <div class="fsec" id="fsec" hidden><button class="w" data-a="mloc" data-v="${esc(d.id)}">Changer l’emplacement</button><button class="w" data-a="dup" data-v="${esc(d.id)}">Dupliquer</button><button class="w" data-a="copie" data-v="${esc(d.id)}">Délivrer une reproduction</button><button data-a="fprint" data-v="${esc(d.id)}">Imprimer la fiche</button><button data-a="lab1" data-v="${esc(d.id)}">Étiquette</button></div>
-  <div class="acts">${d.ctl?`<button class="w" data-a="found" data-v="${esc(d.id)}">Marquer retrouvé / en bon état</button>`:""}${d.statut==="disponible"?`<button class="pri w" data-a="flend" data-v="${esc(d.id)}">Prêter / consulter</button>`:""}${d.statut==="en_pret"?(pr=>pr?`<button class="pri w" data-fb="${esc(pr.id)}">Enregistrer le retour</button>`:"")(prets.find(x=>x.docId===d.id&&x.statut==="en_cours")):""}${!P.arch&&d.statut==="disponible"?`<button class="pri rq" data-a="fdem" data-v="${esc(d.id)}">Demander ce document</button>`:""}<button class="w" data-a="fedit" data-v="${esc(d.id)}">Modifier</button><button type="button" class="fsecb" data-fsec aria-expanded="false" aria-controls="fsec">Autres actions</button><button data-a="close">Fermer</button></div>`;
+  <div class="acts">${d.ctl?`<button class="w" data-a="found" data-v="${esc(d.id)}">Marquer retrouvé / en bon état</button>`:""}${d.statut==="disponible"?`<button class="pri w" data-a="flend" data-v="${esc(d.id)}">Prêter / consulter</button>`:""}${d.statut==="en_pret"?(pr=>pr?`<button class="pri w" data-fb="${esc(pr.id)}">Enregistrer le retour</button>`:"")(prets.find(x=>x.docId===d.id&&x.statut==="en_cours")):""}${!P.arch&&d.statut==="disponible"?`<button class="pri rq" data-a="fdem" data-v="${esc(d.id)}" title="Demander ce document en prêt (date de retour à indiquer)">Prêt</button>`:""}<button class="w" data-a="fedit" data-v="${esc(d.id)}">Modifier</button><button type="button" class="fsecb" data-fsec aria-expanded="false" aria-controls="fsec">Autres actions</button><button data-a="close">Fermer</button></div>`;
   $("#dlg").classList.toggle("lat",matchMedia("(min-width:1100px)").matches);if(!$("#dlg").open)$("#dlg").showModal();
   {const ae=document.activeElement;if(ae&&ae.tagName==="SUMMARY")ae.blur()}
 }
