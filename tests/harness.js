@@ -46,6 +46,7 @@ async function launch(opts = {}) {
   const now = Math.floor(Date.now() / 1000);
   // double vérification simulée : opts.mfa = 'aal2' (défaut : facteur vérifié, session vérifiée), 'verified' (facteur vérifié, session simple), 'none' (aucun facteur)
   const MF = { mode: opts.mfa || 'aal2', factors: [], log: [] };
+  const NUMS = {}; // 5.32 : compteurs simulés de numero_suivant
   if (MF.mode !== 'none') MF.factors.push({ id: 'f-ok', factor_type: 'totp', status: 'verified', friendly_name: 'Téléphone', created_at: '2026-11-17T00:00:00Z', updated_at: '2026-11-17T00:00:00Z' });
   const user = { id: UID, aud: 'authenticated', role: 'authenticated', email: 'test@example.org', app_metadata: {}, user_metadata: {}, created_at: '2026-01-01T00:00:00Z', get factors() { return MF.factors } };
   const mkJwt = aal => b64({ alg: 'HS256', typ: 'JWT' }) + '.' + b64({ sub: UID, role: 'authenticated', exp: now + 36000, iat: now, email: user.email, aud: 'authenticated', aal, amr: aal === 'aal2' ? [{ method: 'password', timestamp: now }, { method: 'totp', timestamp: now }] : [{ method: 'password', timestamp: now }] }) + '.sig';
@@ -92,6 +93,8 @@ async function launch(opts = {}) {
     if (P.startsWith('/rest/v1/rpc/') && opts.rpc && Object.prototype.hasOwnProperty.call(opts.rpc, P.slice(13))) { const fn = opts.rpc[P.slice(13)]; let b = {}; try { b = JSON.parse(q.postData() || '{}') } catch (e) { } MF.log.push('rpc:' + P.slice(13) + ':' + JSON.stringify(b).slice(0, 300)); return json(route, typeof fn === 'function' ? fn(b) : fn) }
     // 5.19 : réponses prévues pour une table (opts.rest = { '/rest/v1/table': (méthode, corps, paramètres) => réponse })
     if (opts.rest && opts.rest[P]) { const b = q.postData(); MF.log.push('rest:' + m + ':' + P + ':' + (b || '').slice(0, 800)); return json(route, opts.rest[P](m, b ? JSON.parse(b) : null, S)) }
+    // 5.32 : numéro VERS, PV ou CTRL attribué par le serveur (simulé : un compteur par préfixe)
+    if (P === '/rest/v1/rpc/numero_suivant') { let b = {}; try { b = JSON.parse(q.postData() || '{}') } catch (e) { } const px = String(b.p_prefixe || ''); NUMS[px] = (NUMS[px] || 0) + 1; MF.log.push('rpc:numero_suivant:' + px); return json(route, px + '-' + new Date().getFullYear() + '-' + String(NUMS[px]).padStart(3, '0')) }
     if (P.startsWith('/rest/v1/rpc/')) { log.unknown.add('rpc ' + P.slice(13)); return json(route, P.endsWith('merge_doc') ? true : null) }
     if (P.startsWith('/rest/v1/')) { log.unknown.add(m + ' ' + P + '?' + (S.get('select') || '').slice(0, 40)); return json(route, (q.headers()['accept'] || '').includes('vnd.pgrst.object') ? null : []) }
     log.unknown.add(m + ' ' + P); return json(route, []);

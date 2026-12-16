@@ -293,7 +293,7 @@ async function visitorGate(){
   P.vnom=nom;P.vpre=pre;
   let deja=false;try{deja=sessionStorage.getItem("arch_conn")==="1"}catch(e){}
   if(!deja){
-    if(P.id){try{const ref=db.doc("connexions/"+P.id),sn=await ref.get(),n=(sn&&sn.exists&&+sn.data().n)||0,pr=(sn&&sn.exists&&sn.data().premiere)||new Date().toISOString();await ref.set({nom,prenom:pre,compte:String(P.name||"").slice(0,80),premiere:pr,t:new Date().toISOString(),n:n+1});try{sessionStorage.setItem("arch_conn","1")}catch(e){}}catch(e){}}
+    if(P.id){try{const ref=db.doc("connexions/"+P.id),sn=await ref.get(),n=(sn&&sn.exists&&+sn.data().n)||0,pr=(sn&&sn.exists&&sn.data().premiere)||new Date().toISOString();await ref.set({nom,prenom:pre,compte:String(P.name||"").slice(0,80),premiere:pr,t:new Date().toISOString(),n:n+1},{existe:!!(sn&&sn.exists)});try{sessionStorage.setItem("arch_conn","1")}catch(e){}}catch(e){}}
   }
 }
 /* Identifiant aléatoire de cet appareil (aucune donnée personnelle), conservé à la déconnexion pour reconnaître l'appareil */
