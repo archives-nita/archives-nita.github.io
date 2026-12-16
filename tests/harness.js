@@ -91,6 +91,12 @@ async function launch(opts = {}) {
     if (P === '/rest/v1/documents_historique') { const id = (S.get('doc_id') || '').replace('eq.', ''), d = DATA.docs.find(x => x.id === id); return json(route, d ? [{ t: '2026-11-17T10:00:00Z', nom: 'Essai TEST', op: 'update', ancien: { ...d.data, empl: 'Armoire 9', obs: 'ancienne note' } }] : []) }
     if (P === '/rest/v1/rpc/lot_ecrire') { let ops = []; try { ops = JSON.parse(q.postData() || '{}').p_ops || [] } catch (e) { } MF.log.push('lot:' + JSON.stringify(ops).slice(0, 600)); return json(route, ops.length) }
     if (P.startsWith('/rest/v1/rpc/') && opts.rpc && Object.prototype.hasOwnProperty.call(opts.rpc, P.slice(13))) { const fn = opts.rpc[P.slice(13)]; let b = {}; try { b = JSON.parse(q.postData() || '{}') } catch (e) { } MF.log.push('rpc:' + P.slice(13) + ':' + JSON.stringify(b).slice(0, 300)); return json(route, typeof fn === 'function' ? fn(b) : fn) }
+    // 5.34 : lecture groupée du démarrage (mêmes règles que la lecture de documents ci-dessus : rien avant la double vérification)
+    if (P === '/rest/v1/rpc/demarrage_lot') { let b = {}; try { b = JSON.parse(q.postData() || '{}') } catch (e) { } MF.log.push('lot_demarrage:' + JSON.stringify(b).slice(0, 300));
+      const ferme = (opts.role || 'admin') === 'admin' && MF.factors.some(f => f.status === 'verified') && tokAal(q) !== 'aal2', L = {}, R = {};
+      for (const c of [...new Set(b.p_lire || [])].slice(0, 20)) if (c !== 'docs' && c !== 'rc_cartons') L[c] = ferme ? [] : (DATA[c] || []).slice(0, 5001).map(r => ({ id: r.id, data: r.data }));
+      for (const c of [...new Set(b.p_reperes || [])].slice(0, 20)) R[c] = !ferme && (DATA[c] || []).length ? '2026-11-14T10:00:00.000Z' : null;
+      return json(route, { lignes: L, reperes: R }) }
     // 5.19 : réponses prévues pour une table (opts.rest = { '/rest/v1/table': (méthode, corps, paramètres) => réponse })
     if (opts.rest && opts.rest[P]) { const b = q.postData(); MF.log.push('rest:' + m + ':' + P + ':' + (b || '').slice(0, 800)); return json(route, opts.rest[P](m, b ? JSON.parse(b) : null, S)) }
     // 5.32 : numéro VERS, PV ou CTRL attribué par le serveur (simulé : un compteur par préfixe)

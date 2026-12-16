@@ -403,8 +403,10 @@ async function pushTest(btn){
   catch(e){toast("Essai impossible : "+((e&&e.message)||e))}
   if(btn)setTimeout(()=>{btn.disabled=false},3000)}
 /* ---- Demandes d'accès déposées depuis la page de connexion (administrateurs) ---- */
-let INSC=null;
-async function inscLoad(){
+let INSC=null,INSC_P=null;
+/* 5.34 : une seule lecture à la fois (deux affichages rapprochés au démarrage lançaient deux fois la même lecture) */
+function inscLoad(){if(INSC_P)return INSC_P;INSC_P=inscLire().finally(()=>{INSC_P=null});return INSC_P}
+async function inscLire(){
   if(!P.admin||!gsb())return false;const avant=INSC?INSC.n+"|"+INSC.L.length:"";
   try{const {data,error}=await gsb().from("inscriptions").select("id,cree_le,nom,prenom,telephone,email,site,direction,service,coordination,poste,statut,traite_le,motif,role_attribue,perim_dir,perim_srv,user_id").order("cree_le",{ascending:false}).limit(80);
     if(error)throw error;INSC={t:Date.now(),L:data||[],n:(data||[]).filter(x=>x.statut==="attente").length}}catch(e){INSC={t:Date.now(),L:[],n:0,err:1}}

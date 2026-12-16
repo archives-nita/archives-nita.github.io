@@ -58,9 +58,9 @@ try{
     async factors(){try{const {data,error}=await sb.auth.mfa.listFactors();if(error)return [];return (data&&data.totp||[]).filter(f=>f.status==="verified")}catch(e){return []}},
     async level(){try{const {data}=await sb.auth.mfa.getAuthenticatorAssuranceLevel();return (data&&data.currentLevel)||"aal1"}catch(e){return "aal1"}},
     async needed(){return (await MFA.factors()).length>0},
-    async verify(code){
+    async verify(code,connus){
       code=String(code||"").replace(/\D/g,"");if(code.length!==6)throw new Error("Le code comporte 6 chiffres.");
-      const fs=await MFA.factors();if(!fs.length)throw new Error("Aucune application d’authentification n’est configurée sur ce compte.");
+      const fs=connus&&connus.length?connus:await MFA.factors();   // 5.34 : facteurs déjà connus → une requête de moinsif(!fs.length)throw new Error("Aucune application d’authentification n’est configurée sur ce compte.");
       let last=null;for(const f of fs){const {error}=await sb.auth.mfa.challengeAndVerify({factorId:f.id,code});if(!error)return true;last=error}
       const m=(last&&last.message)||"";throw new Error(/invalid|expired|incorrect/i.test(m)?"Code incorrect ou expiré : saisissez le code affiché en ce moment dans l’application.":/rate|too many/i.test(m)?"Trop d’essais : patientez quelques minutes.":fr(m||"Vérification impossible"));
     }
@@ -68,12 +68,13 @@ try{
   window.SBMFA=MFA;
   const codeInput=id=>`<input id="${id}" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]*" maxlength="7" placeholder="123456" style="font-size:24px;letter-spacing:.3em;text-align:center">`;
   const AIDE_PERTE="Téléphone perdu ou changé ? Le propriétaire du projet Supabase peut retirer le code : Authentication → Users → votre compte → supprimer le facteur « TOTP ». Vous en activerez alors un nouveau à la connexion suivante.";
-  function mfaChallengeView(){
+  function mfaChallengeView(connus){
     return new Promise(res=>{
       const o=overlay(`<p style="margin:0 0 8px"><b>Double vérification</b> : ouvrez votre application d’authentification (Google Authenticator, Microsoft Authenticator…) et saisissez le code « Archives NITA ».</p><label for="sb_code">Code à 6 chiffres</label>${codeInput("sb_code")}<div id="sb_msg" class="mu" style="color:var(--er,#b3261e);min-height:20px;margin:8px 0"></div><div class="acts"><button class="pri" id="sb_cok">Valider</button><button id="sb_cout">Se déconnecter</button></div><p class="mu" style="font-size:12.5px;margin:12px 0 0">${esc(AIDE_PERTE)}</p>`);
       const m=o.querySelector("#sb_msg"),b=o.querySelector("#sb_cok"),inp=o.querySelector("#sb_code");
-      const go=async()=>{b.disabled=true;m.style.color="var(--mu,#5f6580)";m.textContent="Vérification…";
-        try{await MFA.verify(inp.value);res()}catch(e){b.disabled=false;m.style.color="var(--er,#b3261e)";m.textContent=e.message;inp.select()}};
+      let enCours=false;   // 5.34 : un seul envoi à la fois (code rempli automatiquement + touche Entrée = 2 vérifications en parallèle)
+      const go=async()=>{if(enCours)return;enCours=true;b.disabled=true;m.style.color="var(--mu,#5f6580)";m.textContent="Vérification…";
+        try{await MFA.verify(inp.value,connus);res()}catch(e){b.disabled=false;m.style.color="var(--er,#b3261e)";m.textContent=e.message;inp.select()}finally{enCours=false}};
       b.onclick=go;inp.addEventListener("keydown",e=>{if(e.key==="Enter")go()});inp.addEventListener("input",()=>{if(inp.value.replace(/\D/g,"").length===6)go()});
       o.querySelector("#sb_cout").onclick=()=>fastOut("local");
       setTimeout(()=>inp.focus(),50);
@@ -115,7 +116,7 @@ try{
   async function mfaGate(){
     if(!ME||!["admin","archiviste"].includes(ME.role))return false;
     if(await MFA.level()==="aal2")return false;
-    if(await MFA.needed())await mfaChallengeView();else await mfaEnrollView();
+    const fs=await MFA.factors();if(fs.length)await mfaChallengeView(fs);else await mfaEnrollView();
     return true;
   }
 
@@ -345,8 +346,21 @@ try{
   }
   async function topOf(c){const {data,error}=await sb.from("documents").select("updated_at").eq("collection",c).order("updated_at",{ascending:false}).limit(1);if(error)throw error;return data&&data[0]?data[0].updated_at:null}
   // préchargement : l'inventaire et les prêts partent en même temps que la lecture du rôle (les droits restent appliqués par le serveur)
-  const PREF={},PREF_ALL=["docs","prets","demandes","destructions","controles","versements","directions","services","copies","journal","isad","lots"];
-  function prefetch(cs){cs.forEach(c=>{const p=fetchAll(c),m=topOf(c);p.catch(()=>{});m.catch(()=>{});PREF[c]={t:Date.now(),p,m}})}
+  const PREF={},PREF_ALL=["docs","prets","demandes","destructions","controles","versements","directions","services","copies","journal","isad","lots","connexions"];   // 5.34 : + connexions (administrateur ; les autres ne reçoivent que leur ligne)
+  /* 5.34 : démarrage plus rapide. Les petites collections et tous les repères de mise à jour arrivent en UNE requête (demarrage_lot,
+     règles d'accès du serveur appliquées) au lieu d'environ 25 lancées ensemble, qui faisaient la queue au serveur (1 sur 10 dépassait 2 s).
+     L'inventaire (docs) garde sa lecture par pages en parallèle. Si la fonction manque ou répond mal, chaque collection est relue comme avant. */
+  const LOT_MAX=5000;let LOT_OK=true;
+  function prefetch(cs){
+    const petits=cs.filter(c=>c!=="docs");
+    const lot=LOT_OK?sb.rpc("demarrage_lot",{p_lire:petits,p_reperes:cs}).then(r=>{if(r.error)throw r.error;const d=r.data;if(!d||typeof d!=="object"||!d.lignes||!d.reperes)throw new Error("lot incomplet");return d})
+      .catch(e=>{if(e&&/PGRST202|not find|does not exist|404/i.test(String(e.code||"")+" "+String(e.message||"")))LOT_OK=false;throw e}):Promise.reject(new Error("lot indisponible"));
+    lot.catch(()=>{});
+    cs.forEach(c=>{
+      const p=c==="docs"?fetchAll(c):lot.then(d=>{const v=d.lignes[c];if(!Array.isArray(v)||v.length>LOT_MAX)throw new Error("relire");return v}).catch(()=>fetchAll(c));
+      const m=lot.then(d=>{if(!Object.prototype.hasOwnProperty.call(d.reperes,c))throw new Error("relire");return d.reperes[c]}).catch(()=>topOf(c));
+      p.catch(()=>{});m.catch(()=>{});PREF[c]={t:Date.now(),p,m}});
+  }
   function takePref(c){const x=PREF[c];delete PREF[c];return x&&Date.now()-x.t<30000?x:null}
   async function fetchAll(c){
     const pg=from=>sb.from("documents").select("id,data").eq("collection",c).order("id").range(from,from+999);
@@ -546,9 +560,10 @@ try{
   };
 
   /* ---------- Démarrage ---------- */
-  async function loadMe(session){
+  const lireMoi=u=>sb.from("members").select("role,nom,prenom,actif").eq("user_id",u.id).maybeSingle();
+  async function loadMe(session,dejaLancee){
     prefetch(PREF_ALL);
-    const u=session.user,{data,error}=await sb.from("members").select("role,nom,prenom,actif").eq("user_id",u.id).maybeSingle();
+    const u=session.user,{data,error}=await (dejaLancee||lireMoi(u));
     if(error)throw error;
     if(!data||data.actif===false)return null;
     ME={id:u.id,email:u.email||"",role:data.role,nom:data.nom||"",prenom:data.prenom||""};
@@ -697,13 +712,16 @@ try{
     if(session){let t=0;try{t=+localStorage.getItem(IDLE_KEY)||0}catch(e){}
       if(!t||Date.now()-t>=IDLE_MS){try{await Promise.race([sb.auth.signOut({scope:"local"}),new Promise(r=>setTimeout(r,1500))])}catch(e){}try{localStorage.removeItem(sb.auth.storageKey)}catch(e){}try{localStorage.removeItem(IDLE_KEY)}catch(e){}if(window.localWipe)try{await window.localWipe()}catch(e){}session=null}}
     if(!session){await loginView((window.__nitaExp||(()=>{try{return sessionStorage.getItem("nita_exp")}catch(e){}})())?"Session expirée après 30 minutes d’inactivité. Reconnectez-vous.":"");({data:{session}}=await sb.auth.getSession())}
+    /* 5.34 : la lecture de son propre compte part en même temps que l'enregistrement de l'appareil (elle n'en dépend pas) ;
+       le préchargement des données, lui, attend toujours l'appareil (verrou d'appareil de l'observateur) */
+    let moiP=null;if(session){moiP=Promise.resolve(lireMoi(session.user));moiP.catch(()=>{})}   // Promise.resolve : la requête ne part qu'une fois
     if(window.PLATFORM_SB&&session){try{
       const _av=await sb.rpc("appareil_vu",{p_appareil:devId(),p_libelle:devLib()});
       if(!_av.error){try{sessionStorage.setItem("nita_dev","1")}catch(e){}
         if(_av.data&&_av.data.autorise===false){blockedView("Cet appareil n’est pas autorisé pour ce compte. Pour l’utiliser, demandez à l’administrateur de l’ajouter aux appareils autorisés (écran Équipe).");readyRes(null);return}}
     }catch(e){}}
     try{
-      if(!(await loadMe(session))){blockedView("Votre compte existe mais n'a pas encore de rôle ou a été désactivé. Contactez l'administrateur.");readyRes(null);return}
+      if(!(await loadMe(session,moiP))){blockedView("Votre compte existe mais n'a pas encore de rôle ou a été désactivé. Contactez l'administrateur.");readyRes(null);return}
     }catch(e){blockedView("Impossible de vérifier votre compte : "+(e&&e.message||e));readyRes(null);return}
     try{if(await mfaGate()){for(const k in PREF)delete PREF[k];prefetch(PREF_ALL)}}
     catch(e){blockedView("Double vérification impossible : "+(e&&e.message||e));readyRes(null);return}
@@ -762,7 +780,7 @@ const plus=n=>{const d=new Date();d.setDate(d.getDate()+n);return ymd(d)};
 async function freeNum(c,p,a){const sb=window.GEDSB&&window.GEDSB();if(!sb)throw new Error("Connexion au serveur indisponible : réessayez.");const {data,error}=await sb.rpc("numero_suivant",{p_prefixe:p});if(error)throw error;if(typeof data!=="string"||!data.startsWith(p+"-"))throw new Error("Numéro non attribué par le serveur : réessayez.");return data}
 const fmt=d=>d?esc(String(d).split("-").reverse().join("/")):"–";
 const TYPES=["Chrono","Carton","Chemise","Volume relié"],MODES=["Consultation sur place","Prêt interne","Remise au service"];
-const APP_VER="16 déc. 2026 – Inventaire sans défilement de côté sur portable, contrôles de publication renforcés 5.33";
+const APP_VER="16 déc. 2026 – Ouverture plus rapide après la connexion (lecture groupée), code de double vérification envoyé une seule fois 5.34";
 document.addEventListener("wheel",e=>{const n=e.target.closest&&e.target.closest(".secnav,.gtabs");if(!n||n.scrollWidth<=n.clientWidth+1||Math.abs(e.deltaX)>Math.abs(e.deltaY))return;n.scrollLeft+=e.deltaY;e.preventDefault()},{passive:false});
 let db=null,docs=[],prets=[],membres=[],destr=[],demandes=[],lots=[],versements=[],controles=[],user=null,P={id:null,name:"",email:"",owner:false,admin:false,write:true},tab="dash",f={q:"",dir:"",an:"",typ:"",s:"",st:""};
 try{const o=new URLSearchParams(location.search).get("ouvrir");if(["dash","team","adm","pret","inv","ged"].includes(o)){tab=o;if(o==="ged")try{sessionStorage.setItem("nita_gedvue","echanges")}catch(e){}history.replaceState(null,"",location.pathname+location.hash)}}catch(e){}
