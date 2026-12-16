@@ -19,7 +19,9 @@ const erreurs = h => h.errors.filter(e => /pageerror/.test(e));
   // 2. dans la page
   const patchs = [];
   const h = await launch({ root, role: 'admin', mfa: 'aal2', nDocs: 40, rest: { '/rest/v1/documents': (m, b, S) => { patchs.push([m, S.get('collection'), S.get('id')]); return m === 'PATCH' ? [{ id: (S.get('id') || '').replace('eq.', '') }] : [] } } });
-  const p = h.page; await p.waitForTimeout(1500);
+  const p = h.page;
+  // 5.32b : ouvrir la page (oubli de la première livraison : sans elle, freeNum n'existe pas et l'essai échoue)
+  await p.goto(h.origin + '/'); await p.waitForFunction(() => window.SBME && window.SBME() && typeof freeNum === 'function', null, { timeout: 25000 }).catch(() => { }); await p.waitForTimeout(800);
   const an = new Date().getFullYear();
   const r = await p.evaluate(async () => { const o = []; for (const x of ['VERS', 'VERS', 'PV', 'CTRL']) o.push(await freeNum('x', x, 0)); return o });
   ok(JSON.stringify(r) === JSON.stringify(['VERS-' + an + '-001', 'VERS-' + an + '-002', 'PV-' + an + '-001', 'CTRL-' + an + '-001']), 'numéros reçus du serveur, jamais deux fois le même : ' + r.join(', '));
@@ -33,7 +35,7 @@ const erreurs = h => h.errors.filter(e => /pageerror/.test(e));
   for (const [nom, statut, corps] of [['refus du serveur', 400, { code: 'P0001', message: 'Réservé au Service Archivage' }], ['réponse invalide', 200, 'XX-1']]) {
     const h2 = await launch({ root, role: 'admin', mfa: 'aal2', nDocs: 40 }); const p2 = h2.page;
     await p2.route(/\/rest\/v1\/rpc\/numero_suivant/, r => r.request().method() === 'OPTIONS' ? r.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' } }) : r.fulfill({ status: statut, headers: { 'content-type': 'application/json', 'access-control-allow-origin': '*' }, body: JSON.stringify(corps) }));
-    await p2.waitForTimeout(1200);
+    await p2.goto(h2.origin + '/'); await p2.waitForFunction(() => window.SBME && window.SBME() && typeof freeNum === 'function', null, { timeout: 25000 }).catch(() => { }); await p2.waitForTimeout(600);
     const e = await p2.evaluate(async () => { try { await freeNum('versements', 'VERS', 0); return 'aucune erreur' } catch (x) { return 'erreur' } });
     ok(e === 'erreur', nom + ' : aucun numéro attribué, l’enregistrement s’arrête avec un message');
     ok(!erreurs(h2).length, nom + ' : aucune erreur de script' + (erreurs(h2)[0] ? ' — ' + erreurs(h2)[0] : ''));

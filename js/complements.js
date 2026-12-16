@@ -313,7 +313,7 @@ try{
       r.addEventListener("updatefound",()=>{const w=r.installing;if(w)w.addEventListener("statechange",()=>{if(w.state==="activated"&&navigator.serviceWorker.controller&&fresh)updBar()})});
       setTimeout(()=>{fresh=true},4000);
       try{if(localStorage.getItem("arch_perso")==="1"&&navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}
-      document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")try{r.update()}catch(e){}});
+      document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")try{const u=r.update();if(u&&u.catch)u.catch(()=>{})}catch(e){}});   /* 5.33 : échec réseau de la mise à jour ignoré (plus d’erreur « Failed to update a ServiceWorker » au bulletin) */
     }).catch(()=>{});
   });
   /* Purge du cache de l'appareil lors de l'effacement local (ordinateur partagé) */
