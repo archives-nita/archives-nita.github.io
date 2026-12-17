@@ -32,7 +32,7 @@ function pdfEssai(n) {
 
 (async () => {
   const root = path.resolve(process.argv[2] || path.join(__dirname, '..'));
-  const ged = fs.readFileSync(path.join(root, 'js/ged.js'), 'utf8'), noyau = fs.readFileSync(path.join(root, 'js/noyau.js'), 'utf8');
+  const ged = (fs.readFileSync(path.join(root, 'js/ged.js'), 'utf8') + fs.readFileSync(path.join(root, 'js/lancement.js'), 'utf8')), noyau = fs.readFileSync(path.join(root, 'js/noyau.js'), 'utf8');
   ok(/const APP_VER="[^"]*5\.(0[7-9]|[1-9]\d)[a-z]?"/.test(noyau), 'version 5.07 ou suivante dans js/noyau.js');
   ok(/const GLIENS=new Map\(\)/.test(ged) && /Date\.now\(\)-mL\.t<240000/.test(ged), 'liens de lecture gardés 4 minutes en mémoire seulement');
   ok(/update\(p\)\.eq\("id",id\)\.select\(GCOLS\)/.test(ged) && /return gAfterVite\(\)/.test(ged), 'la fiche modifiée est appliquée sur place, puis l’espace est relu en arrière-plan');

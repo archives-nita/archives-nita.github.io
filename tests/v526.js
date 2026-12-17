@@ -6,7 +6,7 @@ const H = { 'content-type': 'application/json', 'access-control-allow-origin': '
 let pass = 0, fail = 0; const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? '  ok  ' : 'ECHEC ') + m) };
 (async () => {
   const root = path.resolve(process.argv[2] || path.join(__dirname, '..'));
-  const arch = fs.readFileSync(path.join(root, 'js/archives.js'), 'utf8'), ged = fs.readFileSync(path.join(root, 'js/ged.js'), 'utf8');
+  const arch = fs.readFileSync(path.join(root, 'js/archives.js'), 'utf8'), ged = (fs.readFileSync(path.join(root, 'js/ged.js'), 'utf8') + fs.readFileSync(path.join(root, 'js/lancement.js'), 'utf8'));
   // --- code ---
   ok(/data-a="fdem"[^>]*>Prêt<\/button>/.test(arch), 'fiche : bouton « Prêt » (demande) pour les non-archivistes');
   ok(/a==="fdem"\)\{const d=docs\.find\(x=>x\.id===v\);openDem\("Prêt interne"\)/.test(ged), 'le bouton Prêt ouvre la demande en mode « Prêt interne »');

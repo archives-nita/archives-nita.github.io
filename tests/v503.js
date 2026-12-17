@@ -11,7 +11,7 @@ const erreurs = h => h.errors.filter(e => /pageerror/.test(e));
 
 (async () => {
   const root = path.resolve(process.argv[2] || path.join(__dirname, '..'));
-  const ged = fs.readFileSync(path.join(root, 'js/ged.js'), 'utf8'), noyau = fs.readFileSync(path.join(root, 'js/noyau.js'), 'utf8');
+  const ged = (fs.readFileSync(path.join(root, 'js/ged.js'), 'utf8') + fs.readFileSync(path.join(root, 'js/lancement.js'), 'utf8')), noyau = fs.readFileSync(path.join(root, 'js/noyau.js'), 'utf8');
 
   // 1. Code : version, appel du serveur avec ssec = 1, plus aucun lien R2 ouvert directement par le navigateur
   ok(/const APP_VER="[^"]*5\.(0[3-9]|[1-9]\d)[a-z]?"/.test(noyau), "version 5.03 ou suivante dans js/noyau.js");

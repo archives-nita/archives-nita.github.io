@@ -100,7 +100,7 @@ async function bagExport(){
   let tman="";for(const f of tags)tman+=await H(f.data)+"  "+f.path+"\n";
   if(!man.split("\n").filter(Boolean).every(l=>/^[0-9a-f]{64}  /.test(l)))return toast("Calcul des empreintes impossible sur ce navigateur.");
   const nom="NITA-archives-paquet-"+jour,items=[...tags,{path:"tagmanifest-sha256.txt",data:enc.encode(tman)},...pay].map(f=>({...f,path:nom+"/"+f.path}));
-  try{await dl.save({filename:nom+".zip",data:await gZipBuild(items).arrayBuffer()});toast("Paquet d’archives créé : "+L.length+" entrées, empreintes SHA-256 incluses.")}
+  try{await dl.save({filename:nom+".zip",data:await (await gedPret(),gZipBuild)(items).arrayBuffer()});toast("Paquet d’archives créé : "+L.length+" entrées, empreintes SHA-256 incluses.")}
   catch(e){if(!e||e.code!=="declined")toast("Export impossible : "+(e&&e.message||e))}
 }
 

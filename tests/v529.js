@@ -38,7 +38,7 @@ async function ouvrir(root, o) {
 }
 (async () => {
   const root = path.resolve(process.argv[2] || path.join(__dirname, '..'));
-  const ged = fs.readFileSync(path.join(root, 'js/ged.js'), 'utf8'), noyau = fs.readFileSync(path.join(root, 'js/noyau.js'), 'utf8'), css = fs.readFileSync(path.join(root, 'css/app.css'), 'utf8');
+  const ged = (fs.readFileSync(path.join(root, 'js/ged.js'), 'utf8') + fs.readFileSync(path.join(root, 'js/lancement.js'), 'utf8')), noyau = fs.readFileSync(path.join(root, 'js/noyau.js'), 'utf8'), css = fs.readFileSync(path.join(root, 'css/app.css'), 'utf8');
   ok(/const APP_VER="[^"]*5\.(29|[3-9]\d)[a-z]?"/.test(noyau), 'version 5.29 ou suivante dans js/noyau.js');
   ok(/rpc\("ged_transmettre(_v2)?"/.test(ged) && /rpc\("collegues_chercher"/.test(ged) && /rpc\("ged_(transmissions|echanges(_v2)?)"\)/.test(ged), 'la page passe par les fonctions serveur (droits et journal vérifiés par la base)');
   ok(/page toujours à jour \(demandée au réseau\)/.test(fs.readFileSync(path.join(root, 'js/complements.js'), 'utf8')) && !/ouverture instantanée/.test(fs.readFileSync(path.join(root, 'js/complements.js'), 'utf8')), 'diagnostic : libellé du service worker à jour (page demandée au réseau depuis la 5.27)');

@@ -8,7 +8,7 @@ const erreurs = h => h.errors.filter(e => /pageerror/.test(e));
 
 (async () => {
   const root = path.resolve(process.argv[2] || path.join(__dirname, '..'));
-  const ged = fs.readFileSync(path.join(root, 'js/ged.js'), 'utf8'), noyau = fs.readFileSync(path.join(root, 'js/noyau.js'), 'utf8');
+  const ged = (fs.readFileSync(path.join(root, 'js/ged.js'), 'utf8') + fs.readFileSync(path.join(root, 'js/lancement.js'), 'utf8')), noyau = fs.readFileSync(path.join(root, 'js/noyau.js'), 'utf8');
   ok(/const APP_VER="[^"]*5\.(0[3-9]|[1-9]\d)[a-z]?"/.test(noyau) && !/5\.03b?"/.test(noyau.match(/const APP_VER="[^"]*"/)[0]), "version 5.03c ou suivante dans js/noyau.js");
   ok(/rows=gjFusion\(await gq\(sb\.from\("ged_journal"\)/.test(ged), 'historique du document : lignes fusionnées');
   ok(/R\.data=\{per,sc,files,jr:gjFusion\(jr\)\}/.test(ged), 'journal de la GED (rapports) : lignes fusionnées');

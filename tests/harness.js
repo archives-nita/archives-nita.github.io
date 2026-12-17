@@ -113,6 +113,14 @@ async function launch(opts = {}) {
         ws.send(JSON.stringify(out)) } catch (e) { } });
   });
   const errors = []; page.on('pageerror', e => errors.push('pageerror: ' + e.message)); page.on('console', m => { if (m.type() === 'error') errors.push('console: ' + m.text().slice(0, 300)) });
+  // 5.35 : la GED est chargée à la demande (js/ged.js). Les essais qui appellent directement ses fonctions
+  // (gedOpen, gTrOuvrir, gUse…) attendent d'abord la fin de son chargement, comme le fait l'application avant chaque usage.
+  // page.evaluateBrut garde l'appel d'origine (essai v535 : la GED n'est pas lue au démarrage).
+  page.evaluateBrut = page.evaluate.bind(page);
+  if (opts.gedAuto !== false) page.evaluate = async (fn, arg) => {
+    try { await page.evaluateBrut(() => (typeof gedPret === 'function' && typeof P !== 'undefined' && P && P.id) ? gedPret().catch(() => { }) : null); } catch (e) { }
+    return page.evaluateBrut(fn, arg);
+  };
   const cdp = await ctx.newCDPSession(page);
   if (opts.cpu) await cdp.send('Emulation.setCPUThrottlingRate', { rate: opts.cpu });
   return { page, ctx, browser, cdp, origin, log, errors, DATA, MF, get srvLog() { return srvLog }, close: async () => { await browser.close(); srv.close() } };

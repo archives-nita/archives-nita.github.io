@@ -5,7 +5,7 @@ const path = require('path');
 let pass = 0, fail = 0; const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? '  ok  ' : 'ECHEC ') + m) };
 const root = path.resolve(process.argv[2] || path.join(__dirname, '..'));
 const lire = f => fs.readFileSync(path.join(root, f), 'utf8');
-const html = lire('index.html'), ged = lire('js/ged.js'), arc = lire('js/archives.js'), noyau = lire('js/noyau.js');
+const html = lire('index.html'), ged = lire('js/ged.js') + lire('js/lancement.js'), arc = lire('js/archives.js'), noyau = lire('js/noyau.js');
 const V = '6.5.438';
 // 1. une seule version de pdf.js, partout
 const vers = new Set([...(html + ged + arc).matchAll(/pdfjs-dist@([0-9.]+)/g)].map(m => m[1]));

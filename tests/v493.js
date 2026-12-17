@@ -27,7 +27,7 @@ async function releve(root, mobile) {
     const n = await releve(root, mobile);
     ok(/\d+\.\d\d[a-z]?$/.test(n.info.ver), app + ' : version ' + (n.info.ver || '').split(' ').pop() + ' chargée');
     ok(n.info.integres === 0, app + ' : aucun script intégré dans la page');
-    ok(n.files.filter(l => !/\/js\/(outils|cours|recus|lettres)\.js\?v=/.test(l)).length === 9 && ['css/app.css', 'js/navigateur.js', 'js/demarrage.js', 'js/ecran.js', 'js/noyau.js', 'js/archives.js', 'js/admin.js', 'js/ged.js', 'js/complements.js'].every(f => n.files.some(l => l.includes('/' + f + '?v='))), app + ' : les 9 fichiers chargés avec leur numéro de version (' + n.files.length + ', outils d’administration à la demande compris)');
+    ok(n.files.filter(l => !/\/js\/(outils|cours|recus|lettres|ged)\.js\?v=/.test(l)).length === 9 && ['css/app.css', 'js/navigateur.js', 'js/demarrage.js', 'js/ecran.js', 'js/noyau.js', 'js/archives.js', 'js/admin.js', 'js/lancement.js', 'js/complements.js'].every(f => n.files.some(l => l.includes('/' + f + '?v='))), app + ' : les 9 fichiers chargés avec leur numéro de version (' + n.files.length + ', outils d’administration à la demande compris)');
     ok(!n.info.csp.length, app + ' : aucune violation de la CSP ' + JSON.stringify(n.info.csp.slice(0, 3)));
     const err = n.errors.filter(e => !/net::ERR_FAILED|Failed to load resource|ERR_ABORTED|fonts/.test(e));
     ok(!err.length, app + ' : aucune erreur JavaScript ' + JSON.stringify(err.slice(0, 3)));
@@ -37,21 +37,21 @@ async function releve(root, mobile) {
   }
   // SRI : un fichier modifié (ou d'une autre version) est refusé par le navigateur
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'nita493-')); fs.cpSync(root, tmp, { recursive: true, filter: s => !/node_modules|\.git$/.test(s) });
-  fs.appendFileSync(path.join(tmp, 'js/ged.js'), '\nwindow.__pirate=1;\n');
+  fs.appendFileSync(path.join(tmp, 'js/lancement.js'), '\nwindow.__pirate=1;\n');
   { const h = await launch({ root: tmp, mfa: 'aal2', mobile: false }); await reseau(h.page); await h.page.goto(h.origin + '/'); await h.page.waitForTimeout(2500);
     const r = await h.page.evaluate(() => ({ p: !!window.__pirate, noyau: typeof APP_VER === 'string' }));
     ok(!r.p && r.noyau && h.errors.some(e => /integrity|intégrité/i.test(e)), 'SRI : un fichier js modifié sans recalcul des empreintes est bloqué (le reste de la page n’exécute pas le code ajouté)');
     await h.close(); }
   // contrôle avant publication : un fichier modifié sans recalcul des empreintes fait échouer csp.js
   const c = spawnSync(process.execPath, [path.join(__dirname, 'csp.js'), path.join(tmp, 'index.html'), 'check'], { encoding: 'utf8' });
-  ok(c.status !== 0 && /périmée : js\/ged\.js/.test(c.stdout), 'contrôle GitHub : empreinte périmée détectée → publication refusée');
+  ok(c.status !== 0 && /périmée : js\/lancement\.js/.test(c.stdout), 'contrôle GitHub : empreinte périmée détectée → publication refusée');
   // service worker : fichiers gardés par version, contrôle du contenu, purge des anciennes versions
   fs.cpSync(root, tmp, { recursive: true, filter: s => !/node_modules|\.git$/.test(s) });
   { const h = await launch({ root: tmp, mfa: 'aal2', mobile: true, sw: true }); const p = h.page; await reseau(p);
     await p.goto(h.origin.replace('127.0.0.1', 'localhost') + '/'); await p.waitForFunction(() => navigator.serviceWorker && navigator.serviceWorker.controller, null, { timeout: 15000 }).catch(() => { });
     await p.waitForTimeout(2000);
     const k1 = await p.evaluate(async SWV => { const c = await caches.open(SWV); return (await c.keys()).map(r => new URL(r.url).pathname + new URL(r.url).search) }, SWV);
-    ok(k1.filter(k => /\/(css|js)\/.*\?v=/.test(k) && !/\/js\/(outils|cours|recus|lettres)\.js/.test(k)).length === 9, 'service worker : les 9 fichiers mis en cache à l’installation (' + k1.length + ' entrées)');
+    ok(k1.filter(k => /\/(css|js)\/.*\?v=/.test(k) && !/\/js\/(outils|cours|recus|lettres|ged)\.js/.test(k)).length === 9, 'service worker : les 9 fichiers mis en cache à l’installation (' + k1.length + ' entrées)');
     // nouvelle version d'un fichier : nouvelle adresse, l'ancienne est retirée du cache
     fs.appendFileSync(path.join(tmp, 'js/admin.js'), '\n/* modification */\n'); spawnSync(process.execPath, [path.join(__dirname, 'csp.js'), path.join(tmp, 'index.html')]);
     const nv = (fs.readFileSync(path.join(tmp, 'index.html'), 'utf8').match(/js\/admin\.js\?v=([0-9a-f]+)/) || [])[1];

@@ -43,7 +43,7 @@ async function ouvrir(root, o) {
 }
 (async () => {
   const root = path.resolve(process.argv[2] || path.join(__dirname, '..'));
-  const ged = fs.readFileSync(path.join(root, 'js/ged.js'), 'utf8'), noyau = fs.readFileSync(path.join(root, 'js/noyau.js'), 'utf8');
+  const ged = (fs.readFileSync(path.join(root, 'js/ged.js'), 'utf8') + fs.readFileSync(path.join(root, 'js/lancement.js'), 'utf8')), noyau = fs.readFileSync(path.join(root, 'js/noyau.js'), 'utf8');
   ok(/const APP_VER="[^"]*5\.(3[1-9]|[4-9]\d)[a-z]?"/.test(noyau), 'version 5.31 ou suivante dans js/noyau.js');
   ok(/rpc\("ged_transmettre_v2"/.test(ged) && /rpc\("ged_echange_ecrire"/.test(ged) && /rpc\("ged_transmission_confirmer"/.test(ged), 'la page passe par les fonctions serveur 5.31');
 

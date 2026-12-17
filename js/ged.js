@@ -1,11 +1,8 @@
 /* Archives – inventaire et suivi · © 2026 NITA SA – Service Archivage. Tous droits réservés.
-   GED : gestion électronique des documents – fichier issu du découpage de index.html (4.93). Ne pas modifier sans relancer tests/csp.js. */
-/* ---- ancien script intégré n°7 (4/4) ---- */
+   GED : gestion électronique des documents – fichier issu du découpage de index.html (4.93). Ne pas modifier sans relancer tests/csp.js.
+   5.35 : module chargé à la demande (<link rel="nita-module" data-mod="ged">) : il n'est plus lu au démarrage.
+   L'état G, gsb, gsz, gsrv, GCOLS, IX, gsha, gDlg, gHl et le chargeur pdf.js restent dans js/lancement.js (utilisés hors de la GED). */
 /* ---- GED : gestion électronique des documents (version en ligne uniquement) ---- */
-const G={FAV:new Set(),SR:[],OT:null,seen:false,prevVu:"",drop:null,ready:false,busy:false,act:false,sload:false,view:"docs",esp:[],acc:[],accd:[],res:{},srv:"",dos:null,D:[],F:[],cache:{},q:"",vue:"actif",tri:"nom",typ:"",lim:150,err:"",t:0,an:null,au:"",aq:"",open:{},pend:null,
-  R:{dir:"",srv:"",per:"mois",mois:"",tri:"",an:"",d1:"",d2:"",cons:true,act:"",tous:false,data:null,busy:false}};
-const gsb=()=>window.GEDSB?window.GEDSB():null;
-try{if(sessionStorage.getItem("nita_gedvue")==="echanges"){G.view="echanges";sessionStorage.removeItem("nita_gedvue")}}catch(e){}
 const GEXT={pdf:"application/pdf",png:"image/png",jpg:"image/jpeg",jpeg:"image/jpeg",webp:"image/webp",txt:"text/plain",csv:"text/csv",doc:"application/msword",xls:"application/vnd.ms-excel",ppt:"application/vnd.ms-powerpoint",docx:"application/vnd.openxmlformats-officedocument.wordprocessingml.document",xlsx:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",pptx:"application/vnd.openxmlformats-officedocument.presentationml.presentation"};
 const GMAX_TEL=200*1024*1024,GMAX_PC=1024*1024*1024,GBIG=64*1024*1024,GQUOTA=10737418240;   /* 200 Mo sur téléphone, 1 Go sur ordinateur ; au-delà de 64 Mo : envoi en morceaux */
 const gMaxF=()=>gTel()?GMAX_TEL:GMAX_PC,GMAX=GMAX_TEL;
@@ -16,9 +13,7 @@ const GACT={depot:"Dépôt",nouvelle_version:"Nouvelle version",consultation:"Co
 const GCONS=["consultation","telechargement","verification"];
 const gext=n=>((String(n).match(/\.([a-z0-9]+)$/i)||[])[1]||"").toLowerCase();
 const gkind=f=>{const e=gext(f.nom);return e==="pdf"?"PDF":/^(png|jpe?g|webp)$/.test(e)?"IMG":/^docx?$/.test(e)?"DOC":/^(xlsx?|csv)$/.test(e)?"XLS":/^pptx?$/.test(e)?"PPT":"TXT"};
-const gsz=n=>{n=+n||0;return n>=1099511627776?(n/1099511627776).toFixed(2).replace(".",",")+" To":n>=1073741824?(n/1073741824).toFixed(2).replace(".",",")+" Go":n>=1048576?(n/1048576).toFixed(1).replace(".",",")+" Mo":n>=1024?Math.round(n/1024)+" Ko":n+" o"};
 const gdt=t=>t?new Date(t).toLocaleString("fr-FR",{dateStyle:"short",timeStyle:"short"}):"–";
-const gsrv=id=>refSrv.find(s=>s.id===id)||{id,nom:"Service",direction:""};
 const gnivU=(uid,id,acc,accd)=>{let r=0;const a=acc.find(x=>x.user_id===uid&&x.service_id===id);if(a)r=GR[a.niveau]||0;const dn=gsrv(id).direction,d=dn&&refDir.find(x=>x.nom===dn);if(d){const b=accd.find(x=>x.user_id===uid&&x.direction_id===d.id);if(b)r=Math.max(r,GR[b.niveau]||0)}return GRN[r]};
 const gniv=id=>P.admin?"admin":P.fn==="Archiviste"?"archiviste":gnivU(P.id,id,G.acc,G.accd);
 const gW=()=>["admin","archiviste","deposant","contributeur","responsable"].includes(gniv(G.srv)),gM=()=>["admin","archiviste","responsable"].includes(gniv(G.srv)),gA=()=>["admin","archiviste"].includes(gniv(G.srv));
@@ -37,7 +32,6 @@ const gfile=id=>G.F.find(x=>x.id===id)||(G.RC||[]).find(x=>x.id===id)||(G.FV||[]
 const gfin=f=>{const c=cal(f.cat);return c&&c[2]&&f.annee?f.annee+c[2]:null};
 /* dépôt d'origine et dernière modification d'un document (toutes versions confondues) */
 const ginfo=(f,L)=>{const v1=(L||G.F).find(x=>x.lignee===f.lignee&&x.version===1)||f,c=[];if(f.version>1)c.push({t:f.cree_le,nom:f.cree_nom,a:"nouvelle_version"});if(f.modifie_le)c.push({t:f.modifie_le,nom:f.modifie_nom||"",a:"fiche"});c.sort((a,b)=>a.t<b.t?1:-1);return {dep:{t:v1.cree_le,nom:v1.cree_nom},mod:c[0]||null}};
-async function gsha(buf){try{if(!crypto.subtle)return "";return [...new Uint8Array(await crypto.subtle.digest("SHA-256",buf))].map(b=>b.toString(16).padStart(2,"0")).join("")}catch(e){return ""}}
 const guid=()=>crypto.randomUUID?crypto.randomUUID():"xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx".replace(/x/g,()=>(Math.random()*16|0).toString(16));
 async function gedBoot(){
   const sb=gsb(),[e,a,ad,rs,fv]=await Promise.all([gq(sb.from("ged_espaces").select("*")),gq(sb.from("ged_acces").select("*")),gq(sb.from("ged_acces_dir").select("*")),gq(sb.rpc("ged_resume")),sb.from("ged_favoris").select("lignee").then(r=>r.data||[],()=>[])]);
@@ -146,9 +140,6 @@ function gedView(){
   if(G.err)return head+`<div class="card late"><b>La GED n’a pas pu être chargée.</b><div class="mu">${esc(G.err)}</div><div class="acts"><button class="sm pri" data-g="refresh">Réessayer</button></div></div>`;
   return head+(G.view==="echanges"?gTrView():G.view==="acces"?gedAccView():G.view==="journal"?gedJrnView():G.view==="recent"?gedRecView():gedDocs());
 }
-
-/* ---- Épinglés (favoris personnels), nouveautés depuis la dernière visite, recherche dans tous les espaces ---- */
-const GCOLS="id,service_id,dossier,nom,mime,taille,sha256,chemin,version,lignee,courant,description,annee,cat,confidentiel,statut,gel,cree_par,cree_nom,cree_le,modifie_le,modifie_nom,stockage,ancien_format,sha_verifie";
 const gStar=f=>{const on=G.FAV.has(f.lignee);return `<button class="sm gstar ${on?"on":""}" data-g="fav" data-id="${esc(f.id)}" aria-pressed="${on}" title="${on?"Retirer des épinglés":"Épingler ce document"}">${on?"★ Épinglé":"☆ Épingler"}</button>`};
 async function gedFav(id){
   const f=gfile(id);if(!f)return;const sb=gsb(),on=G.FAV.has(f.lignee);
@@ -210,12 +201,37 @@ function ocrGet(){if(_ocr)return _ocr;_ocr=(async()=>{
 const ixPropre=t=>String(t||"").replace(/\u0000/g,"").replace(/[ \t\f\v]+/g," ").replace(/\s*\n\s*/g,"\n").trim().slice(0,60000);
 const ixXml=x=>String(x||"").replace(/<\/w:p>|<\/a:p>|<w:br\/>|<w:tab\/>/g,"\n").replace(/<[^>]+>/g,"").replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&amp;/g,"&");
 const ixPages=t=>{t=ixPropre(t);const o=[];for(let i=0;i<t.length&&o.length<400;i+=50000)o.push(t.slice(i,i+50000));return o};
-const IX={run:false,stop:false,msg:"",etat:null,t:0,err:0};
 async function ixEtat(force){if(!gsb()||(!force&&Date.now()-IX.t<30000))return IX.etat;IX.t=Date.now();try{const {data}=await gsb().rpc("ged_index_etat");IX.etat=data}catch(e){}return IX.etat}
 async function ixSave(f,rows,maj){const sb=gsb();
   if(rows.length){const r=await sb.from("ged_textes").upsert(rows,{onConflict:"fichier_id,page"});if(r.error)throw new Error(r.error.message)}
-  const r2=await sb.from("ged_index").upsert({fichier_id:f.id,...maj,maj_le:new Date().toISOString()},{onConflict:"fichier_id"});if(r2.error)throw new Error(r2.error.message)}
+  const r2=await sb.from("ged_index").upsert({fichier_id:f.id,...maj,par:P.id||null,maj_le:new Date().toISOString()},{onConflict:"fichier_id"});if(r2.error)throw new Error(r2.error.message)}
+/* ===== 5.35 : lecture fiable et reprise automatique (ordinateur seulement) =====
+   Pannes du 26/11 et du 07/12/2026 : une page bloquée, une page fermée ou un ordinateur en veille arrêtait tout, et rien ne relançait.
+   - une page qui dépasse 2 min 30 (ou qui fait échouer la lecture) est sautée et notée, la suite continue ;
+   - une page qui a fait planter l'onglet deux fois est sautée au troisième essai (repère gardé sur l'ordinateur) ;
+   - la lecture reprend seule, en arrière-plan, quand un administrateur ou un archiviste ouvre l'application sur ordinateur ;
+   - pause automatique pendant un dépôt, un téléchargement ou la consultation d'un document ; jamais sur téléphone ;
+   - un seul lecteur à la fois : un seul onglet par ordinateur, et un document lu par un autre ordinateur n'est pas repris. */
+const IXA={tmax:150000,minuteur:null,coupe:false,rt:null,cle:"nita_ix_page",bail:10*60000};
+const ixDort=ms=>new Promise(z=>setTimeout(z,ms));
+const ixOccupe=()=>{if(window.__envoi||gDlEnCours)return true;const d=document.getElementById("dlg");return !!(d&&d.open&&d.querySelector("#gpvw,#g_ld,.gwrap,iframe"))};
+function ocrStop(){const o=_ocr;_ocr=null;if(o)o.then(w=>w.terminate()).catch(()=>{})}
+function ixDelai(pr,annuler){let t;return Promise.race([pr,new Promise((_,ko)=>{t=setTimeout(()=>{try{annuler()}catch(e){}ko(Object.assign(new Error("page trop longue à lire (plus de 2 min 30)"),{delai:true}))},IXA.tmax)})]).finally(()=>clearTimeout(t))}
+const ixRepere=v=>{try{if(v)localStorage.setItem(IXA.cle,JSON.stringify(v));else localStorage.removeItem(IXA.cle)}catch(e){}};
+const ixRepereLu=()=>{try{return JSON.parse(localStorage.getItem(IXA.cle)||"null")}catch(e){return null}};
+async function ixPause(say){let n=0;while(ixOccupe()&&!IX.stop){if(!n++)say("en pause pendant le dépôt ou la consultation");await ixDort(3000)}}
 async function ixOcrImage(src){const w=await ocrGet();const {data}=await w.recognize(src);return data&&data.text||""}
+/* une page : texte du PDF, sinon rendu de l'image puis lecture du scan */
+async function ixPage(doc,p){let meth="texte";
+  const pg=await doc.getPage(p);let t="";
+  try{try{const tc=await pg.getTextContent();t=tc.items.map(i=>(i.str||"")+(i.hasEOL?"\n":" ")).join("")}catch(e){}
+    if(t.replace(/\s/g,"").length<25){                    // page scannée : rendu de l'image puis lecture
+      const v0=pg.getViewport({scale:1}),sc=Math.min(3,Math.max(1,2200/Math.max(v0.width,v0.height))),v=pg.getViewport({scale:sc}),c=document.createElement("canvas");
+      c.width=Math.floor(v.width);c.height=Math.floor(v.height);
+      try{IXA.rt=pg.render({canvasContext:c.getContext("2d",{alpha:false}),viewport:v});await IXA.rt.promise;IXA.rt=null;t=await ixOcrImage(c)}finally{IXA.rt=null;c.width=c.height=0}
+      meth="ocr"}}
+  finally{try{pg.cleanup()}catch(e){}}
+  return {t:ixPropre(t),meth}}
 /* un fichier : texte de chaque page ; reprise à la dernière page enregistrée */
 async function ixFichier(f,deja){
   const k=gkind(f),say=t=>{IX.msg=f.nom+" — "+t;ixPaint()};
@@ -224,27 +240,34 @@ async function ixFichier(f,deja){
     if(f.stockage==="r2"){const d=await gR2("lien",{chemin:f.chemin,lecture:true,usage:"index"});doc=await gRangeDoc(L,f,d.url,null,"index",d.entetes)}
     else doc=await L.getDocument({data:new Uint8Array(await (await gblob(f,null,null,"index")).arrayBuffer()),worker:gPdfWk(L),isEvalSupported:false,enableXfa:false,standardFontDataUrl:PJ+"standard_fonts/",cMapUrl:PJ+"cmaps/",cMapPacked:true,wasmUrl:PJ+"wasm/",iccUrl:PJ+"iccs/"}).promise;
     try{const N=doc.numPages;let meth=(deja&&deja.methode)||"texte",lot=[],plein=!!(deja&&deja.etat==="en_cours"&&deja.pages_faites>0);
-      await ixSave(f,[],{pages_total:N,pages_faites:(deja&&deja.pages_faites)||0,etat:"en_cours",methode:meth});
-      for(let p=((deja&&deja.pages_faites)||0)+1;p<=N;p++){
-        if(IX.stop)break;say(`page ${p} / ${N}`+(meth==="ocr"?" (lecture du scan)":""));
-        const pg=await doc.getPage(p);let t="";
-        try{const tc=await pg.getTextContent();t=tc.items.map(i=>(i.str||"")+(i.hasEOL?"\n":" ")).join("")}catch(e){}
-        if(t.replace(/\s/g,"").length<25){                  // page scannée : rendu de l'image puis lecture
-          const v0=pg.getViewport({scale:1}),sc=Math.min(3,Math.max(1,2200/Math.max(v0.width,v0.height))),v=pg.getViewport({scale:sc}),c=document.createElement("canvas");
-          c.width=Math.floor(v.width);c.height=Math.floor(v.height);await pg.render({canvasContext:c.getContext("2d",{alpha:false}),viewport:v}).promise;
-          t=await ixOcrImage(c);c.width=c.height=0;meth="ocr"}
-        pg.cleanup();t=ixPropre(t);if(t){lot.push({fichier_id:f.id,page:p,texte:t});plein=true}
-        if(lot.length>=5||p===N){await ixSave(f,lot,{pages_faites:p,methode:meth});lot=[]}
+      const saut=String((deja&&deja.etat==="en_cours"&&deja.erreur)||"").replace(/^\D+/,"").split(/\D+/).filter(Boolean).map(Number);
+      const note=()=>saut.length?"Page(s) illisible(s) sautée(s) : "+saut.slice(0,40).join(", ")+(saut.length>40?"…":""):null;
+      const depart=(deja&&deja.etat==="en_cours"&&deja.pages_faites)||0;
+      await ixSave(f,[],{pages_total:N,pages_faites:depart,etat:"en_cours",methode:meth,erreur:note()});
+      for(let p=depart+1;p<=N;p++){
+        await ixPause(say);if(IX.stop)break;
+        say(`page ${p} / ${N}`+(meth==="ocr"?" (lecture du scan)":""));
+        const rep=ixRepereLu(),essai=rep&&rep.f===f.id&&rep.p===p?rep.n+1:1;
+        let t="";
+        if(essai>=3){saut.push(p);ixRepere(null)}            // l'onglet s'est fermé deux fois sur cette page : on la saute
+        else{ixRepere({f:f.id,p,n:essai});
+          try{const r=await ixDelai(ixPage(doc,p),()=>{if(IXA.rt)IXA.rt.cancel();ocrStop()});t=r.t;if(r.meth==="ocr")meth="ocr"}
+          catch(e){if(!IX.stop)saut.push(p);if(e&&e.delai)ocrStop()}
+          ixRepere(null)}
+        if(IX.stop&&!t){break}
+        if(t){lot.push({fichier_id:f.id,page:p,texte:t});plein=true}
+        if(lot.length>=5||p===N||meth==="ocr"||saut.includes(p)){await ixSave(f,lot,{pages_faites:p,methode:meth,erreur:note()});lot=[]}
         else if(p%5===0)await ixSave(f,[],{pages_faites:p,methode:meth});
-        await new Promise(z=>setTimeout(z,0));
+        await ixDort(0);
       }
-      if(!IX.stop)await ixSave(f,[],{pages_total:N,pages_faites:N,etat:plein?"fini":"vide",methode:meth});
+      if(lot.length)await ixSave(f,lot,{methode:meth});
+      if(!IX.stop)await ixSave(f,[],{pages_total:N,pages_faites:N,etat:plein?"fini":"vide",methode:meth,erreur:note()});
     }finally{try{doc.destroy()}catch(e){}}
     return;
   }
   say("lecture du contenu");
   let pages=[],meth="texte";
-  if(k==="IMG"){pages=[await ixOcrImage(await createImageBitmap(await gblob(f,null,null,"index")))];meth="ocr"}
+  if(k==="IMG"){await ixPause(say);pages=[await ixDelai((async()=>ixOcrImage(await createImageBitmap(await gblob(f,null,null,"index"))))(),ocrStop)];meth="ocr"}
   else{const b=await gblob(f,null,null,"index"),buf=await b.arrayBuffer(),e=gext(f.nom);
     if(e==="docx"){const z=await gUnzip(buf,n=>n==="word/document.xml");pages=ixPages(ixXml(z["word/document.xml"]))}
     else if(e==="pptx"){const z=await gUnzip(buf,n=>/^ppt\/slides\/slide\d+\.xml$/.test(n));pages=Object.keys(z).sort((a,b)=>parseInt(a.replace(/\D/g,""))-parseInt(b.replace(/\D/g,""))).map(n=>ixXml(z[n]))}
@@ -252,28 +275,45 @@ async function ixFichier(f,deja){
     else if(["txt","csv","md","json","xml","html","htm"].includes(e)){pages=ixPages(new TextDecoder().decode(buf).replace(/<[^>]+>/g," "))}
   }
   const rows=pages.map((t,i)=>({fichier_id:f.id,page:i+1,texte:ixPropre(t)})).filter(r=>r.texte);
-  await ixSave(f,rows,{pages_total:pages.length,pages_faites:pages.length,etat:rows.length?"fini":"vide",methode:meth});
+  await ixSave(f,rows,{pages_total:pages.length,pages_faites:pages.length,etat:rows.length?"fini":"vide",methode:meth,erreur:null});
 }
 /* file d'attente : tous les documents visibles non encore indexés, les plus petits d'abord */
 async function ixLancer(auto){
   if(IX.run||!gsb())return;IX.run=true;IX.stop=false;IX.err=0;IX.msg="Recherche des documents à indexer…";ixPaint();
   try{const sb=gsb();
     const fs=await gAll("ged_fichiers","id,service_id,nom,mime,taille,chemin,stockage,courant,statut",q=>q.eq("courant",true).neq("statut","corbeille"));
-    const ix=await gAll("ged_index","fichier_id,etat,pages_faites,pages_total,methode",q=>q);const m=new Map(ix.map(x=>[x.fichier_id,x]));
+    const ix=await gAll("ged_index","fichier_id,etat,pages_faites,pages_total,methode,erreur,par,maj_le",q=>q);const m=new Map(ix.map(x=>[x.fichier_id,x]));
     const todo=fs.filter(f=>{const x=m.get(f.id);return (!x||x.etat==="en_cours"||(!auto&&x.etat==="erreur"))&&["PDF","IMG","DOC","XLS","PPT","TXT"].includes(gkind(f))&&["admin","archiviste","responsable","contributeur","deposant"].includes(gniv(f.service_id))})
       .sort((a,b)=>(+a.taille||0)-(+b.taille||0));
+    let faits=0;
     for(let i=0;i<todo.length&&!IX.stop;i++){const f=todo[i];IX.msg=`${i+1} / ${todo.length} · ${f.nom}`;ixPaint();
-      try{await ixFichier(f,m.get(f.id))}catch(e){IX.err++;try{await ixSave(f,[],{etat:"erreur",erreur:String(e.message||e).slice(0,300)})}catch(x){}}}
+      // état relu juste avant : un autre ordinateur a pu le finir ou être en train de le lire
+      let x=m.get(f.id);try{const r=await sb.from("ged_index").select("fichier_id,etat,pages_faites,pages_total,methode,erreur,par,maj_le").eq("fichier_id",f.id).maybeSingle();if(!r.error)x=r.data||null}catch(e){}
+      if(x&&(x.etat==="fini"||x.etat==="vide"))continue;
+      if(x&&x.etat==="en_cours"&&x.par&&x.par!==P.id&&Date.now()-Date.parse(x.maj_le||0)<IXA.bail)continue;
+      try{await ixFichier(f,x);faits++}catch(e){IX.err++;try{await ixSave(f,[],{etat:"erreur",erreur:String(e.message||e).slice(0,300)})}catch(z){}}}
     IX.msg=IX.stop?"Indexation mise en pause : elle reprendra où elle s’est arrêtée.":todo.length?"Indexation terminée"+(IX.err?" ("+IX.err+" document(s) en erreur)":"")+".":"Tous les documents sont déjà indexés.";
   }catch(e){IX.msg="Indexation impossible : "+(e.message||e)}
-  IX.run=false;await ixEtat(true);ixPaint()}
+  IX.run=false;ocrStop();await ixEtat(true);ixPaint()}
+/* un seul onglet lit à la fois sur cet ordinateur (les autres onglets attendent) */
+function ixVerrou(fn){try{if(navigator.locks&&navigator.locks.request)return navigator.locks.request("nita-ged-lecture",{ifAvailable:true},l=>l?fn():null)}catch(e){}return fn()}
+const ixTactile=()=>{try{return matchMedia("(pointer: coarse)").matches&&!matchMedia("(any-pointer: fine)").matches}catch(e){return false}};
+const ixAutoOK=()=>!!(window.PLATFORM_SB&&gsb()&&P.id&&(P.admin||P.arch)&&!gTel()&&!ixTactile()&&!IXA.coupe&&!(navigator.connection&&navigator.connection.saveData));
+function ixAuto(delai){if(IXA.minuteur)return;if(!ixAutoOK()){if(!P.id&&!gTel()&&!IXA.coupe&&(IXA.essais=(IXA.essais||0)+1)<20)setTimeout(()=>ixAuto(delai),30000);return}
+  IXA.minuteur=setTimeout(()=>{IXA.minuteur=null;(window.requestIdleCallback||setTimeout)(()=>ixAutoGo().catch(()=>{}),{timeout:15000})},delai)}
+async function ixAutoGo(){
+  if(IX.run||!ixAutoOK())return;
+  if(ixOccupe())return ixAuto(60000);                    // attendre la fin du dépôt ou de la consultation
+  const e=await ixEtat(true);
+  if(e&&(+e.fichiers)-(+e.finis)-(+e.erreurs)>0)await ixVerrou(()=>ixLancer(true));
+  ixAuto(15*60000)}                                       // nouveaux dépôts : nouvel essai dans 15 minutes
 function ixHTML(){
   if(!P.admin&&!P.arch)return "";
   const e=IX.etat;if(!e&&!IX.t)ixEtat().then(()=>ixPaint());
   return `<div class="gquota" id="gix"><div class="mu">Recherche dans le contenu</div>${e?`<b>${(+e.finis).toLocaleString("fr-FR")} / ${(+e.fichiers).toLocaleString("fr-FR")}</b> <span class="mu">document(s) indexé(s) · ${(+e.pages).toLocaleString("fr-FR")} page(s)</span>`:'<span class="mu">…</span>'}
   ${IX.msg?`<div class="mu" style="font-size:12px;margin-top:4px">${esc(IX.msg)}</div>`:""}
   <div class="acts" style="margin-top:6px">${IX.run?'<button class="sm" data-g="ixstop">Mettre en pause</button>':'<button class="sm" data-g="ixgo">Indexer les documents</button>'}</div>
-  <div class="mu" style="font-size:11px;margin-top:4px">Sur ordinateur, gardez la page ouverte : les scans sont lus page par page (quelques secondes par page) et l’indexation reprend où elle s’est arrêtée.</div></div>`}
+  <div class="mu" style="font-size:11px;margin-top:4px">Sur ordinateur, la lecture reprend seule en arrière-plan quand l’application est ouverte, là où elle s’était arrêtée. Elle se met en pause pendant un dépôt ou une consultation ; une page illisible est sautée au bout de 2 min 30 et notée.</div></div>`}
 function ixPaint(){const e=$("#gix");if(e)e.outerHTML=ixHTML()}
 /* recherche : résultats regroupés par document, meilleure page en premier */
 const CT={q:"",L:null,err:"",t:0};
@@ -286,11 +326,6 @@ async function gedContenu(){
     CT.q=qv;CT.L=L;CT.err=""}catch(e){CT.q=qv;CT.L=[];CT.err=e.message||String(e)}
   const e=$("#gcont");if(e)e.innerHTML=gContHTML();
 }
-function gHl(s,q){let h=esc(s).replace(/\[\[/g,"<mark>").replace(/\]\]/g,"</mark>");
-  const ws=norm(q).split(" ").filter(w=>w.length>=3);if(!ws.length)return h;
-  const dia=w=>w.replace(/[aàâä]/g,"[aàâä]").replace(/[eéèêë]/g,"[eéèêë]").replace(/[iîï]/g,"[iîï]").replace(/[oôö]/g,"[oôö]").replace(/[uùûü]/g,"[uùûü]").replace(/c/g,"[cç]");
-  try{const re=new RegExp("(?<![\\p{L}])("+ws.map(w=>dia(w.replace(/[.*+?^${}()|[\]\\]/g,""))).join("|")+")","giu");h=h.replace(/(<[^>]+>)|([^<]+)/g,(m,tag,txt)=>tag?tag:txt.split(/(&[#a-z0-9]+;)/i).map((p,i)=>i%2?p:p.replace(re,"<mark>$1</mark>")).join(""))}catch(e){}   /* 4.96 : les entités (&amp; …) ne sont plus coupées */
-  return h}
 function gContHTML(){
   if(!CT.L||CT.q!==G.q.trim())return "";
   if(CT.err)return `<p class="mu">Recherche dans le contenu impossible : ${esc(CT.err)}</p>`;
@@ -342,7 +377,7 @@ async function sySync(geste){
     if(verses||maj){try{await gedSrvLoad(srv);gUse()}catch(e){}}
     cfg.derniere=new Date().toISOString();cfg.verses=(cfg.verses||0)+verses+maj;await sySet("dossiers",k,cfg);
     SY.msg=(verses||maj||refus)?`Synchronisé : ${verses} nouveau(x) document(s), ${maj} mise(s) à jour`+(refus?`, ${refus} refusé(s) (format ou sécurité)`:"")+".":"Synchronisé : aucun changement.";
-    if(verses||maj){await gAfter();if(typeof ixLancer==="function")setTimeout(()=>ixLancer(true),1500)}
+    if(verses||maj){await gAfter();if(!IXA.coupe)setTimeout(()=>ixVerrou(()=>ixLancer(true)),1500)}
   }catch(e){SY.msg="Synchronisation impossible : "+(e.message||e)}
   SY.run=false;syPaint()}
 function syHTML(){
@@ -530,8 +565,6 @@ function gedRepPdf(){
     note:"Rapport établi à partir du journal de la GED, tenu par le serveur et non modifiable. Les consultations et téléchargements sont enregistrés par le serveur au moment où il délivre le document.",sign:["Établi par","Chef du Service Archivage"]});
   pdfDialog("Rapport de la GED","GED_rapport_"+C.per.ref+".pdf",blob,"GED – rapport "+C.per.label,"Rapport d’activité de la GED : "+C.per.label+".");
 }
-/* ---- dialogues ---- */
-function gDlg(html,wide){const L=$("#dlg");L.classList.toggle("wide",!!wide);L.innerHTML=html;if(!L.open)L.showModal()}
 /* ---- Protection de l'affichage des documents de la GED ----
    Une page web ne peut pas interdire la capture d'écran au système (iPhone, Android, Windows, Mac) : l'application
    1) imprime en filigrane le nom, l'e-mail, la date et l'heure du lecteur sur le document affiché (toute capture désigne son auteur) ;
@@ -1035,26 +1068,13 @@ function gOffer(blob,fn,titre){
   if(!gTel())return gSave(blob,fn);
   G.pend={blob,fn};gDlg(`<h2>${esc(titre)}</h2><p>Le fichier est prêt : <b>${esc(fn)}</b> (${gsz(blob.size)}).</p><div class="acts"><button class="pri" data-g="save-go">Enregistrer ou partager</button><button data-a="close">Fermer</button></div><p class="mu" style="font-size:12px">Un menu s’ouvre : choisissez « Enregistrer dans Fichiers », ou une application (WhatsApp, e-mail…).</p>`);
 }
-/* ---- Lecteur PDF intégré (téléphones et tablettes) : pdf.js vérifié par empreinte, rendu page par page ----
-   4.79 : pdf.js 4.10.38 (version « legacy », compatible avec les anciens téléphones) ; faille CVE-2024-4367 corrigée à la source.
-   4.97 : pdf.js 6.5.438 (dernière version, toujours « legacy ») ; décodeurs d'images JPEG 2000 / JBIG2 et profils de couleur
-   chargés depuis le même dossier vérifié (wasmUrl, iccUrl). */
-const PJ="https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/",PJS="sha384-8Nzt4NtLKsO5Ksqwrdc+JzLh0297H8590bi0lcBPKcMRxReio/DNZsRsiBMZydqe",PJW="sha384-h2OX4gf3I6e1sZFfB/7wpAKzqaygzUba1e7GWT5x1gZqWrNDRIrSERQHlEFPSfu+";let _pj=null;
 const gMob=()=>matchMedia("(pointer:coarse)").matches||/iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
-/* 5.08 : un seul moteur de lecture PDF (« worker ») pour toute la session, préparé dès l'affichage de la GED :
-   les ouvertures suivantes n'ont plus à relire les 1,3 Mo du moteur. Il n'est pas détruit à la fermeture d'un document. */
-let _pw=null;function gPdfWk(L){try{if(!_pw||_pw.destroyed)_pw=new L.PDFWorker({name:"nita-pdf"})}catch(e){_pw=null}return _pw||undefined}
 const gEco=()=>{const c=navigator.connection||{};return !!c.saveData||/(^|-)2g/.test(c.effectiveType||"")};
 let _pwPre=0;function gPdfPrechauffe(){if(_pwPre++||gEco())return;const go=()=>gPdfLib().then(L=>{const w=gPdfWk(L);return w&&w.promise}).catch(()=>{_pwPre=0});(window.requestIdleCallback||(f=>setTimeout(f,1200)))(go,{timeout:4000})}
-function gPdfLib(){
-  return _pj=_pj||new Promise((ok,ko)=>{if(window.pdfjsLib)return ok(window.pdfjsLib);const s=document.createElement("script");s.type="module";s.src=PJ+"legacy/build/pdf.min.mjs";s.integrity=PJS;s.crossOrigin="anonymous";s.referrerPolicy="no-referrer";s.onload=()=>window.pdfjsLib?ok(window.pdfjsLib):ko(new Error("lecteur PDF indisponible"));s.onerror=()=>ko(new Error("lecteur PDF indisponible : vérifiez la connexion"));document.head.appendChild(s)})
-  .then(async L=>{if(!L.GlobalWorkerOptions.workerSrc){const r=await fetch(PJ+"legacy/build/pdf.worker.min.mjs",{integrity:PJW,mode:"cors",credentials:"omit",referrerPolicy:"no-referrer"});if(!r.ok)throw new Error("lecteur PDF indisponible");L.GlobalWorkerOptions.workerSrc=URL.createObjectURL(new Blob([await r.text()],{type:"text/javascript"}))}return L})
-  .catch(e=>{_pj=null;throw e});
-}
 /* Lecture page par page : seuls les morceaux nécessaires à la page affichée sont téléchargés (Range HTTP).
    La première page s'affiche sans attendre le fichier entier, même pour plusieurs centaines de Mo. */
 async function gRangeDoc(L,f,url,onp,usage,h,ctl){h=h||{};
-  const T=+f.taille,C=65536,NC=Math.ceil(T/C),M=new Map(),TK=new Map();let lu=0,neuf=false,act=0;const Q=[];
+  const T=+f.taille,C=65536,NC=Math.ceil(T/C),M=new Map(),TK=new Map();let lu=0,neuf=0,act=0;   /* 5.35 : lien renouvelé à chaque expiration (lectures longues de la recherche), au plus une fois par minute */const Q=[];
   // un seul téléchargement à la fois par morceau, 6 lectures simultanées au plus.
   // 5.06 : priorités. Les morceaux demandés par le lecteur (page affichée) passent avant l'anticipation et le remplissage
   // en arrière-plan, qui n'occupent jamais plus de 4 lectures : une place reste libre pour la page demandée.
@@ -1064,7 +1084,7 @@ async function gRangeDoc(L,f,url,onp,usage,h,ctl){h=h||{};
   const fetchR=async(a,b,tk)=>{await slot(tk||{hi:true});try{if(mort)throw new Error("fermé");for(let i=0;;i++){try{const r=await fetch(url,{headers:Object.assign({Range:`bytes=${a}-${b-1}`},h),cache:"no-store"});
       if(r.status===206)return new Uint8Array(await r.arrayBuffer());
       if(r.status===200)return new Uint8Array(await r.arrayBuffer()).subarray(a,b);
-      if((r.status===403||r.status===400)&&!neuf){neuf=true;gLienOubli(f.chemin);const d=await gR2("lien",{chemin:f.chemin,lecture:true,usage:usage||"consultation"});url=d.url;h=d.entetes||{};continue}
+      if((r.status===403||r.status===400)&&Date.now()-neuf>60000){neuf=Date.now();gLienOubli(f.chemin);const d=await gR2("lien",{chemin:f.chemin,lecture:true,usage:usage||"consultation"});url=d.url;h=d.entetes||{};continue}
       throw new Error("lecture refusée ("+r.status+")")}catch(e){if(i>=3)throw e;await new Promise(z=>setTimeout(z,600*(i+1)))}}}finally{libre()}};
   const tr=new L.PDFDataRangeTransport(T,null);
   // morceaux c0..c1-1 lus en une requête et transmis au lecteur
@@ -1141,10 +1161,7 @@ async function gPdfView(el,src){
 }
 /* squelette de la visionneuse affiché tout de suite (avant même le lien du fichier) */
 function gPdfAttente(){return `<div class="gpvb"><span class="mu" id="gpv_nb"></span><span class="mu" id="gpv_net" style="font-size:12px;margin-left:6px" role="status" aria-live="polite">Ouverture…</span><span style="flex:1"></span><button class="sm" type="button" id="gpv_nav" hidden>Lecteur du navigateur</button><button class="sm" type="button" data-z="-" aria-label="Réduire" hidden>−</button><button class="sm" type="button" data-z="+" aria-label="Agrandir" hidden>+</button></div><progress id="gpv_p" max="100" value="0" style="width:100%;margin:0 0 6px"></progress><div class="gpv" tabindex="0"><div class="mu" style="padding:14px">Les premières pages s’affichent dès qu’elles arrivent…</div></div>`}
-/* ---- Copie de conservation PDF/A-2b (ISO 19005-2) : rendu fidèle de chaque page, profil sRGB, métadonnées XMP ---- */
-const PLU="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js",PLSRI="sha384-weMABwrltA6jWR8DDe9Jp5blk+tZQh7ugpCsF3JwSA53WZM9/14PjS5LAJNHNjAI";let _pl=null;
 const GICC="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";
-function gPdfLibW(){return _pl=_pl||new Promise((ok,ko)=>{if(window.PDFLib)return ok(window.PDFLib);const s=document.createElement("script");s.src=PLU;s.integrity=PLSRI;s.crossOrigin="anonymous";s.referrerPolicy="no-referrer";s.onload=()=>window.PDFLib?ok(window.PDFLib):ko(new Error("module PDF/A indisponible"));s.onerror=()=>{_pl=null;ko(new Error("module PDF/A indisponible : vérifiez la connexion"))};document.head.appendChild(s)})}
 const gxA=t=>String(t||"").replace(/[<>&"']/g,c=>({"<":"&lt;",">":"&gt;","&":"&amp;",'"':"&quot;","'":"&apos;"}[c]));
 const gcv2jpg=c=>new Promise((ok,ko)=>c.toBlob(b=>b?b.arrayBuffer().then(x=>ok(new Uint8Array(x))):ko(new Error("rendu impossible")),"image/jpeg",.88));
 async function gPdfABuild(f,prog){
@@ -1296,7 +1313,7 @@ async function gedAct(g,id){
     document.querySelectorAll("#dlg input,#dlg select").forEach(x=>x.disabled=true);
     let r;try{r=await gedUpload(files,{description:($("#g_desc")||{}).value||"",annee:an,cat:($("#g_cat")||{}).value||"",confidentiel:!!($("#g_conf")&&$("#g_conf").checked)},g==="ver-go"?f:null,{reprise:g==="depot-go"})}
     finally{G.drop=null;G.ana=null}
-    await gAfter();if(r.ok&&!gTel())setTimeout(()=>ixLancer(true),1500);const plus=(r.deja?" · "+r.deja+" déjà déposé(s), non renvoyé(s)":"")+(r.nd?" · "+r.nd+" dossier(s) créé(s)":"")+(r.skip?" · "+r.skip+" fichier(s) système ignoré(s)":"")+(r.anc?" · "+r.anc+" fichier(s) en ancien format Office : n’activez jamais les macros à l’ouverture":"");
+    await gAfter();if(r.ok&&!gTel()&&!IXA.coupe)setTimeout(()=>ixVerrou(()=>ixLancer(true)),1500);const plus=(r.deja?" · "+r.deja+" déjà déposé(s), non renvoyé(s)":"")+(r.nd?" · "+r.nd+" dossier(s) créé(s)":"")+(r.skip?" · "+r.skip+" fichier(s) système ignoré(s)":"")+(r.anc?" · "+r.anc+" fichier(s) en ancien format Office : n’activez jamais les macros à l’ouverture":"");
     const arr=r.arret?`<p class="mu"><b>Dépôt interrompu : ${r.arret} fichier(s) non envoyé(s).</b> Pour reprendre, déposez à nouveau le même dossier au même endroit : les fichiers déjà déposés ne seront pas renvoyés.</p>`:"";
     if(r.errs.length||r.arret)gDlg(`<h2>${r.arret?"Dépôt interrompu":"Dépôt terminé"}</h2><p><b>${r.ok}</b> document(s) déposé(s), <b>${r.errs.length}</b> refusé(s)${esc(plus)}.</p>${arr}${r.errs.slice(0,200).map(x=>`<div class="mu">• ${esc(x)}</div>`).join("")}${r.errs.length>200?`<div class="mu">… et ${r.errs.length-200} autre(s)</div>`:""}<div class="acts"><button class="pri" data-a="close">Fermer</button></div>`);
     else{gClose();toast(r.ok+" document(s) déposé(s)"+plus+".")}
@@ -1304,11 +1321,11 @@ async function gedAct(g,id){
   }
   if(g==="depot-stop"){G.stop=true;const b=$("[data-g='depot-stop']");if(b){b.disabled=true;b.textContent="Arrêt après les fichiers en cours…"}return}
   if(g==="save-go"){if(G.pend)await gSave(G.pend.blob,G.pend.fn);return}
-  if(g==="ixgo"){ixLancer(false);return}
+  if(g==="ixgo"){IXA.coupe=false;ixVerrou(()=>ixLancer(false));return}
   if(g==="sydir"){syChoisir();return}
   if(g==="sygo"||g==="syok"){sySync(true);return}
   if(g==="sydel"){syRetirer();return}
-  if(g==="ixstop"){IX.stop=true;IX.msg="Mise en pause après la page en cours…";ixPaint();return}
+  if(g==="ixstop"){IX.stop=true;IXA.coupe=true;IX.msg="Mise en pause après la page en cours…";ixPaint();return}
   if(g==="au"){G.au=id;const y=window.scrollY;render();return window.scrollTo(0,y)}
   if(g==="acc-clear"){if(!await ask("Retirer tous les accès de cet utilisateur à la GED ?","Retirer"))return;await gq(sb.from("ged_acces").delete().eq("user_id",id));await gq(sb.from("ged_acces_dir").delete().eq("user_id",id));G.acc=G.acc.filter(a=>a.user_id!==id);G.accd=G.accd.filter(a=>a.user_id!==id);toast("Accès retirés.");return render()}
   if(g==="acc-pdf")return gedAccPdf();
@@ -1358,79 +1375,6 @@ document.addEventListener("toggle",e=>{const t=e.target;if(t&&t.dataset&&t.datas
   if(e.dataTransfer.files.length){gedDepotDlg(null);try{$("#g_files").files=e.dataTransfer.files;gAnalyseMaj()}catch(x){}}}));
 document.addEventListener("change",e=>{const t=e.target;if(t.id==="g_files"&&$("#g_res")){G.drop=null;if(t.webkitdirectory&&$("#g_prog")){const fs=[...t.files],nd=new Set(fs.map(x=>(x.webkitRelativePath||"").split("/").slice(0,-1).join("/")).filter(Boolean)).size;$("#g_prog").textContent=fs.length?fs.length+" fichier(s) dans "+nd+" dossier(s).":"Ce dossier ne contient aucun fichier."}gAnalyseMaj()}});
 if(window.PLATFORM_SB){const n=document.getElementById("nged");if(n)n.style.display="";setTimeout(()=>{if(P.id)gedNews()},4000)}
-
-document.addEventListener("click",async e=>{
-  const b=e.target.closest("[data-a]");if(!b)return;
-  const a=b.dataset.a,v=b.dataset.v;
-  if(a==="tab"){const ch=tab!==v;tab=v;renderNow();if(ch){window.scrollTo(0,0);if(!matchMedia("(prefers-reduced-motion: reduce)").matches){const ap=$("#app");ap.classList.remove("fade");void ap.offsetWidth;ap.classList.add("fade")}}}
-  else if(a==="more")listMore()
-  else if(a==="cmdk"){if(window.cmdOpen)cmdOpen()}
-  else if(a==="ivue"){IVUE=v==="cartes"?"cartes":"tab";try{localStorage.setItem("arch_ivue",IVUE)}catch(e){}lim=LIM0;render()}
-  else if(a==="freset"){Object.assign(f,{q:"",dir:"",an:"",typ:"",st:""});if("srv" in f)f.srv="";lim=LIM0;render()}
-  else if(a==="cpcote"){try{navigator.clipboard.writeText(v).then(()=>toast("Cote copiée : "+v),()=>toast("Copie impossible"))}catch(e){toast("Copie impossible")}}
-  else if(a==="ffil"){const d=docs.find(x=>x.id===b.dataset.d);if(d){const k=b.dataset.k;Object.assign(f,{q:"",dir:d.direction,an:k==="an"?String(d.annee):"",typ:"",st:""});f.srv=k==="dir"?"":d.service;lim=LIM0;$("#dlg").close();if(tab==="inv")render();else{const nb=document.querySelector('nav button[data-v="inv"]');if(nb)nb.click()}}}
-  else if(a==="new")openDoc();
-  else if(a==="cxexp")cxExp();
-  else if(a==="edit")openDoc(v);
-  else if(a==="lend")openLend(v);
-  else if(a==="msfin")msFin(v);else if(a==="msok")msOk();else if(a==="demautre")demMoi(true);
-  else if(a==="close")$("#dlg").close();else if(a==="auq"){AU.q=(($("#au_q")||{}).value||"").trim();auLoad(true)}else if(a==="aurev")auRev(v);else if(a==="aurevok")auRevOk(v);else if(a==="pdfvoir"){if(BON)pdfVoir(BON.blob,BON.subject||BON.fn,BON.fn)}else if(a==="voirprint")voirPrint();else if(a==="voirshare")voirShare();
-  else if(a==="savedoc")saveDoc(v);
-  else if(a==="savelend")saveLend();else if(a==="bon")bonSortie(v);else if(a==="vpdf")versPdf(v);else if(a==="actrap")actRapport();else if(a==="ddet")demDetail(v);else if(a==="dpdf")demPdf(v);else if(a==="dcan")demCancel(v);else if(a==="canpret")cancelPret(v);else if(a==="undo")undoBack(v);else if(a==="undoent")undoEntree(v);else if(a==="psrep")psRapport();else if(a==="psgrp")psRegrouper();else if(a==="psnone"){PS.clear();document.querySelectorAll(".psel").forEach(c=>c.checked=false);psBar()}else if(a==="psall"){prets.filter(p=>p.statut==="en_cours"&&!p.grp).forEach(p=>PS.add(p.id));document.querySelectorAll(".psel").forEach(c=>c.checked=PS.has(c.value));psBar()}else if(a==="entree")openEntree(v);else if(a==="saveentree")saveEntree(v);else if(a==="bone"){if(ENT&&ENT.ref===v)bonEntree(v,ENT.list);else bonEntree(v)}else if(a==="pdfdl")pdfSave();else if(a==="pdfmail")pdfMail();else if(a==="enall"){document.querySelectorAll(".enc").forEach(c=>c.checked=true);enCount()}else if(a==="ennone"){document.querySelectorAll(".enc").forEach(c=>c.checked=false);enCount()}else if(a==="lsall"){(b.dataset.ids||"").split(",").filter(Boolean).forEach(i=>LS.add(i));lsList();lsCount()}else if(a==="lsnone"){LS.clear();lsList();lsCount()}
-  else if(a==="back")back(v).then(ok=>{if(ok)toastAct("Retour enregistré.","Annuler",()=>undoBack(v,1))});
-  else if(a==="imp")modOutils(()=>openImp());
-  else if(a==="doimp")modOutils(()=>doImp());
-  else if(a==="lot")modOutils(()=>loadLot(v));
-  else if(a==="ligadd")ligAdd(v);else if(a==="ligpaste")ligPaste(v);else if(a==="ligdel"){const r=b.closest(".lig"),k=r&&r.parentElement&&r.parentElement.id.slice(3);if(r)r.remove();if(k)ligCount(k)}else if(a==="nvers")openVers();else if(a==="savevers")saveVers();else if(a==="vdet")vdet(v);else if(a==="vacc")accVers(v);else if(a==="vprop")vpropOpen();else if(a==="vpsend")vpropSend();else if(a==="vpris")vprisOpen(v);else if(a==="vprisok")vprisOk(v);else if(a==="vrenv")vrenv(v);else if(a==="vpann")vpann(v);else if(a==="vsre"){VS.err="";VS.d=null;vsLoad();render()}else if(a==="cmpregl")cmpOpen();else if(a==="cmpsave")cmpSave(true);else if(a==="cmpclose")cmpSave(false);else if(a==="prepel")prepEl();else if(a==="pelgo")pelGo();else if(a==="pelall"||a==="pelnone")$("#dlg").querySelectorAll(".pelx").forEach(x=>{x.checked=a==="pelall"});else if(a==="rpdf")repPdf();else if(a==="vexp")expVers(v);else if(a==="bulkcat")openBulk();else if(a==="dobulk")doBulk();else if(a==="rgen"){if(rp.t==="audit")genAudit();else{rp.rep=RMAKE[rp.t]();render()}}else if(a==="rtype"){if(rp.t!==v){rp.t=v;rp.rep=null;renderNow()}}else if(a==="rexp")expRep();
-  else if(a==="nctl")openCtl();else if(a==="savectl")saveCtl();else if(a==="octl"){ctlId=v;ctlFilt="todo";render()}else if(a==="bctl"){ctlId=null;render()}else if(a==="cset")setCtl(v,b.dataset.k,b.dataset.s);else if(a==="cctl")closeCtl(v);else if(a==="xctl")expCtl(v);
-  else if(a==="fiche")openFiche(v);else if(a==="flend"){$("#dlg").close();openLend(v)}else if(a==="fedit"){$("#dlg").close();openDoc(v)}else if(a==="lab1"){const d=docs.find(x=>x.id===v);if(d)genLabels([d])}else if(a==="labs")openLabs();else if(a==="dolabs")genLabels(labSel());else if(a==="xpv")expPV(v);else if(a==="xall")expAll();else if(a==="rall")openRest();else if(a==="dorest")doRest();
-  else if(a==="invpdf")invPdf();else if(a==="backup")modOutils(()=>backupXls());else if(a==="exp")modOutils(()=>exportXls());else if(a==="bag")modOutils(()=>bagExport());else if(a==="saveagain"){const vals=Object.fromEntries(["direction","service","annee","mois","type","cat","empl","mots"].map(k=>[k,($("#f_"+k)||{}).value]));await saveDoc("");if(!$("#dlg").open){openDoc();for(const k in vals){const e=$("#f_"+k);if(e&&vals[k]!==undefined)e.value=vals[k]}toast("Enregistré. Saisissez l’entrée suivante.")}}
-  else if(a==="dup"){const d=docs.find(x=>x.id===v);if(d){openDoc();for(const k of["direction","service","annee","mois","type","cat","empl","mots"]){const e=$("#f_"+k);if(e&&d[k]!==undefined&&d[k]!==null)e.value=d[k]}toast("Entrée copiée : modifiez l’intitulé puis enregistrez.")}}
-  else if(a==="rexph")expRepHtml();else if(a==="odir")orgAddDir();else if(a==="osrv")orgAddSrv(v);else if(a==="pvgo"){tab="pret";pv="cours";renderNow();window.scrollTo(0,0)}else if(a==="oloclist")locPdf(v);else if(a==="mloc")openMoveLoc(v);else if(a==="mlocsave")moveLocSave(v);else if(a==="oloc")openCompLoc(v);else if(a==="olocren")locRename(v);
-  else if(a==="pvw"){pv=v||"";render()}else if(a==="pvprint")expRepHtml(repPrets());else if(a==="oren")orgRename(v,b.dataset.s);else if(a==="otr")orgTransfer(v,b.dataset.s);else if(a==="otrgo")orgTransferGo(v,b.dataset.s);else if(a==="osdel")orgDel("services",v);else if(a==="oddel")orgDel("directions",v);else if(a==="qdir")qDir();else if(a==="qsrv")qSrv();
-  else if(a==="cotes")assignCotes();else if(a==="comp")openComp();else if(a==="compdo")compDo();
-  else if(a==="cjpdf")cjPdf();else if(a==="dpadd")dpAdd();else if(a==="cview")copieView(v);else if(a==="copie")openCopie(v);else if(a==="csshare")csShare();else if(a==="csdl")csDl();else if(a==="cslien")csLien();else if(a==="cvdl")cvDl();else if(a==="cjx")cjExport();else if(a==="cjr")cjLoad(true);else if(a==="cdl")copieDl(v);else if(a==="creuse")copieReuseSet(v);else if(a==="csave")saveCopie();else if(a==="ccopy")copyMsg();
-  else if(a==="iask")iaAsk();else if(a==="istop"){if(iaCtl)iaCtl.abort()}else if(a==="iclr"){iaTurns=[];iaCur="";iaPaint()}else if(a==="isug")iaSuggest();else if(a==="iapply")iaApply();
-  else if(a==="fprint")ficheDoc(v);
-  else if(a==="found"){const d=docs.find(x=>x.id===v);if(d&&await ask("Marquer cette entrée comme retrouvée ou en bon état ?"))db.doc("docs/"+v).update({ctl:"",ctlLe:today()}).then(()=>{jr("Entrée marquée retrouvée",d.intitule+" ("+(d.cote||"sans cote")+")");$("#dlg").close()}).catch(fail)}
-  else if(a==="rcnew")rcNew();else if(a==="rcvdem"){$("#dlg").close();openDem();setTimeout(()=>{const q=$("#f_dq");if(q)q.focus()},60)}else if(a==="rcdepuis"){const q=(v||(($("#f_dq")||{}).value)||"").trim(),o=(($("#f_objet")||{}).value||"").trim();if($("#dlg").open)$("#dlg").close();rcNew();setTimeout(()=>{const t=$("#rc_t");if(t&&q){t.value=q;t.dispatchEvent(new Event("input"))}const m=$("#rc_m");if(m&&o)m.value=o.slice(0,300)},80)}else if(a==="rcpub")rcPub();else if(a==="rcopen")rcOpen(v);else if(a==="rclist")rcListe();else if(a==="rcrep")rcRep();else if(a==="rcclos")rcClos(v,b.dataset.k);else if(a==="rcaussi")rcAussi(v);
-  else if(a==="rcged")rcGed(v,1);else if(a==="rcdl")rcDl(v);else if(a==="rcacc")rcAcc(b.dataset.k,v);else if(a==="accok")accTraiter(v,true);else if(a==="accko")accTraiter(v,false);else if(a==="accret")accRetirer(v);else if(a==="acfil"){AC.fil=v;const o=$("#acbox");if(o)o.innerHTML=acCorps()}else if(a==="rcfiche")rcFiche(v,1);else if(a==="rcdem")rcDem(v);else if(a==="rcpick")rcPick(b.dataset.k,v,b.dataset.n);else if(a==="rclier")rcLier(v);else if(a==="rcunpick"){RC.pick=null;const o=$("#rc_pk");if(o)o.textContent="Aucun document joint."}else if(a==="rcfil"){RC.fil=v;const o=$("#rclist");if(o)o.innerHTML=rcListeCorps()}
-  else if(a==="sgopen")openSugg();else if(a==="sgadm")sgAdm();else if(a==="cours"||a==="crsf"||a==="crslu"||a==="crspdf"||a==="crssuivi")coursAct(a,v,b);else if(a==="sgsend")sgSend();else if(a==="sgset")sgSet(v,b.dataset.k);else if(a==="sgfil"){SG.fil=v;const o=$("#sgbox");if(o)o.innerHTML=sgCorps()}
-  else if(a==="aide")openAide();else if(a==="mainton")maintRegler(true);else if(a==="maintoff")maintRegler(false);else if(a==="install")instDirect();else if(a==="diag"){if(window.diagOpen)window.diagOpen()}else if(a==="tour"){if(window.tourOpen)window.tourOpen()}else if(a==="chk")chkList(v);else if(a==="yr"){Object.assign(f,{q:"",dir:"",an:String(v),typ:"",s:"",st:""});if("srv" in f)f.srv="";lim=LIM0;tab="inv";render();window.scrollTo(0,0)}
-  else if(a==="cltog")clToggle();else if(a==="cptdel")cptDel(v);else if(a==="insok")inscAccepter(v);else if(a==="pushon")pushOn(b);else if(a==="pushoff")pushOff(b);else if(a==="pushtest")pushTest(b);else if(a==="insno")inscRefuser(v);else if(a==="insgo")inscGo(v,b);else if(a==="insnogo")inscNoGo(v,b);else if(a==="sactrl")saCtrl();else if(a==="saveille")saVeille();else if(a==="sabull")saBull();else if(a==="sarest")saRest();else if(a==="cptgo")cptGo(v,b);else if(a==="pvverif")pvVerif();else if(a==="dem")openDem();else if(a==="ctlscan")ctlScan(v);else if(a==="ctlabs")ctlAbsents(v);else if(a==="rmsave")rmSave();else if(a==="rmapercu")rmApercu();else if(a==="prmore"){if(v==="o")PRO+=80;else PRL+=60;const l=$("#plst");if(l){const y=scrollY;l.innerHTML=pbody();scrollTo(0,y)}}else if(a==="demcopie")openDemCopie();else if(a==="savedemcopie")saveDemCopie();else if(a==="fdem"){const d=docs.find(x=>x.id===v);openDem("Prêt interne");if(d){DS.set(d.id,d.intitule+" ("+d.annee+")");dsSel();fillDocs()}}else if(a==="savedem")saveDem();else if(a==="dtr")treatDem(v);else if(a==="dcs")demCancelSortie(v);
-  else if(a==="dval"){const x=demandes.find(y=>y.id===v);if(!demCanVal(x))return toast("Cette demande relève d’un autre valideur : "+(DATT[demCirc(x||{})]||"responsable")+".");
-    if(demExcReq(x)){const m=((await askText("Validation exceptionnelle par le Service Archivage. Motif obligatoire (ex. responsable absent, demande d’un directeur) :"))||"").trim();if(!m)return;if(m.length<5)return toast("Motif trop court : 5 caractères au moins.");
-      db.doc("demandes/"+v).update({statut:"validee",motifException:m}).then(()=>jr("Demande validée par exception",(x&&x.docLabel)+" · motif : "+m)).catch(fail)}
-    else db.doc("demandes/"+v).update({statut:"validee"}).then(()=>jr("Demande validée",x&&x.docLabel)).catch(fail)}
-  else if(a==="dref"){if(!demCanVal(demandes.find(y=>y.id===v)))return toast("Cette demande relève d’un autre valideur.");const m=await askText("Motif du refus ?");if(m){const x=demandes.find(y=>y.id===v);db.doc("demandes/"+v).update({statut:"refusee",motifRefus:m}).then(()=>jr("Demande refusée",(x&&x.docLabel)+" · "+m)).catch(fail)}}
-  else if(a==="dxret")destRetirer(v);else if(a==="cxl")cancelList(v);else if(a==="apv")approve(v,b.dataset.k);else if(a==="sens")toggleSens(v);else if(a==="exec")openExec(v);else if(a==="doexec")doExec(v);
-  else if(a==="addm")addMember(v);
-  else if(a==="delm"&&await ask("Retirer cette personne de l’équipe ?"))db.doc("membres/"+v).delete().catch(fail);
-  else if(a==="cutm"){const m=membres.find(x=>x.uid===v),moi=v===P.id,nm=clNom(m||{uid:v});
-    if(!(await ask(moi?"Fermer toutes vos autres sessions (autres téléphones et ordinateurs) ? Cet appareil reste connecté.":"Couper toutes les sessions de « "+nm+" » ? La personne est déconnectée immédiatement sur tous ses appareils et devra se reconnecter. Elle est prévenue par e-mail.",moi?"Fermer":"Couper")))return;
-    try{const sb=gsb();if(!sb)return toast("Service indisponible pour le moment.");const {data,error}=await sb.rpc("couper_sessions",{p_uid:v});if(error)throw error;const n=(data&&data.sessions)||0;
-      toast(n?n+" session(s) fermée(s)"+(moi?" sur vos autres appareils.":" : "+nm+" est déconnecté(e) partout."):"Aucune autre session ouverte.")}catch(e){fail(e)}}
-  else if(a==="actm"){const on=b.dataset.on==="1",m=membres.find(x=>x.uid===v);
-    if(on){if(!(await ask("Réactiver ce compte ? La personne pourra de nouveau se connecter et recevra un e-mail pour choisir un nouveau mot de passe.","Réactiver")))return;
-      try{const {data,error}=await gsb().rpc("compte_reactiver",{p_uid:v});if(error)throw error;if(m)m.actif=true;jr("Compte réactivé",clNom(m||{uid:v}));
-        if(data&&data.email){try{await gsb().auth.resetPasswordForEmail(data.email,{redirectTo:location.origin+location.pathname})}catch(e){}}
-        toast("Compte réactivé. Un e-mail a été envoyé à la personne pour choisir un nouveau mot de passe.");render()}
-      catch(e){try{await db.doc("membres/"+v).update({actif:true});if(m)m.actif=true;jr("Compte réactivé",clNom(m||{uid:v}));toast("Compte réactivé.");render()}catch(e2){fail(e)}}return}
-    if(!(await ask("Désactiver ce compte ? La personne ne pourra plus se connecter (son historique est conservé).","Désactiver")))return;
-    db.doc("membres/"+v).update({actif:on}).then(()=>{if(m)m.actif=on;jr(on?"Compte réactivé":"Compte désactivé",clNom(m||{uid:v}));toast(on?"Compte réactivé.":"Compte désactivé.");render()}).catch(fail)}
-  else if(a==="deldoc"){if(!(P.admin||P.owner))return toast("Seul l’administrateur peut supprimer une entrée.");const d0=docs.find(x=>x.id===v);if(d0&&(d0.statut==="en_pret"||d0.statut==="detruit"||d0.liste))return toast("Suppression impossible : l’entrée est en sortie, dans une liste de destruction ou déjà détruite.");if(!await ask("Supprimer définitivement « "+(d0?d0.intitule:"cette entrée")+" » ? Cette action est irréversible."))return;try{if(d0&&(d0.statut==="en_pret"||d0.statut==="detruit"||d0.liste))return toast("Suppression impossible : l’entrée est en sortie, dans une liste de destruction ou déjà détruite.");await db.doc("docs/"+v).delete();jr("Suppression d’une entrée",d0?d0.intitule+" ("+(d0.cote||"sans cote")+")":v);$("#dlg").close()}catch(x){fail(x)}}
-});
-document.addEventListener("click",e=>{const b=e.target.closest("button[data-a]");if(!b)return;const n=Date.now();if(b.dataset.t&&n-b.dataset.t<800){e.stopImmediatePropagation();e.preventDefault();return}b.dataset.t=n},true);
-document.addEventListener("input",e=>{if(e.target.id==="iq")iaDraft=e.target.value});
-document.addEventListener("change",e=>{if(/^f_(cs|cy|cx|ce2|cl)$/.test(e.target.id))compPrev();if(e.target.id==="f_cdoc")copiePrev()});
-document.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.id==="qs"){f={q:e.target.value,dir:"",an:"",typ:"",s:""};lim=LIM0;tab="inv";renderNow();window.scrollTo(0,0)}});
-document.addEventListener("click",e=>{const t=e.target.closest&&e.target;if(!t)return;const u=t.closest("[data-cuser]");if(u){cDemPick(u.dataset.cuser);return}const c=t.closest("[data-cdoc]");if(c){cDocPick(c.dataset.cdoc);const p=$("#f_cpiece");if(p&&!p.value)p.focus();return}if(t.closest("[data-cdocx]")){$("#f_cdoc").value="";$("#c_dsel").innerHTML="";const q=$("#f_cq");q.style.display="";q.value="";q.focus();$("#cprev").innerHTML=""}});
-document.addEventListener("change",e=>{const t=e.target;if(!t)return;if(t.id==="f_ccan"||t.id==="f_csens")csCheck();if(t.id==="f_ccam"||t.id==="f_cfile"){csAjout(t.files,t.id==="f_ccam");t.value=""}});
-document.addEventListener("click",e=>{const t=e.target.closest&&e.target;if(!t)return;const r=t.closest("[data-csr]");if(r){const p=CSC.pages[+r.dataset.csr];if(p){p.rot=(p.rot+90)%360;csPaint()}return}const x=t.closest("[data-csd]");if(x){CSC.pages.splice(+x.dataset.csd,1);csPaint();return}if(t.closest("[data-csx]")){CSC.file=null;csPaint()}});
-document.addEventListener("input",e=>{if(e.target.id==="f_direction")srvList(e.target.value);if(/^f_(cs|cy|cx|ce2|cl)$/.test(e.target.id))return compPrev();if(e.target.id==="f_cq")return fillCopieDocs(e.target.value);if(e.target.id==="f_cdem"){delete e.target.dataset.uid;delete e.target.dataset.mail;CSC.u=null;csCheck();return cDemList(e.target.value)}if(e.target.id==="f_cmot"){CSC.mot=e.target.value;return}if(e.target.id==="f_dq")return fillDocs();if(e.target.id==="ps")return searchPeople(e.target.value);if(e.target.id==="pq"){pq=e.target.value;PRL=40;PRO=60;$("#plst").innerHTML=pbody();fillNames();return}if(e.target.id==="q"){f.q=e.target.value;lim=LIM0;clearTimeout(qT);qT=setTimeout(()=>{const l=$("#lst");if(l)l.innerHTML=listHTML()},docs.length>20000?260:docs.length>5000?160:70)}});
-document.addEventListener("click",e=>{const t=e.target.closest&&e.target.closest("[data-fsec]");if(!t)return;const x=document.getElementById("fsec");if(!x)return;x.hidden=!x.hidden;t.setAttribute("aria-expanded",String(!x.hidden));t.textContent=x.hidden?"Autres actions":"Moins d’actions";if(!x.hidden)try{x.scrollIntoView({block:"nearest",behavior:"smooth"})}catch(err){}});
-document.addEventListener("change",e=>{if(e.target.id==="f_ddir"){dsSrv();return fillDocs()}if(e.target.id==="f_dsrv"||e.target.id==="f_dan")return fillDocs();if(e.target.dataset&&e.target.dataset.dd){const id=e.target.dataset.dd,d=docs.find(z=>z.id===id);if(e.target.checked&&d)DS.set(id,d.intitule+" ("+d.annee+")");else DS.delete(id);return dsSel()}if(e.target.id==="xf")return modOutils(()=>readXls(e.target.files[0]));if(e.target.id==="rf")return readRest(e.target.files[0]);if(rptChange(e))return;const m={fs:"s",fd:"dir",fv:"srv",fa:"an",ft:"typ",fe:"st"}[e.target.id];if(m){f[m]=e.target.value;lim=LIM0;if(m==="dir"){f.srv="";render()}else $("#lst").innerHTML=listHTML()}});
-init();
 
 /* ===== 5.29 – 5.31 : Transmettre un document de la GED à un ou plusieurs collègues, et suivre chaque envoi =====
    Le collègue reçoit le droit d'ouvrir CE SEUL fichier, pour 1 à 30 jours (7 par défaut), avec son propre compte, où qu'il soit :
@@ -1811,3 +1755,5 @@ async function gTrFilCharger(fil){
     :`<div class="gfil-v">${gTrIco.chat}<b>Aucun message pour l’instant</b><span class="mu">Posez une question, précisez une page, ou confirmez la bonne réception.</span></div>`;
   l.scrollTop=l.scrollHeight;
 }
+/* 5.35 : reprise automatique de la lecture des documents, 20 secondes après le chargement de la GED (ordinateur, administrateur ou archiviste) */
+ixAuto(20000);

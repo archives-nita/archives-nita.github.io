@@ -8,7 +8,7 @@ const erreurs = h => h.errors.filter(e => /pageerror/.test(e));
 
 (async () => {
   const root = path.resolve(process.argv[2] || path.join(__dirname, '..'));
-  const ged = fs.readFileSync(path.join(root, 'js/ged.js'), 'utf8'), noyau = fs.readFileSync(path.join(root, 'js/noyau.js'), 'utf8');
+  const ged = (fs.readFileSync(path.join(root, 'js/ged.js'), 'utf8') + fs.readFileSync(path.join(root, 'js/lancement.js'), 'utf8')), noyau = fs.readFileSync(path.join(root, 'js/noyau.js'), 'utf8');
   ok(/const APP_VER="[^"]*5\.(0[5-9]|[1-9]\d)[a-z]?"/.test(noyau), 'version 5.05 ou suivante dans js/noyau.js');
   ok(/gDlFin\(jd,"annulé à "\+jd\.pc\+" %"\)/.test(ged) && /gDlFin\(jd,"terminé \(100 %\)"\)/.test(ged) && /"interrompu à "\+jd\.pc\+" %"\+gDlMotif/.test(ged), 'fenêtre de téléchargement : issue terminé / annulé / interrompu');
   ok(/gedTelechargerLourdFlux\(f,T,fh,jd\);gDlFin\(jd,"terminé \(100 %\)"\)/.test(ged), 'gros fichiers : issue inscrite');

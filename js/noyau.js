@@ -686,7 +686,7 @@ try{
   setInterval(()=>{if(document.visibilityState==="visible"&&!document.getElementById("vpnbloc"))vpnTest().then(v=>{if(v)vpnEcran(v)})},600000);
   document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&Date.now()-vpnT>120000&&!document.getElementById("vpnbloc"))vpnTest().then(v=>{if(v)vpnEcran(v)})});
   /* 5.00 : si jsDelivr est inaccessible (réseau d’entreprise, pare-feu, DNS), la bibliothèque de connexion est chargée depuis le site lui-même (même fichier, même empreinte SRI) */
-  const SB_LOCAL=["js/lib/supabase-2.120.0.js","sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV"];
+  const SB_LOCAL=["js/lib/supabase-2.120.1.js","sha384-FwcSWLQVADltHPNUvAcFYVAWQOxfo21+ooyn1d4/w2k41CctUzs4Fn9o3nO11RE7"];
   const sbLocal=()=>new Promise(r=>{try{const s=document.createElement("script");s.src=SB_LOCAL[0];s.integrity=SB_LOCAL[1];s.crossOrigin="anonymous";s.onload=()=>r(!!window.supabase);s.onerror=()=>r(false);document.head.appendChild(s);setTimeout(()=>r(!!window.supabase),20000)}catch(e){r(false)}});
   async function boot(){
     if(!window.supabase){try{window.__sbSecours=await sbLocal()}catch(e){}}
@@ -780,7 +780,7 @@ const plus=n=>{const d=new Date();d.setDate(d.getDate()+n);return ymd(d)};
 async function freeNum(c,p,a){const sb=window.GEDSB&&window.GEDSB();if(!sb)throw new Error("Connexion au serveur indisponible : réessayez.");const {data,error}=await sb.rpc("numero_suivant",{p_prefixe:p});if(error)throw error;if(typeof data!=="string"||!data.startsWith(p+"-"))throw new Error("Numéro non attribué par le serveur : réessayez.");return data}
 const fmt=d=>d?esc(String(d).split("-").reverse().join("/")):"–";
 const TYPES=["Chrono","Carton","Chemise","Volume relié"],MODES=["Consultation sur place","Prêt interne","Remise au service"];
-const APP_VER="16 déc. 2026 – Ouverture plus rapide après la connexion (lecture groupée), code de double vérification envoyé une seule fois 5.34";
+const APP_VER="17 déc. 2026 – Premier écran plus rapide (GED chargée à la demande), lecture des PDF fiable avec reprise automatique, supabase-js 2.120.1 5.35";
 document.addEventListener("wheel",e=>{const n=e.target.closest&&e.target.closest(".secnav,.gtabs");if(!n||n.scrollWidth<=n.clientWidth+1||Math.abs(e.deltaX)>Math.abs(e.deltaY))return;n.scrollLeft+=e.deltaY;e.preventDefault()},{passive:false});
 let db=null,docs=[],prets=[],membres=[],destr=[],demandes=[],lots=[],versements=[],controles=[],user=null,P={id:null,name:"",email:"",owner:false,admin:false,write:true},tab="dash",f={q:"",dir:"",an:"",typ:"",s:"",st:""};
 try{const o=new URLSearchParams(location.search).get("ouvrir");if(["dash","team","adm","pret","inv","ged"].includes(o)){tab=o;if(o==="ged")try{sessionStorage.setItem("nita_gedvue","echanges")}catch(e){}history.replaceState(null,"",location.pathname+location.hash)}}catch(e){}
@@ -1088,11 +1088,17 @@ function modCharger(nom){if(MODS[nom])return MODS[nom];
   const l=document.querySelector('link[rel="nita-module"][data-mod="'+nom+'"]');if(!l)return Promise.reject(new Error("module "+nom+" absent"));
   return MODS[nom]=new Promise((ok,ko)=>{const s=document.createElement("script");s.src=l.getAttribute("href");const ig=l.getAttribute("integrity");if(ig)s.integrity=ig;s.async=false;
     s.onload=()=>ok(true);s.onerror=()=>{delete MODS[nom];s.remove();ko(new Error("chargement du module "+nom+" impossible"))};document.head.appendChild(s)})}
+/* 5.35 : GED chargée à la demande (onglet ouvert, bouton touché, ou navigateur libre après le premier écran) */
+function gedEstPret(){return typeof gedView==="function"}
+function gedPret(){return gedEstPret()?Promise.resolve(true):modCharger("ged")}
+function gedTab(){if(gedEstPret())return gedView();
+  gedPret().then(()=>{if(tab==="ged")render()}).catch(()=>toast("La GED n’a pas pu se charger. Vérifiez la connexion, puis réessayez."));
+  return '<div class="sk" style="height:46px"></div><div class="kpis"><div class="sk" style="height:76px"></div><div class="sk" style="height:76px"></div></div><div class="sk" style="height:220px"></div>'}
 async function modOutils(fn){if(typeof doImp!=="function"){toast("Chargement des outils…");try{await modCharger("outils")}catch(e){return toast("Chargement impossible : vérifiez la connexion, puis réessayez.")}}return fn()}
 function render0(){
   if(ready&&docs.length>5000)skPrepare();
   if(tab==="inv"&&document.activeElement&&document.activeElement.id==="q"&&$("#lst")){$("#lst").innerHTML=listHTML();return}
-  if(tab==="ged"&&G.view==="docs"&&!G.vchg&&document.activeElement&&document.activeElement.id==="gq"&&$("#glist")){$("#glist").innerHTML=gedList();return}
+  if(tab==="ged"&&G.view==="docs"&&!G.vchg&&document.activeElement&&document.activeElement.id==="gq"&&$("#glist")){if(gedEstPret()){$("#glist").innerHTML=gedList();return}}
   if(tab==="pret"&&document.activeElement&&document.activeElement.id==="pq"&&$("#plst")){$("#plst").innerHTML=pbody();fillNames();return}
   if(render0.dk!==docs||render0.ok!==orgDirs().length+"|"+orgSrvs().length){render0.dk=docs;render0.ok=orgDirs().length+"|"+orgSrvs().length;
   $("#dl_dir").innerHTML=orgDirs().map(x=>`<option value="${esc(x)}">`).join("");
@@ -1100,13 +1106,14 @@ function render0(){
   $("#dl_emp").innerHTML=[...new Set(docs.map(d=>d.empl).filter(Boolean))].sort((a,b)=>cmp(a,b)).map(x=>`<option value="${esc(x)}">`).join("")}
   if(!db)return;
   applyRole();
-  $("#app").innerHTML=(PH[tab]&&tab!=="recus"&&tab!=="lettres"&&tab!=="ged"?phd(tab):"")+(tab==="dash"?dash():tab==="inv"?inv():tab==="pret"?pret():tab==="cons"?cons():tab==="recus"?recusTab():tab==="lettres"?lettresTab():tab==="vers"?vers():tab==="rap"?rapports():tab==="isad"?isadView():tab==="ia"?iaView():tab==="fic"?(tab="dash",dash()):tab==="ged"?gedView():tab==="adm"?adminView():team());
+  $("#app").innerHTML=(PH[tab]&&tab!=="recus"&&tab!=="lettres"&&tab!=="ged"?phd(tab):"")+(tab==="dash"?dash():tab==="inv"?inv():tab==="pret"?pret():tab==="cons"?cons():tab==="recus"?recusTab():tab==="lettres"?lettresTab():tab==="vers"?vers():tab==="rap"?rapports():tab==="isad"?isadView():tab==="ia"?iaView():tab==="fic"?(tab="dash",dash()):tab==="ged"?gedTab():tab==="adm"?adminView():team());
   {const fb=$("#fab");if(fb)fb.style.visibility=tab==="dash"||tab==="inv"?"":"hidden"}
   const badge=v=>{let n=0;if(v==="ged")n+=window.GNEW||0;if(v==="pret"){if(P.arch)n+=prets.filter(p=>p.statut==="en_cours"&&late(p)).length+demandes.filter(x=>x.statut==="validee").length;if(P.val)n+=demandes.filter(demCanVal).length}else if(P.arch&&v==="cons")n=0;else if(P.arch&&v==="vers")n=versements.filter(x=>x.statut==="a_controler"||x.statut==="propose").length;return n};
   let nTot=0;document.querySelectorAll("nav button[data-v]").forEach(b=>{b.classList.toggle("on",b.dataset.v===tab);if(!b.dataset.l)b.dataset.l=b.textContent;const n=badge(b.dataset.v);nTot+=n;const h=navH(b,n);if(b._h!==h){b.innerHTML=h;b._h=h}});navMore();navSync();requestAnimationFrame(toolsFade);
   /* pastille sur l’icône de l’application installée (iPhone, Android, ordinateur) */
   if(nTot!==window.__nTot){window.__nTot=nTot;try{if(navigator.setAppBadge)nTot?navigator.setAppBadge(nTot):navigator.clearAppBadge()}catch(e){}}
   if((P.arch||P.obs)&&!render0.mr){render0.mr=1;setTimeout(()=>(window.requestIdleCallback||setTimeout)(()=>{modCharger("recus").catch(()=>{});modCharger("lettres").catch(()=>{})},{timeout:6000}),4000)}
+  if(window.PLATFORM_SB&&P.id&&!MODS.ged&&!render0.mg){render0.mg=1;setTimeout(()=>(window.requestIdleCallback||setTimeout)(()=>gedPret().then(()=>{if(tab==="dash")render()}).catch(()=>{}),{timeout:4000}),/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)?3500:1500)}
   if(P.admin&&!MODS.outils&&!render0.mo){render0.mo=1;setTimeout(()=>(window.requestIdleCallback||setTimeout)(()=>modCharger("outils").catch(()=>{}),{timeout:5000}),6000)}
   if(P.admin&&(!SVG||Date.now()-SVG.t>6e5))svgLoad().then(()=>{if(tab==="dash")render()});
   if(P.admin&&window.PLATFORM_SB&&(!INSC||Date.now()-INSC.t>3e5))inscLoad().then(ch=>{if(ch&&(tab==="dash"||tab==="team"))render()});

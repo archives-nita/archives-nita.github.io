@@ -13,10 +13,10 @@ try{
   const mk=(grp,ico,t,sub,run)=>({grp,ico,t,sub,run});
   function docIdx(){if(idxOf===docs)return idx;idxOf=docs;idx=docs.map(d=>[norm([d.intitule,d.cote,d.service,d.direction,d.annee,d.mois,d.empl,d.mots,d.type].join(" ")),d]);return idx}
   function gedFiles(){if(typeof G==="undefined")return[];const m=new Map();Object.values(G.cache||{}).forEach(c=>(c.F||[]).forEach(f=>m.set(f.id,f)));(G.RC||[]).forEach(f=>m.set(f.id,f));return [...m.values()].filter(f=>f.courant&&f.statut!=="corbeille")}
-  const gi=(x,sv)=>Object.assign(mk("GED","ged",x.nom,[sv.nom,typeof gsz==="function"?gsz(x.taille):""].filter(Boolean).join(" · "),async()=>{if(tab!=="ged")goTab("ged");try{await gedAct("open",x.id)}catch(e){toast("Ouverture impossible : "+(e.message||e))}}),{id:x.id});
+  const gi=(x,sv)=>Object.assign(mk("GED","ged",x.nom,[sv.nom,typeof gsz==="function"?gsz(x.taille):""].filter(Boolean).join(" · "),async()=>{if(tab!=="ged")goTab("ged");try{await gedPret();await gedAct("open",x.id)}catch(e){toast("Ouverture impossible : "+(e.message||e))}}),{id:x.id});
   let srvT=null;
-  function srvSearch(s){clearTimeout(srvT);if(!window.PLATFORM_SB||typeof gSearchAll!=="function"||norm(s).length<2)return;
-    srvT=setTimeout(async()=>{let r=[];try{r=await gSearchAll(s)}catch(e){return}if(!dlg.open||q().value!==s)return;
+  function srvSearch(s){clearTimeout(srvT);if(!window.PLATFORM_SB||norm(s).length<2)return;
+    srvT=setTimeout(async()=>{let r=[];try{await gedPret();r=await gSearchAll(s)}catch(e){return}if(!dlg.open||q().value!==s)return;
       const have=new Set(items.filter(x=>x.id).map(x=>x.id)),add=r.filter(x=>!have.has(x.id)).slice(0,10).map(x=>gi(x,gsrv(x.service_id)));if(!add.length)return;
       const fb=items.findIndex(x=>x.grp==="GED"&&!x.id);if(fb>=0)items.splice(fb,1);
       let at=items.length;for(let i=items.length-1;i>=0;i--){if(items[i].grp==="GED"){at=i+1;break}}items.splice(at,0,...add);paint()},250)}
@@ -205,7 +205,7 @@ try{
   /* GED préparée en arrière-plan : l'onglet s'ouvre instantanément */
   if(window.PLATFORM_SB){let essais=0;const pre=()=>{try{if(typeof G==="undefined"||G.ready||G.busy||navigator.onLine===false)return;
       // attendre l'utilisateur et la liste des services, sinon réessayer une seconde plus tard (10 fois au plus)
-      if(!P.id||!refSrv.length){if(++essais<10)setTimeout(pre,1000);return}gedLoad()}catch(e){}};
+      if(!P.id||!refSrv.length){if(++essais<10)setTimeout(pre,1000);return}gedPret().then(()=>{if(!G.ready&&!G.busy)gedLoad()}).catch(()=>{})}catch(e){}};
     const idle=window.requestIdleCallback||(f=>setTimeout(f,1));setTimeout(()=>idle(pre,{timeout:1500}),1500)}
 })();
 /* ---- 5.09 : sur téléphone, une fenêtre ouverte en panneau se ferme en la tirant vers le bas (depuis le haut du panneau) ----

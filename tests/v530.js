@@ -47,7 +47,7 @@ async function ouvrir(root, o) {
 }
 (async () => {
   const root = path.resolve(process.argv[2] || path.join(__dirname, '..'));
-  const ged = fs.readFileSync(path.join(root, 'js/ged.js'), 'utf8'), noyau = fs.readFileSync(path.join(root, 'js/noyau.js'), 'utf8');
+  const ged = (fs.readFileSync(path.join(root, 'js/ged.js'), 'utf8') + fs.readFileSync(path.join(root, 'js/lancement.js'), 'utf8')), noyau = fs.readFileSync(path.join(root, 'js/noyau.js'), 'utf8');
   ok(/const APP_VER="[^"]*5\.(3\d|[4-9]\d)[a-z]?"/.test(noyau), 'version 5.30 ou suivante dans js/noyau.js');
   ok(/q\.catch\(\(\)=>\{\}\);M\.set\(k,q\)/.test(ged), 'aperçu PDF fermé pendant le chargement : plus d’erreur « fermé » signalée');
   ok(/transmission_prolongee:"Accès transmis prolongé"/.test(ged), 'journal GED : les actions de transmission ont un libellé clair');

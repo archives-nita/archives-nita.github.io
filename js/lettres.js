@@ -244,7 +244,7 @@ function origDlg(id,signer){const l=(LT.liste||[]).find(x=>x.id===id);if(!l)retu
   <label class="ltfl"><span>Emplacement de l’original papier</span><input id="lt_lieu" value="${esc(l.original_lieu||"Chrono courrier départ "+l.annee+(l.cote?" · "+l.cote:""))}"></label>
   <div id="lt_oprog" class="mu" aria-live="polite"></div>
   <div class="acts"><button class="pri" data-lt="origok" data-v="${l.id}" data-s="${signer?1:0}">Enregistrer</button><button data-a="close">Annuler</button></div>`;if(!d.open)d.showModal()}
-async function gedArchives(){if(!window.G)throw new Error("GED indisponible");if(!G.esp||!G.esp.length)await gedBoot();
+async function gedArchives(){if(!window.G&&typeof G==="undefined")throw new Error("GED indisponible");await gedPret();if(!G.esp||!G.esp.length)await gedBoot();
   const s=(typeof gmine==="function"?gmine():[]).find(x=>/archiv/i.test(x.nom||""));if(!s)throw new Error("espace GED du Service Archives inaccessible");return s.id}
 async function deposerScan(f,l){const srv=await gedArchives(),sv={srv:G.srv,dos:G.dos};
   try{if(!G.cache[srv])await gedSrvLoad(srv);G.srv=srv;gUse();G.dos=null;
@@ -261,7 +261,7 @@ async function origOk(id,b){const l=(LT.liste||[]).find(x=>x.id===id);if(!l||LT.
     if(signer){const s=await gsb().rpc("lettre_statut",{p_id:id,p_statut:"signee",p_motif:null});if(s.error)throw s.error;r=s.data}
     const i=LT.liste.findIndex(x=>x.id===id);if(i>=0)LT.liste[i]=r;const d=$("#dlg");if(d.open)d.close();toast(f?"Original signé conservé dans la GED.":"Emplacement de l’original enregistré.");ltRr()}
   catch(x){msg("");toast((x&&x.message)||"Enregistrement impossible.")}finally{LT.occ=false;if(b)b.disabled=false}}
-async function origVoir(gid){try{const {data,error}=await gsb().from("ged_fichiers").select(GCOLS).eq("id",gid).single();if(error||!data)throw error||0;await gedOpen(data)}catch(e){toast("Original signé introuvable dans la GED (droits ou suppression).")}}
+async function origVoir(gid){try{await gedPret();const {data,error}=await gsb().from("ged_fichiers").select(GCOLS).eq("id",gid).single();if(error||!data)throw error||0;await gedOpen(data)}catch(e){toast("Original signé introuvable dans la GED (droits ou suppression).")}}
 /* ---------- affichage (5.20 : interface modernisée) ---------- */
 const badge=s=>{const b=ST[s]||[s,""];return `<span class="b ${b[1]}">${b[0]}</span>`};
 const LIC={lettre:'<path d="M4 6h16v12H4z"/><path d="m4 7 8 6 8-6"/>',tdr:'<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5"/><path d="M9 13h7M9 17h5"/>',attestation:'<circle cx="12" cy="9" r="5"/><path d="m9 13-2 8 5-3 5 3-2-8"/>',fiche:'<path d="M9 4h6v3H9z"/><path d="M6 5h3M15 5h3v16H6V5"/><path d="M9 12h6M9 16h4"/>',

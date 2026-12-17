@@ -32,7 +32,7 @@ function pdfEssai(n) {
 
 (async () => {
   const root = path.resolve(process.argv[2] || path.join(__dirname, '..'));
-  const ged = fs.readFileSync(path.join(root, 'js/ged.js'), 'utf8'), arch = fs.readFileSync(path.join(root, 'js/archives.js'), 'utf8'), noyau = fs.readFileSync(path.join(root, 'js/noyau.js'), 'utf8');
+  const ged = (fs.readFileSync(path.join(root, 'js/ged.js'), 'utf8') + fs.readFileSync(path.join(root, 'js/lancement.js'), 'utf8')), arch = fs.readFileSync(path.join(root, 'js/archives.js'), 'utf8'), noyau = fs.readFileSync(path.join(root, 'js/noyau.js'), 'utf8');
   ok(/const APP_VER="[^"]*5\.(0[8-9]|[1-9]\d)[a-z]?"/.test(noyau), 'version 5.08 ou suivante dans js/noyau.js');
   const nGet = (ged.match(/getDocument\(\{/g) || []).length + (arch.match(/getDocument\(\{/g) || []).length, nW = (ged.match(/worker:gPdfWk\(L\)/g) || []).length + (arch.match(/worker:gPdfWk\(L\)/g) || []).length;
   ok(nGet > 0 && nGet === nW, 'toutes les ouvertures de PDF utilisent le moteur partagé (' + nW + ' / ' + nGet + ')');
