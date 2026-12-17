@@ -780,7 +780,7 @@ const plus=n=>{const d=new Date();d.setDate(d.getDate()+n);return ymd(d)};
 async function freeNum(c,p,a){const sb=window.GEDSB&&window.GEDSB();if(!sb)throw new Error("Connexion au serveur indisponible : réessayez.");const {data,error}=await sb.rpc("numero_suivant",{p_prefixe:p});if(error)throw error;if(typeof data!=="string"||!data.startsWith(p+"-"))throw new Error("Numéro non attribué par le serveur : réessayez.");return data}
 const fmt=d=>d?esc(String(d).split("-").reverse().join("/")):"–";
 const TYPES=["Chrono","Carton","Chemise","Volume relié"],MODES=["Consultation sur place","Prêt interne","Remise au service"];
-const APP_VER="17 déc. 2026 – Premier écran plus rapide (GED chargée à la demande), lecture des PDF fiable avec reprise automatique, supabase-js 2.120.1 5.35";
+const APP_VER="17 déc. 2026 – Lecture des scans aussi quand l’application est en arrière-plan (onglet caché, fenêtre réduite) 5.36";
 document.addEventListener("wheel",e=>{const n=e.target.closest&&e.target.closest(".secnav,.gtabs");if(!n||n.scrollWidth<=n.clientWidth+1||Math.abs(e.deltaX)>Math.abs(e.deltaY))return;n.scrollLeft+=e.deltaY;e.preventDefault()},{passive:false});
 let db=null,docs=[],prets=[],membres=[],destr=[],demandes=[],lots=[],versements=[],controles=[],user=null,P={id:null,name:"",email:"",owner:false,admin:false,write:true},tab="dash",f={q:"",dir:"",an:"",typ:"",s:"",st:""};
 try{const o=new URLSearchParams(location.search).get("ouvrir");if(["dash","team","adm","pret","inv","ged"].includes(o)){tab=o;if(o==="ged")try{sessionStorage.setItem("nita_gedvue","echanges")}catch(e){}history.replaceState(null,"",location.pathname+location.hash)}}catch(e){}

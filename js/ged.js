@@ -228,7 +228,7 @@ async function ixPage(doc,p){let meth="texte";
     if(t.replace(/\s/g,"").length<25){                    // page scannée : rendu de l'image puis lecture
       const v0=pg.getViewport({scale:1}),sc=Math.min(3,Math.max(1,2200/Math.max(v0.width,v0.height))),v=pg.getViewport({scale:sc}),c=document.createElement("canvas");
       c.width=Math.floor(v.width);c.height=Math.floor(v.height);
-      try{IXA.rt=pg.render({canvasContext:c.getContext("2d",{alpha:false}),viewport:v});await IXA.rt.promise;IXA.rt=null;t=await ixOcrImage(c)}finally{IXA.rt=null;c.width=c.height=0}
+      try{IXA.rt=pg.render({canvasContext:c.getContext("2d",{alpha:false}),viewport:v,intent:"print"});   /* 5.36 : rendu « impression » = sans requestAnimationFrame, que le navigateur suspend quand l’onglet est caché ou la fenêtre réduite */await IXA.rt.promise;IXA.rt=null;t=await ixOcrImage(c)}finally{IXA.rt=null;c.width=c.height=0}
       meth="ocr"}}
   finally{try{pg.cleanup()}catch(e){}}
   return {t:ixPropre(t),meth}}
@@ -258,7 +258,6 @@ async function ixFichier(f,deja){
         if(t){lot.push({fichier_id:f.id,page:p,texte:t});plein=true}
         if(lot.length>=5||p===N||meth==="ocr"||saut.includes(p)){await ixSave(f,lot,{pages_faites:p,methode:meth,erreur:note()});lot=[]}
         else if(p%5===0)await ixSave(f,[],{pages_faites:p,methode:meth});
-        await ixDort(0);
       }
       if(lot.length)await ixSave(f,lot,{methode:meth});
       if(!IX.stop)await ixSave(f,[],{pages_total:N,pages_faites:N,etat:plein?"fini":"vide",methode:meth,erreur:note()});
