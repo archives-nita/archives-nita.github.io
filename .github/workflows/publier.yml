@@ -2,6 +2,11 @@
 # À chaque dépôt sur la branche principale (main ou master), GitHub lance les contrôles (tests/controles.js).
 # Tout est vert -> l'application est publiée. Un seul échec -> rien n'est publié, la version en ligne reste.
 # 4.95 (01/12/2026) : actions à jour (Node 24 ; GitHub ne fournit plus Node 20 depuis septembre 2026).
+# 5.37 (21/12/2026) : chaîne de publication durcie (recommandations GitHub « Security hardening for GitHub Actions ») :
+#   - droits en lecture seule par défaut ; écriture sur Pages et jeton OIDC réservés à l'étape « Publication »,
+#     qui n'exécute aucun code de tiers ;
+#   - chaque action figée par son empreinte complète (40 caractères, non modifiable), version en commentaire ;
+#   - outils de contrôle installés exactement selon tests/package-lock.json (npm ci), sans scripts d'installation.
 name: Contrôler et publier
 
 on:
@@ -11,8 +16,6 @@ on:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
   group: pages
@@ -23,16 +26,20 @@ jobs:
     name: Contrôles avant publication
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    permissions:
+      contents: read
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
-      - name: Installer les outils de contrôle
+      - name: Installer les outils de contrôle (versions verrouillées)
         working-directory: tests
         run: |
-          npm install --no-audit --no-fund
-          npx playwright install --with-deps chromium
+          npm ci --ignore-scripts --no-audit --no-fund
+          npx --no-install playwright install --with-deps chromium
       - name: Lancer les contrôles
         working-directory: tests
         run: node controles.js
@@ -41,7 +48,7 @@ jobs:
           mkdir -p _site
           rsync -a --exclude '.git' --exclude '.github' --exclude 'tests' --exclude '_site' ./ _site/
           touch _site/.nojekyll
-      - uses: actions/upload-pages-artifact@v5
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: _site
 
@@ -49,9 +56,12 @@ jobs:
     name: Publication
     needs: controler
     runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deploiement.outputs.page_url }}
     steps:
       - id: deploiement
-        uses: actions/deploy-pages@v5
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
