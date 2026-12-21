@@ -1,0 +1,16 @@
+# 5.37 : GitHub propose une fois par mois la mise à jour des actions figées par empreinte
+# (et des outils de contrôle du dossier tests). Rien n'est appliqué sans votre validation.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 3
+  - package-ecosystem: npm
+    directory: /tests
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 3
+    cooldown:
+      default-days: 7
