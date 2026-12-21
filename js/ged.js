@@ -312,7 +312,7 @@ function ixHTML(){
   return `<div class="gquota" id="gix"><div class="mu">Recherche dans le contenu</div>${e?`<b>${(+e.finis).toLocaleString("fr-FR")} / ${(+e.fichiers).toLocaleString("fr-FR")}</b> <span class="mu">document(s) indexé(s) · ${(+e.pages).toLocaleString("fr-FR")} page(s)</span>`:'<span class="mu">…</span>'}
   ${IX.msg?`<div class="mu" style="font-size:12px;margin-top:4px">${esc(IX.msg)}</div>`:""}
   <div class="acts" style="margin-top:6px">${IX.run?'<button class="sm" data-g="ixstop">Mettre en pause</button>':'<button class="sm" data-g="ixgo">Indexer les documents</button>'}</div>
-  <div class="mu" style="font-size:11px;margin-top:4px">Sur ordinateur, la lecture reprend seule en arrière-plan quand l’application est ouverte, là où elle s’était arrêtée. Elle se met en pause pendant un dépôt ou une consultation ; une page illisible est sautée au bout de 2 min 30 et notée.</div></div>`}
+  <div class="mu" style="font-size:12px;margin-top:4px">Sur ordinateur, la lecture reprend seule en arrière-plan quand l’application est ouverte, là où elle s’était arrêtée. Elle se met en pause pendant un dépôt ou une consultation ; une page illisible est sautée au bout de 2 min 30 et notée.</div></div>`}
 function ixPaint(){const e=$("#gix");if(e)e.outerHTML=ixHTML()}
 /* recherche : résultats regroupés par document, meilleure page en premier */
 const CT={q:"",L:null,err:"",t:0};
@@ -387,7 +387,7 @@ function syHTML(){
   return `<div class="card" id="gsync" style="padding:10px 14px"><div class="top stk"><span><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-3px;margin-right:4px"><path d="M20 11a8 8 0 0 0-14.3-4.9L4 8M4 4v4h4M4 13a8 8 0 0 0 14.3 4.9L20 16m0 4v-4h-4"/></svg><b>Dossier synchronisé</b> : « ${esc(c.nom)} » → ${c.dossierNom?esc(c.dossierNom):"racine de l’espace"}</span>
   <span class="acts" style="margin:0">${SY.perm?'<button class="sm pri" data-g="syok">Autoriser l’accès</button>':`<button class="sm" data-g="sygo"${SY.run?" disabled":""}>${SY.run?"Synchronisation…":"Synchroniser"}</button>`}<button class="sm" data-g="sydel">Retirer</button></span></div>
   <div class="mu" style="font-size:12px">${esc(SY.msg||(c.derniere?"Dernière synchronisation : "+gdt(c.derniere):""))}${c.verses?" · "+c.verses+" document(s) versé(s) depuis ce dossier":""}</div>
-  <div class="mu" style="font-size:11px">Les fichiers ajoutés ou modifiés dans ce dossier de l’ordinateur sont versés dans la GED à chaque ouverture de cet espace (application ouverte, Chrome ou Edge).</div></div>`}
+  <div class="mu" style="font-size:12px">Les fichiers ajoutés ou modifiés dans ce dossier de l’ordinateur sont versés dans la GED à chaque ouverture de cet espace (application ouverte, Chrome ou Edge).</div></div>`}
 function syPaint(){const e=$("#gsync");if(e)e.outerHTML=syHTML()}
 
 async function gedFavLoad(){
@@ -1246,7 +1246,7 @@ function gedDet(f){
   ${r("Conservation",c?esc(c[0]+" – "+c[1])+" · "+(c[2]?c[2]+" ans":"sans limite")+" · "+esc(SORT[c[3]]||"")+(fn?" · fin "+fn:""):"Non classé")}
   ${r("Déposé",gdt(i.dep.t)+(i.dep.nom?" par <b>"+esc(i.dep.nom)+"</b>":""))}${r("Dernière modification",i.mod?gdt(i.mod.t)+(i.mod.nom?" par <b>"+esc(i.mod.nom)+"</b>":"")+(i.mod.a==="nouvelle_version"?" (nouvelle version)":""):"Aucune depuis le dépôt")}
   ${r("Version","v"+f.version+(f.courant?" (en cours)":" (ancienne)"))}${r("Taille",gsz(f.taille))}
-  ${r("Empreinte SHA-256",f.sha256?`<code style="font-size:11px">${esc(f.sha256)}</code><br><span class="mu" style="font-size:12px">${f.sha_verifie?"Recalculée par le serveur au dépôt.":"Calculée par l’appareil du déposant"+(+f.taille>67108864?" (fichier de plus de 64 Mo).":" (dépôt antérieur au contrôle du serveur).")}</span>`:"Non calculée")}</table>
+  ${r("Empreinte SHA-256",f.sha256?`<code style="font-size:12px">${esc(f.sha256)}</code><br><span class="mu" style="font-size:12px">${f.sha_verifie?"Recalculée par le serveur au dépôt.":"Calculée par l’appareil du déposant"+(+f.taille>67108864?" (fichier de plus de 64 Mo).":" (dépôt antérieur au contrôle du serveur).")}</span>`:"Non calculée")}</table>
   ${vs.length>1?`<h3 style="margin-top:10px">Versions (${vs.length})</h3>${vs.map(v=>`<div class="card top" style="margin:4px 0"><div><b>v${v.version}</b> <span class="mu">${gdt(v.cree_le)}${v.cree_nom?" · "+esc(v.cree_nom):""} · ${gsz(v.taille)}</span></div><div><button class="sm" data-g="open" data-id="${esc(v.id)}">Ouvrir</button></div></div>`).join("")}`:""}
   <div id="g_pdfa"></div><div id="g_hist"></div>
   <div class="acts"><button class="pri" data-g="open" data-id="${esc(f.id)}">Ouvrir</button><button data-g="dl" data-id="${esc(f.id)}">Télécharger</button>${gkind(f)==="PDF"?"":`<button data-g="pdf" data-id="${esc(f.id)}">Télécharger en PDF</button>`}<button data-g="verif" data-id="${esc(f.id)}">Vérifier l’intégrité</button>

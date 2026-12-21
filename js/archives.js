@@ -62,7 +62,7 @@ function applyRole(){const m=membres.find(x=>x.uid===P.id);P.fn=m?m.fonction:(P.
   if(P.sb&&typeof clLoad==="function")clLoad();
   const B=document.body.classList;P.obs=P.fn==="Observateur";B.toggle("r-obs",P.obs);B.toggle("stf",P.stf);B.toggle("r-dem",P.dem);B.toggle("r-lect",P.lect);
   const ok={recus:!!(P.arch||P.obs),lettres:!!(P.arch||P.obs),pret:!P.lect,cons:P.stf,rap:P.stf,vers:!P.dem&&!P.lect,team:!!(P.admin||P.owner),ia:!!(P.admin||P.owner),adm:!!(P.admin||P.owner)};if(ok[tab]===false)tab="dash";{const rb=document.getElementById("nrcu");if(rb)rb.style.display=ok.recus?"":"none"}{const lb=document.getElementById("nlet");if(lb)lb.style.display=ok.lettres?"":"none"}
-  const nb=document.querySelector('nav button[data-v="pret"]');if(nb){const l=P.dem?"Mes demandes":"Prêts";if(nb.dataset.l!==l){nb.dataset.l=l;nb.dataset.s=l;nb._h=""}}
+  const nb=document.querySelector('nav button[data-v="pret"]');if(nb){const l=P.dem?"Mes demandes":"Prêts",c=P.dem?"Demandes":l;if(nb.dataset.l!==l){nb.dataset.l=l;nb.dataset.s=c;nb._h=""}}
   PH.pret=P.dem?["Mes demandes","Vos demandes de consultation et de reproduction, et leur suivi."]:["Prêts et consultations","Sorties, retours et demandes de consultation."]}
 const FER=new Set(["01-01","04-24","05-01","08-03","12-18","12-25"]);
 const addWork=(s,n)=>{const d=new Date(s+"T12:00:00");if(isNaN(d))return "";let g=0;while(n>0&&g++<60){d.setDate(d.getDate()+1);if(d.getDay()%6&&!FER.has(ymd(d).slice(5)))n--}return ymd(d)};
@@ -167,7 +167,7 @@ function fillDocs(){
 function openDem(preMode){
   DS=new Map();const dirs=[...new Set(docs.filter(d=>d.statut==="disponible").map(d=>d.direction).filter(Boolean))].sort(ocmp);
   $("#dlg").innerHTML=`<h2>${preMode==="Prêt interne"?"Demande de prêt":"Demande de consultation"}</h2><label for="f_dq">Rechercher un document (intitulé)</label><input id="f_dq" placeholder="Écrivez l’intitulé du document…" autocomplete="off">
-  <div class="row" style="gap:8px"><select id="f_ddir"><option value="">Toutes les directions</option>${dirs.map(x=>`<option>${esc(x)}</option>`).join("")}</select><select id="f_dsrv"><option value="">Tous les services</option></select><select id="f_dan"><option value="">Toutes les années</option>${[...new Set(docs.filter(d=>d.statut==="disponible"&&d.annee).map(d=>String(d.annee)))].sort().map(x=>`<option>${esc(x)}</option>`).join("")}</select></div>
+  <div class="flt3"><select id="f_ddir" aria-label="Direction"><option value="">Toutes les directions</option>${dirs.map(x=>`<option>${esc(x)}</option>`).join("")}</select><select id="f_dsrv" aria-label="Service"><option value="">Tous les services</option></select><select id="f_dan" aria-label="Année"><option value="">Toutes les années</option>${[...new Set(docs.filter(d=>d.statut==="disponible"&&d.annee).map(d=>String(d.annee)))].sort().map(x=>`<option>${esc(x)}</option>`).join("")}</select></div>
   <div class="mu" id="f_dn" style="margin:4px 0"></div><div id="f_dl" style="max-height:230px;overflow:auto;border:1px solid var(--bd);border-radius:10px"></div><div id="f_drc"></div>
   <div class="mu" id="f_dsel" style="margin:6px 0 2px"></div>
   <div id="dm_moi"><div class="mu">Chargement de votre compte…</div></div><label for="f_mode">Modalité souhaitée</label><select id="f_mode">${[...MODES,"Copie scannée"].map(m=>`<option value="${m}"${m===preMode?" selected":""}>${m==="Copie scannée"?"Reproduction (copie scannée)":m}</option>`).join("")}</select>
@@ -204,7 +204,8 @@ async function treatDem(id){
   if(!ok.length)return toast("Ces documents ne sont plus disponibles.");
   if(ko&&!await ask(ko+" document(s) de cette demande ne sont plus disponibles. Enregistrer la sortie des "+ok.length+" autre(s) ?","Traiter la demande"))return;
   let nom=x.nom||"Demandeur";if(!x.nom)try{const ps=await user.profiles([x.par]);nom=(ps[x.par]&&ps[x.par].name)||nom}catch(e){}
-  const sp=x.mode==="Consultation sur place",in7=plus(7),ref=lsRef(),grp=ref;
+  let ref;try{ref=await lsRef()}catch(e){return fail(e)}
+  const sp=x.mode==="Consultation sur place",in7=plus(7),grp=ref;
   try{
     /* 4.96 : sorties, documents et demande enregistrés ensemble (tout ou rien) */
     await db.lot([...ok.flatMap(d=>[
@@ -697,7 +698,7 @@ async function isPrint(k){
   let dl=null;try{dl=await PF.use("downloads")}catch(e){}
   if(!dl)return toast("Le téléchargement n’est pas disponible dans cette vue.");
   const logo=(document.querySelector(".hd img")||{}).src||"",ti="Instrument de recherche – "+isTitre(k);
-  const html=`<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(ti)}</title><style>body{font:12.5px Arial,sans-serif;color:#111;max-width:860px;margin:20px auto;padding:0 14px}img{height:46px}h1{font-size:20px;color:#2B3A8C;margin:8px 0 2px}h2,h3,h4,h5{color:#2B3A8C}h2.n,h3.n,h4.n,h5.n{border-bottom:2px solid #E8561A;padding-bottom:3px;margin:22px 0 6px}h2.n{font-size:17px}h3.n{font-size:15px}h4.n,h5.n{font-size:13.5px}h4{font-size:12.5px;margin:10px 0 3px}table{border-collapse:collapse;width:100%;margin:4px 0 8px}th,td{border:1px solid #aaa;padding:4px 6px;text-align:left;vertical-align:top}th{background:#eef1fb}table.f th{width:34%;font-weight:normal;color:#333}.m{color:#555;font-size:11.5px}@media print{button{display:none}h2,h3,h4,h5{page-break-after:avoid}tr{page-break-inside:avoid}}</style><body><button onclick="print()">Imprimer / Enregistrer en PDF</button>
+  const html=`<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(ti)}</title><style>body{font:12.5px Arial,sans-serif;color:#111;max-width:860px;margin:20px auto;padding:0 14px}img{height:46px}h1{font-size:20px;color:#2B3A8C;margin:8px 0 2px}h2,h3,h4,h5{color:#2B3A8C}h2.n,h3.n,h4.n,h5.n{border-bottom:2px solid #E8561A;padding-bottom:3px;margin:22px 0 6px}h2.n{font-size:17px}h3.n{font-size:15px}h4.n,h5.n{font-size:13.5px}h4{font-size:12.5px;margin:10px 0 3px}table{border-collapse:collapse;width:100%;margin:4px 0 8px}th,td{border:1px solid #aaa;padding:4px 6px;text-align:left;vertical-align:top}th{background:#eef1fb}table.f th{width:34%;font-weight:normal;color:#333}.m{color:#555;font-size:12px}@media print{button{display:none}h2,h3,h4,h5{page-break-after:avoid}tr{page-break-inside:avoid}}</style><body><button onclick="print()">Imprimer / Enregistrer en PDF</button>
   ${logo?`<img src="${logo}" alt="NITA SA">`:""}<h1>${esc(ti)}</h1><div class="m">NITA SA – Service Archivage · Description conforme à la norme ISAD(G), 2e édition (CIA, 2000) · Édité le ${fmt(today())}</div>
   <h2 class="n">${esc(isLvl(k))} ${esc(isRef(k))} – ${esc(isTitre(k))}</h2>${isFicheHtml(k,true)}${(isSplit(k)[0]==="a"?isTree(k,0).replace(/^<h\d[^>]*>.*?<\/h\d>/,""):isKids(k).map(c=>isTree(c,1)).join(""))}</body></html>`;
   try{await dl.save({filename:"Instrument_recherche_"+isRef(k)+".html",data:html})}catch(e){if(!e||e.code!=="declined")toast("Export impossible : "+(e&&e.message||e))}

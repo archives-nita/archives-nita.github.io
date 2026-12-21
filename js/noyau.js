@@ -780,7 +780,7 @@ const plus=n=>{const d=new Date();d.setDate(d.getDate()+n);return ymd(d)};
 async function freeNum(c,p,a){const sb=window.GEDSB&&window.GEDSB();if(!sb)throw new Error("Connexion au serveur indisponible : réessayez.");const {data,error}=await sb.rpc("numero_suivant",{p_prefixe:p});if(error)throw error;if(typeof data!=="string"||!data.startsWith(p+"-"))throw new Error("Numéro non attribué par le serveur : réessayez.");return data}
 const fmt=d=>d?esc(String(d).split("-").reverse().join("/")):"–";
 const TYPES=["Chrono","Carton","Chemise","Volume relié"],MODES=["Consultation sur place","Prêt interne","Remise au service"];
-const APP_VER="17 déc. 2026 – Lecture des scans aussi quand l’application est en arrière-plan (onglet caché, fenêtre réduite) 5.36";
+const APP_VER="21 déc. 2026 – Numéros BS et BE donnés par le serveur, affichage plus lisible et adapté à tous les écrans, publication sécurisée 5.37";
 document.addEventListener("wheel",e=>{const n=e.target.closest&&e.target.closest(".secnav,.gtabs");if(!n||n.scrollWidth<=n.clientWidth+1||Math.abs(e.deltaX)>Math.abs(e.deltaY))return;n.scrollLeft+=e.deltaY;e.preventDefault()},{passive:false});
 let db=null,docs=[],prets=[],membres=[],destr=[],demandes=[],lots=[],versements=[],controles=[],user=null,P={id:null,name:"",email:"",owner:false,admin:false,write:true},tab="dash",f={q:"",dir:"",an:"",typ:"",s:"",st:""};
 try{const o=new URLSearchParams(location.search).get("ouvrir");if(["dash","team","adm","pret","inv","ged"].includes(o)){tab=o;if(o==="ged")try{sessionStorage.setItem("nita_gedvue","echanges")}catch(e){}history.replaceState(null,"",location.pathname+location.hash)}}catch(e){}
@@ -860,9 +860,9 @@ function qui(s){
 function yearChart(){
   const by={};docs.forEach(d=>{if(d.statut!=="detruit"&&d.annee)by[d.annee]=(by[d.annee]||0)+1});
   const ys=Object.keys(by).map(Number).sort((a,b)=>a-b);if(ys.length<2)return "";
-  let a=ys[0];const z=ys[ys.length-1],SPAN=innerWidth<520?11:24;if(z-a>SPAN)a=z-SPAN;const L=[];for(let y=a;y<=z;y++)L.push([y,by[y]||0]);
+  let a=ys[0];const z=ys[ys.length-1],SPAN=innerWidth<420?8:innerWidth<520?11:24;if(z-a>SPAN)a=z-SPAN;const L=[];for(let y=a;y<=z;y++)L.push([y,by[y]||0]);
   const mx=Math.max(1,...L.map(x=>x[1])),step=L.length>16?5:L.length>8?2:1,top=L.reduce((m,x)=>x[1]>m[1]?x:m,L[0]),old=ys.filter(y=>y<a).reduce((n,y)=>n+by[y],0);
-  return `<h2>Entrées par année</h2><div class="card ych"><div class="mu" style="margin-bottom:8px">Nombre d’entrées d’inventaire selon l’année du document${old?` (${old} entrée(s) antérieure(s) à ${a} non affichée(s))`:""}. Touchez une année pour voir ses documents.</div><div class="ycw">${L.map(([y,n])=>`<button class="ycb${y===top[0]?" ymx":""}" data-a="yr" data-v="${esc(y)}" aria-label="${y} : ${n} entrée(s)" data-t="${y} · ${n} entrée${n>1?"s":""}"><span class="ycv">${y===top[0]?n:""}</span><span class="ycp"><i style="height:${n?Math.max(2,n/mx*100):0}%"></i></span><span class="ycl">${(y-a)%step===0||y===z?(L.length>12?"’"+String(y).slice(2):y):""}</span></button>`).join("")}</div></div>`;
+  return `<h2>Entrées par année</h2><div class="card ych"><div class="mu" style="margin-bottom:8px">Nombre d’entrées d’inventaire selon l’année du document${old?` (${old} entrée(s) antérieure(s) à ${a} non affichée(s))`:""}. Touchez une année pour voir ses documents.</div><div class="ycw">${L.map(([y,n])=>`<button class="ycb${y===top[0]?" ymx":""}" data-a="yr" data-v="${esc(y)}" aria-label="${y} : ${n} entrée(s)" data-t="${y} · ${n} entrée${n>1?"s":""}"><span class="ycv">${y===top[0]?n:""}</span><span class="ycp"><i style="height:${n?Math.max(2,n/mx*100):0}%"></i></span><span class="ycl">${(z-y)%step===0?(L.length>12?"’"+String(y).slice(2):y):""}</span></button>`).join("")}</div></div>`;
 }
 function countUp(){
   const el0=document.querySelectorAll(".kpis .kpi b");if(!el0.length)return;
@@ -894,7 +894,7 @@ function dashCorps(s,by,max){return `${ready&&!docs.length?'<div class="card"><b
   ${P.stf?`<button class="kpi" data-a="pvgo"><b>${s.open.length}</b><span class="mu">Sorties en cours</span></button>
   <button class="kpi" data-a="pvgo"><b style="color:${s.late.length?"var(--er)":"inherit"}">${s.late.length}</b><span class="mu">En retard</span></button>`:P.dem?(n=>`<button class="kpi" data-a="tab" data-v="pret"><b>${n}</b><span class="mu">Mes demandes en cours</span></button>`)(demandes.filter(x=>x.par===P.id&&(x.statut==="a_valider"||x.statut==="validee")).length):""}</div>
   ${P.arch?"":msHTML()}${mesDem()}${todo()}${coursCarte()}${P.stf?qui(s):""}${P.stf&&nEchu()?`<div class="card late"><b>${nEchu()} entrée(s) à éliminer</b><div class="mu">Échéance dépassée selon le calendrier de conservation.</div><div class="acts"><button class="sm pri" data-a="tab" data-v="cons">Voir</button></div></div>`:""}${yearChart()}<h2>Unités par direction</h2>`+(Object.keys(by).sort(cmp).map(k=>`<div>${esc(k)} <span class="mu">(${by[k]})</span></div><div class="bar"><i style="width:${by[k]/max*100}%"></i></div>`).join("")||'<div class="vide"><span class="vdi" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg></span><div><div>Aucun document encore dans l’inventaire.</div><button class="sm pri w" data-a="new">+ Nouvelle entrée</button></div></div>')
-  +(P.stf&&s.late.length?`<h2 style="margin-top:16px">Retours en retard (${s.late.length})</h2>`+s.late.slice(0,5).map(pretCard).join("")+(s.late.length>5?`<div class="acts"><button class="sm pri" data-a="pvgo">Voir les ${s.late.length} retours en retard</button></div>`:""):"")+topStats()+(window.PLATFORM_SB?`<section class="sgl sgx" aria-label="Suggestions"><div class="sgxi" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.6.5 1 1.2 1 2V16h5.2v-.2c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z"/></svg></div><div class="sgxt"><b>Une idée ou un problème ?</b><span>Écrivez au Service Archivage : idée d’amélioration, problème rencontré ou question. La réponse vous arrive par e-mail.</span></div><button type="button" class="sgxb" data-a="sgopen">Écrire au Service Archivage</button></section>`:"")+`<p class="mu" style="font-size:11px;text-align:center;margin-top:18px">Archives NITA · version ${APP_VER}<br>© 2026 NITA SA – Service Archivage. Tous droits réservés.</p>`;
+  +(P.stf&&s.late.length?`<h2 style="margin-top:16px">Retours en retard (${s.late.length})</h2>`+s.late.slice(0,5).map(pretCard).join("")+(s.late.length>5?`<div class="acts"><button class="sm pri" data-a="pvgo">Voir les ${s.late.length} retours en retard</button></div>`:""):"")+topStats()+(window.PLATFORM_SB?`<section class="sgl sgx" aria-label="Suggestions"><div class="sgxi" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.6.5 1 1.2 1 2V16h5.2v-.2c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z"/></svg></div><div class="sgxt"><b>Une idée ou un problème ?</b><span>Écrivez au Service Archivage : idée d’amélioration, problème rencontré ou question. La réponse vous arrive par e-mail.</span></div><button type="button" class="sgxb" data-a="sgopen">Écrire au Service Archivage</button></section>`:"")+`<p class="mu" style="font-size:12px;text-align:center;margin-top:18px">Archives NITA · version ${APP_VER}<br>© 2026 NITA SA – Service Archivage. Tous droits réservés.</p>`;
 }
 
 const SK=new WeakMap();
@@ -965,7 +965,7 @@ function inv(){
 
 function pretCard(p){
   const op=p.statut==="en_cours";
-  return `<div class="card ${late(p)?"late":""}"><div class="top"><b>${tab==="pret"?`<input type="checkbox" class="psel" value="${esc(p.id)}" ${PS.has(p.id)?"checked":""} style="width:auto;min-height:0;margin-right:6px;vertical-align:middle">`:""}${esc(p.docLabel)}</b><span class="b ${p.statut==="annule"?"er":op?(late(p)?"er":"wa"):"ok"}">${p.statut==="annule"?"Annulée":op?(late(p)?"En retard · J+"+jRet(p):"En cours"):"Rendu"}</span></div>
+  return `<div class="card ${late(p)?"late":""}"><div class="top"><b>${tab==="pret"?`<input type="checkbox" class="psel" value="${esc(p.id)}" ${PS.has(p.id)?"checked":""} aria-label="Sélectionner cette sortie" style="margin-right:8px;vertical-align:middle">`:""}${esc(p.docLabel)}</b><span class="b ${p.statut==="annule"?"er":op?(late(p)?"er":"wa"):"ok"}">${p.statut==="annule"?"Annulée":op?(late(p)?"En retard · J+"+jRet(p):"En cours"):"Rendu"}</span></div>
   <div class="mu">${esc(p.demandeur)} (${esc(p.service)}) · ${esc(p.mode)}</div>${op&&p.finLe?`<div class="pfin"><b>Terminé : à récupérer</b> · signalé le ${fmt(String(p.finLe).slice(0,10))}${String(p.finLe).length>10?" à "+esc(String(p.finLe).slice(11,16)):""}${p.finNote?" · « "+esc(p.finNote)+" »":""}</div>`:""}
   <div class="mu">Sortie ${fmt(p.sortie)} · retour prévu ${fmt(p.prevu)}${p.retour?" · rendu le "+fmt(p.retour):""}${p.valide?" · validé par "+esc(p.valide):""}${p.valideUid?` · validé par <span data-uid="${esc(p.valideUid)}"></span>`:""}${p.par?` · saisi par <span data-uid="${esc(p.par)}"></span>`:""}</div>
   <div class="acts">${op?`<button class="sm pri w" data-a="back" data-v="${esc(p.id)}">Enregistrer le retour</button>${P.arch?`<button class="sm w" data-rs="${esc(p.grp||p.id)}">Relancer l’emprunteur</button>`:""}<button class="sm w lnk dg" data-a="canpret" data-v="${esc(p.id)}">Annuler la sortie</button>`:p.statut==="annule"?"":`<button class="sm w" data-a="undo" data-v="${esc(p.id)}">Annuler le retour</button>`}${(dm=>dm?`<button class="sm" data-a="ddet" data-v="${esc(dm.id)}">Voir la demande</button>`:"")(demOf(p))}</div></div>`;
@@ -1162,7 +1162,8 @@ function memoDocs(fn){let ref=null,val=null;return()=>{if(ref!==docs){ref=docs;v
 const lsSorted=memoDocs(()=>{const k=d=>norm((d.direction||"")+" \u0001"+(d.service||"")+" \u0001"+(d.intitule||""));return lsAv().map(d=>[k(d),d]).sort((a,b)=>a[0]<b[0]?-1:a[0]>b[0]?1:0).map(x=>x[1])});
 const dispSorted=memoDocs(()=>docs.filter(d=>d.statut==="disponible").sort((x,y)=>ocmp(x.direction,y.direction)||ocmp(x.service,y.service)||x.annee-y.annee||tcmp(x,y)));
 const LS=new Set();let lsT=0;
-function lsRef(){const y=String(new Date().getFullYear()),pre="BS-"+y+"-";let m=0;prets.forEach(p=>{if(p.ref&&p.ref.startsWith(pre))m=Math.max(m,parseInt(p.ref.slice(pre.length),10)||0)});return pre+String(m+1).padStart(3,"0")}
+/* 5.37 : numéro de bon de sortie (BS) attribué par le serveur, comme VERS, PV et CTRL : jamais deux fois le même */
+function lsRef(){return freeNum("prets","BS")}
 function lsAv(){return docs.filter(d=>d.statut==="disponible"&&d.ctl!=="absent")}
 function lsList(){
   const q=norm(($("#ls_q")||{}).value||""),t=($("#ls_t")||{}).value||"",w=q.split(" ").filter(Boolean);
@@ -1207,7 +1208,7 @@ async function saveLend(){
   if(g("mode")==="Prêt interne"&&!g("val"))return toast("Un prêt interne doit être validé par le chef de service ou le directeur.");
   const nod=$("#f_nodate").checked,prevu=nod?"":g("prevu");
   if(prevu&&g("sortie")&&prevu<g("sortie"))return toast("Le retour prévu ne peut pas précéder la date de sortie.");
-  const ref=lsRef(),grp=ref,btn=$("#dlg .pri");if(btn)btn.disabled=true;
+  const btn=$("#dlg .pri");if(btn)btn.disabled=true;let ref;try{ref=await lsRef()}catch(e){if(btn)btn.disabled=false;return fail(e)}const grp=ref;
   try{
     for(let i=0;i<sel.length;i+=20){
       await Promise.all(sel.slice(i,i+20).map(async d=>{
@@ -1376,8 +1377,9 @@ function openEntree(k){
 async function saveEntree(k){
   const ids=[...document.querySelectorAll(".enc:checked")].map(c=>c.value),sel=grpOf(k).filter(p=>ids.includes(p.id)&&p.statut==="en_cours");
   if(!sel.length)return toast("Cochez au moins un document rentré.");
-  const g=x=>$("#f_"+x).value.trim(),d=g("ed")||today(),pre="BE-"+new Date().getFullYear()+"-";let m=0;prets.forEach(p=>{if(p.refEntree&&p.refEntree.startsWith(pre))m=Math.max(m,parseInt(p.refEntree.slice(pre.length),10)||0)});
-  const ref=pre+String(m+1).padStart(3,"0"),btn=$("#dlg .pri");if(btn)btn.disabled=true;
+  const g=x=>$("#f_"+x).value.trim(),d=g("ed")||today();
+  /* 5.37 : numéro de bon d’entrée (BE) attribué par le serveur */
+  const btn=$("#dlg .pri");if(btn)btn.disabled=true;let ref;try{ref=await freeNum("prets","BE")}catch(e){if(btn)btn.disabled=false;return fail(e)}
   const extra={retour:d,statut:"rendu",retourPar:P.id||"",refEntree:ref,entreeRendu:g("erp"),entreeRecu:g("erc"),entreeObs:g("eobs")};
   try{
     for(let i=0;i<sel.length;i+=20)await Promise.all(sel.slice(i,i+20).map(async p=>{await db.doc("prets/"+p.id).update(extra);await db.doc("docs/"+p.docId).update({statut:"disponible"})}));
@@ -1408,7 +1410,7 @@ async function psRegrouper(){
   const L=psSel().filter(p=>!p.grp);if(L.length<2)return toast("Sélectionnez au moins 2 sorties individuelles.");
   const dem=[...new Set(L.map(p=>p.demandeur))];
   if(!await ask(`Regrouper ces ${L.length} documents en une seule sortie ?${dem.length>1?" Les demandeurs diffèrent : « "+L[0].demandeur+" » sera utilisé pour l’en-tête.":""}`,"Regrouper"))return;
-  const ref=lsRef(),ups=L.map(p=>{const d=docs.find(x=>x.id===p.docId)||{};return {p,u:{ref,grp:ref,titre:p.titre||d.intitule||"",type:p.type||d.type||"",cote:p.cote||d.cote||"",annee:p.annee||d.annee||"",direction:p.direction||d.direction||"",dservice:p.dservice||d.service||"",demandeur:L[0].demandeur,service:L[0].service,mode:L[0].mode,valide:L[0].valide||"",sortie:L.map(x=>x.sortie).filter(Boolean).sort()[0]||L[0].sortie,prevu:L.every(x=>x.prevu)?L.map(x=>x.prevu).sort().pop():""}}});
+  let ref;try{ref=await lsRef()}catch(e){return fail(e)}const ups=L.map(p=>{const d=docs.find(x=>x.id===p.docId)||{};return {p,u:{ref,grp:ref,titre:p.titre||d.intitule||"",type:p.type||d.type||"",cote:p.cote||d.cote||"",annee:p.annee||d.annee||"",direction:p.direction||d.direction||"",dservice:p.dservice||d.service||"",demandeur:L[0].demandeur,service:L[0].service,mode:L[0].mode,valide:L[0].valide||"",sortie:L.map(x=>x.sortie).filter(Boolean).sort()[0]||L[0].sortie,prevu:L.every(x=>x.prevu)?L.map(x=>x.prevu).sort().pop():""}}});
   try{
     for(let i=0;i<ups.length;i+=20)await Promise.all(ups.slice(i,i+20).map(x=>db.doc("prets/"+x.p.id).update(x.u)));
     jr("Regroupement de sorties",ref+" · "+L.length+" document(s)");PS.clear();
@@ -1431,7 +1433,5 @@ async function back(id){
   const p=prets.find(x=>x.id===id);if(!p)return;
   try{await db.doc("prets/"+id).update({retour:today(),statut:"rendu",retourPar:P.id||""});await db.doc("docs/"+p.docId).update({statut:"disponible"});jr("Retour enregistré",(p.ref||"")+" · "+(p.titre||p.docLabel));return true}catch(e){fail(e);return false}
 }
-
-
-
-
+/* 5.37 : le menu « Exporter et imprimer » (et tout menu .mnu) reste entièrement dans l’écran, quelle que soit la largeur */
+document.addEventListener("toggle",e=>{const d=e.target;if(!d||!d.classList||!d.classList.contains("mnu")||!d.open)return;const m=d.querySelector(".mnul");if(!m)return;const W=document.documentElement.clientWidth;m.style.left="0px";m.style.maxWidth=(W-16)+"px";const r=m.getBoundingClientRect();if(r.right>W-8)m.style.left=Math.round(Math.max(W-8-r.right,8-r.left))+"px"},true);
