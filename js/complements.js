@@ -78,7 +78,7 @@ try{
     let perso=false;try{perso=localStorage.getItem("arch_perso")==="1"}catch(e){}
     try{sessionStorage.clear()}catch(e){}
     if(perso)return;
-    try{["bonMail","arch_visiteur","bk"].forEach(k=>localStorage.removeItem(k));Object.keys(localStorage).filter(k=>/^ged_vu_/.test(k)).forEach(k=>localStorage.removeItem(k))}catch(e){}
+    try{["bonMail","arch_visiteur","bk","nita_dev_ok"].forEach(k=>localStorage.removeItem(k));Object.keys(localStorage).filter(k=>/^ged_vu_/.test(k)).forEach(k=>localStorage.removeItem(k))}catch(e){}
     try{await new Promise(r=>{const q=indexedDB.deleteDatabase("archives-bk");q.onsuccess=q.onerror=q.onblocked=()=>r();setTimeout(r,1500)})}catch(e){}
     /* le cache de l'application (code public, sans données) est conservé : la page suivante s'ouvre instantanément */
   };
