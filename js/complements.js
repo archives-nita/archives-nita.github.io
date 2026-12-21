@@ -447,7 +447,8 @@ try{
   document.addEventListener("pointerup",()=>{if(dr&&dr.m){dr.n.__nc=Date.now();dr.n.classList.remove("snd")}dr=null});
   document.addEventListener("click",e=>{const n=e.target.closest&&e.target.closest(".secnav");if(n&&n.__nc&&Date.now()-n.__nc<350){e.stopPropagation();e.preventDefault()}},true);
   /* construit avant l’affichage de l’écran : le contenu ne « saute » plus vers le bas */
-  new MutationObserver(build).observe(app,{childList:true,subtree:false});
+  /* 5.38 : sommaire des sections calculé juste après l’affichage de l’onglet (l’écran s’affiche d’abord) */
+  let bt=0;new MutationObserver(()=>{if(bt)return;bt=requestAnimationFrame(()=>setTimeout(()=>{bt=0;build()},0))}).observe(app,{childList:true,subtree:false});
   setTimeout(build,800);
 })();
 /* ---- Fiche : historique des versions (administrateur, lecture seule ; copie conservée par le serveur à chaque modification) ---- */
@@ -483,7 +484,7 @@ document.getElementById("dlg")&&document.getElementById("dlg").addEventListener(
       if(el&&el.closest&&el.closest("#app")&&el.closest(ZONE))gene=true}}finally{fb.style.pointerEvents=pe}
     /* effacé tout de suite ; réaffiché seulement quand la place reste libre (pas de clignotement en défilant) */
     if(gene){clearTimeout(libre.r);libre.r=0;B.add("fabc")}else if(B.contains("fabc")){if(libre.ok)B.remove("fabc");else if(!libre.r)libre.r=setTimeout(()=>{libre.r=0;requestAnimationFrame(()=>{libre.ok=1;libre()})},700)}libre.ok=0}
-  let t2=0;const plus=()=>{if(!t)t=requestAnimationFrame(libre);clearTimeout(t2);t2=setTimeout(()=>{if(!t)t=requestAnimationFrame(libre)},400)};window.fabLibre=plus;
+  let t2=0;/* 5.38 : vérifié juste après l’affichage, pas avant */const apres=()=>setTimeout(libre,160);const plus=()=>{if(!t)t=apres();clearTimeout(t2);t2=setTimeout(()=>{if(!t)t=apres()},400)};window.fabLibre=plus;
   addEventListener("scroll",plus,{passive:true});addEventListener("resize",plus);
   const app=document.getElementById("app");if(app&&window.MutationObserver)new MutationObserver(()=>{const fb=document.getElementById("fab");if(fb&&fb.style.visibility!=="hidden")plus()}).observe(app,{childList:true,subtree:true});plus()})();
 

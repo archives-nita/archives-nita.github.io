@@ -42,13 +42,17 @@ function navH(b,n){const l=b.dataset.l||b.textContent;return navIco(b.dataset.v|
 /* Téléphone et tablette : 4 onglets principaux + « Plus » (les autres onglets dans un panneau) */
 const NAV_PRI=["dash","inv","ged","pret","vers","isad","rap","cons"];
 function navMore(){const nv=document.querySelector("nav");if(!nv)return;let pb=document.getElementById("nplus");
-  /* 5.20 : rien à recalculer si les boutons, l’onglet actif, les pastilles et la largeur n’ont pas changé */
-  var cle=innerWidth+"|"+[].map.call(nv.querySelectorAll("button"),function(b){return b===pb?"":(b.dataset.v||b.id)+(b.style.display==="none"?"-":"+")+(b.hidden?"h":"")+(b.classList.contains("on")?"*":"")+(b._h||"").length}).join(",");if(pb&&nv._nmk===cle)return;nv._nmk=cle;
+  /* 5.20 / 5.38 : la répartition (4 onglets + « Plus ») ne se recalcule que si la largeur, le rôle ou les onglets visibles changent ;
+     un changement d’onglet ou de pastille ne met à jour que le bouton « Plus » (plus de recalcul forcé des styles à chaque affichage) */
+  var cle=innerWidth+"|"+document.documentElement.className+"|"+[].filter.call(document.body.classList,function(c){return /^r-/.test(c)}).join(".")+"|"+[].map.call(nv.querySelectorAll("button"),function(b){return b===pb?"":(b.dataset.v||b.id)+(b.style.display==="none"?"-":"+")+(b.hidden?"h":"")}).join(",");
+  if(pb&&nv._nmk===cle)return navPlus(nv,pb);nv._nmk=cle;
   if(!pb){pb=document.createElement("button");pb.type="button";pb.id="nplus";pb.setAttribute("aria-haspopup","dialog");nv.appendChild(pb);pb.addEventListener("click",navMoreOpen)}
   const all=[...nv.querySelectorAll("button")].filter(b=>b!==pb);all.forEach(b=>b.classList.remove("nmore"));
   const vis=all.filter(b=>b.style.display!=="none"&&getComputedStyle(b).display!=="none"),keep=[];
   NAV_PRI.forEach(v=>{const b=vis.find(x=>x.dataset.v===v);if(b&&keep.length<4)keep.push(b)});vis.forEach(b=>{if(keep.length<4&&!keep.includes(b))keep.push(b)});
-  const more=vis.filter(b=>!keep.includes(b));more.forEach(b=>b.classList.add("nmore"));
+  vis.filter(b=>!keep.includes(b)).forEach(b=>b.classList.add("nmore"));
+  navPlus(nv,pb)}
+function navPlus(nv,pb){const more=[...nv.querySelectorAll("button.nmore")];
   const n=more.reduce((t,b)=>{const e=b.querySelector(".nbg");return t+(e?(+e.textContent||0):0)},0),on=more.some(b=>b.classList.contains("on"));
   const h=navIco("plus")+'<span class="nl">Plus</span><span class="ns">Plus</span>'+(n?'<em class="nbg">'+n+'</em>':'');
   if(pb._h!==h){pb.innerHTML=h;pb._h=h}pb.classList.toggle("on",on);pb.hidden=!more.length;pb.setAttribute("aria-label","Plus d’onglets"+(n?" ("+n+" à traiter)":""))}

@@ -1,0 +1,32 @@
+// 5.38 : style « Clarté » (thème NITA par défaut) et fluidité (barre du bas et vérifications faites après l'affichage).
+const { launch } = require('./harness');
+const fs = require('fs'), path = require('path');
+let pass = 0, fail = 0; const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? '  ok  ' : 'ECHEC ') + m) };
+const H = { 'content-type': 'application/json', 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
+(async () => {
+  const root = path.resolve(__dirname, '..'), lire = f => fs.readFileSync(path.join(root, f), 'utf8');
+  const dem = lire('js/demarrage.js'), cpl = lire('js/complements.js'), css = lire('css/app.css');
+  ok(/function navPlus\(nv,pb\)/.test(dem) && /if\(pb&&nv\._nmk===cle\)return navPlus\(nv,pb\)/.test(dem) && !/classList\.contains\("on"\)\?"\*"/.test(dem), 'barre du bas : la répartition ne se recalcule pas à chaque changement d’onglet');
+  ok(/const apres=\(\)=>setTimeout\(libre,160\)/.test(cpl) && /bt=requestAnimationFrame\(\(\)=>setTimeout/.test(cpl), 'bouton « + » et sommaire des sections vérifiés après l’affichage');
+  ok(/5\.38 – Thème « Clarté »/.test(css), 'feuille de style : couche « Clarté »');
+  const h = await launch({ root, mfa: 'aal2', mobile: true, viewport: { width: 390, height: 844 } }); const p = h.page;
+  await p.route(/\/functions\/v1\/reseau/, r => r.fulfill({ status: 200, headers: H, body: '{"vpn":false}' }));
+  await p.goto(h.origin + '/');
+  await p.waitForFunction(() => window.SBME && window.SBME(), null, { timeout: 25000 }); await p.waitForTimeout(1500);
+  await p.waitForFunction(() => document.querySelector('#app .kpi.kpil'), null, { timeout: 8000 }).catch(() => { });
+  const st = await p.evaluate(() => { const g = e => e ? getComputedStyle(e) : {}; const hx = g(document.querySelector('#app .hx')), nv = g(document.querySelector('nav')), k = document.querySelector('#app .kpi.kpil');
+    return { theme: document.documentElement.dataset.theme, hx: hx.backgroundColor, hxb: hx.borderBottomColor, flou: nv.backdropFilter, kpil: !!(k && k.classList.contains('kpil')), kb: k ? getComputedStyle(k.querySelector('b')).color : '' } });
+  ok(st.theme === 'nita' && st.hx === 'rgb(37, 52, 138)' && st.hxb === 'rgb(232, 87, 27)', 'bandeau en aplat bleu NITA avec liseré orange (' + st.hx + ')');
+  ok(!st.flou || st.flou === 'none', 'aucun flou sur la barre du bas (plus fluide sur téléphone)');
+  ok(st.kpil && st.kb === 'rgb(177, 58, 12)', 'chiffre « En retard » mis en valeur en orange (' + st.kpil + ' ' + st.kb + ')');
+  const avant = await p.evaluate(() => document.querySelector('nav')._nmk);
+  await p.evaluate(() => document.querySelector('nav button[data-v="adm"]').click()); await p.waitForTimeout(600);
+  const r = await p.evaluate(() => ({ cle: document.querySelector('nav')._nmk, on: document.getElementById('nplus').classList.contains('on'), plus: !document.getElementById('nplus').hidden }));
+  ok(r.cle === avant && r.plus && r.on, 'onglet rangé dans « Plus » : bouton « Plus » marqué actif, sans nouvelle répartition');
+  await p.evaluate(() => document.querySelector('nav button[data-v="dash"]').click()); await p.waitForTimeout(600);
+  ok(!(await p.evaluate(() => document.getElementById('nplus').classList.contains('on'))), 'retour au tableau de bord : « Plus » n’est plus actif');
+  ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'aucun débordement horizontal');
+  ok(!h.errors.filter(e => /pageerror/.test(e)).length, 'aucune erreur de script');
+  await h.close();
+  console.log(pass + ' réussis, ' + fail + ' échec(s)'); process.exit(fail ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(1) });

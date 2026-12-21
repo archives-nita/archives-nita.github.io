@@ -1284,3 +1284,47 @@ details.card>summary{padding-block:10px;line-height:1.5;min-height:var(--cible)}
 .evit:focus{top:calc(env(safe-area-inset-top,0px) + 12px)}
 #app:focus{outline:none}
 .mnu:not([open])>.mnul{display:none}
+/* ===== 5.38 – Thème « Clarté » (NITA 2027) : thème NITA par défaut, sobre et lumineux =====
+   Une seule couche, construite sur les jetons de la 5.37 : aplats bleu NITA au lieu des dégradés, liseré orange,
+   cartes blanches à bord fin, aucun flou (plus fluide sur téléphone), chiffres nets. Les autres thèmes ne changent pas. */
+:root[data-theme="nita"]{--bg:#F4F6FB;--cd:#fff;--tx:#1B1F33;--mu:#555C78;--bd:#E3E6EF;--as:#EEF1FA;--fill:#25348A;--fill2:#1A2468;--glass:#fff;--gbd:#E3E6EF;--sh:0 1px 2px rgba(20,25,60,.05);--rcn:#1A2468;--rcn2:#25348A;--rci:#25348A;--rcc:#8F9BDB;--rco:#E8571B;--neo-r:18px;--neo-sh:0 1px 2px rgba(20,25,60,.04);--neo-ring:0 0 0 3px rgba(37,52,138,.22)}
+:root[data-theme="nita"] .rcx,:root[data-theme="nita"] .ltx,:root[data-theme="nita"] .sgx{--rcn:#1A2468;--rcn2:#25348A;--rci:#3F51C4;--rcc:#8F9BDB;--rco:#E8571B}
+:root[data-theme="nita"] body{background:var(--bg)}
+/* Aucun flou : barres et fenêtres opaques */
+:root[data-theme="nita"] .hd,:root[data-theme="nita"] nav,:root[data-theme="nita"] .gtabs,:root[data-theme="nita"] .secnav,:root[data-theme="nita"] .ltact,:root[data-theme="nita"] #toast,:root[data-theme="nita"] dialog.cmdk,:root[data-theme="nita"] #inst,:root[data-theme="nita"] .gtr-doc,:root[data-theme="nita"] #sbauth>div{-webkit-backdrop-filter:none;backdrop-filter:none}
+:root[data-theme="nita"] dialog::backdrop{-webkit-backdrop-filter:none;backdrop-filter:none;background:rgba(17,26,69,.42)}
+/* Bandeaux de page : aplat bleu NITA, liseré orange */
+:root[data-theme="nita"] #app .hx{background:#25348A;color:#fff;box-shadow:none;border:0;border-bottom:4px solid #E8571B}
+:root[data-theme="nita"] #app .hx::before,:root[data-theme="nita"] #app .hx::after{display:none}
+:root[data-theme="nita"] #app .hxe{color:#C8D0FF}
+:root[data-theme="nita"] #app .phd.hx .mu,:root[data-theme="nita"] #app .sal.hx .dt{color:#DCE1FF}
+:root[data-theme="nita"] #app .phd.hx .phi{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.24);box-shadow:none}
+:root[data-theme="nita"] #app .sal.hx .g b{background:none;-webkit-text-fill-color:#fff;color:#fff}
+/* Cartes et chiffres clés */
+:root[data-theme="nita"] #app .card{background:#fff;border:1px solid var(--bd);box-shadow:var(--neo-sh)}
+:root[data-theme="nita"] #app .kpi{background:#fff;border:1px solid var(--bd);box-shadow:none}
+:root[data-theme="nita"] #app .kpi::before{display:none}
+:root[data-theme="nita"] #app .kpi b{background:none;-webkit-text-fill-color:currentColor;color:#25348A}
+:root[data-theme="nita"] #app .kpi.kpil{background:#FFF4EE;border-color:#F6C7AE}
+:root[data-theme="nita"] #app .kpi.kpil b{color:#B13A0C!important}
+:root[data-theme="nita"] #app .kpi.kpil .mu,:root[data-theme="nita"] #app .kpi.kpil span{color:#8A3410}
+:root[data-theme="nita"] button.kpi:hover,:root[data-theme="nita"] #app button.kpi:hover{transform:none;border-color:#25348A}
+/* Boutons : aplat bleu, secondaires blancs bordés */
+:root[data-theme="nita"] button.pri,:root[data-theme="nita"] #app .row.seg>button.pri{background:#25348A;border-color:#25348A;color:#fff;box-shadow:none}
+:root[data-theme="nita"] button.pri:hover{background:#1A2468;filter:none}
+:root[data-theme="nita"] input,:root[data-theme="nita"] select,:root[data-theme="nita"] textarea{border-color:#8A90AB}
+/* Menus : onglet actif en aplat bleu (barre latérale et barre du bas) */
+:root[data-theme="nita"] nav button.on{background:#25348A!important;color:#fff!important;box-shadow:none!important}
+:root[data-theme="nita"] nav button:not(.on):hover{background:#EEF1FA}
+:root[data-theme="nita"] nav{background:#fff}
+/* Graphique des années */
+:root[data-theme="nita"] .ycb i{background:#8F9BDB;border-radius:8px 8px 3px 3px}
+:root[data-theme="nita"] .ycb.ymx i,:root[data-theme="nita"] .ycb:hover i{background:#25348A}
+/* Clarté : bandeaux de Reçus, Lettres et Suggestions dans le même style */
+:root[data-theme="nita"] .rchero,:root[data-theme="nita"] .sgx.sgl{background:#25348A;box-shadow:none;border-bottom:4px solid #E8571B}
+:root[data-theme="nita"] .rchero::before,:root[data-theme="nita"] .rchero::after,:root[data-theme="nita"] .sgx.sgl::after{display:none}
+:root[data-theme="nita"] .rcht{background:none;-webkit-text-fill-color:#fff;color:#fff}
+:root[data-theme="nita"] .rcring::before{background:#1A2468;box-shadow:none}
+:root[data-theme="nita"] .rcnav button.on{background:#25348A;box-shadow:none}
+:root[data-theme="nita"] .ltact .pri,:root[data-theme="nita"] .ltst span.cur,:root[data-theme="nita"] .ltic,:root[data-theme="nita"] .ltsn{background:#25348A}
+:root[data-theme="nita"] .rcx .card.rcpan::before,:root[data-theme="nita"] .ltx .card.rcpan::before{background:#E8571B;opacity:1}
