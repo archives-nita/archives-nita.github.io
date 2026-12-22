@@ -23,7 +23,7 @@ function calHTML(){
   const ys=[0,1,2,3,4,5].map(i=>y+i),mx=Math.max(1,...ys.map(k=>by[k]?by[k].D+by[k].A:0));
   return `<div class="card"><div class="top"><b>Calendrier de conservation</b><span class="mu">prochaine échéance : 1er janvier ${y+1} (dans ${j} jour${j>1?"s":""})</span></div>
   <div class="mu" style="margin:4px 0 8px">Entrées qui arriveront au terme de leur durée de conservation. Les responsables des services concernés sont prévenus 90 puis 30 jours avant l’échéance ; le Service Archivage reçoit un point chaque lundi.</div>
-  ${ys.map(k=>{const o=by[k]||{D:0,A:0},t=o.D+o.A;return `<div class="calr"><span>1er janvier ${k+1}</span><span class="mu">${t?t+" entrée(s)"+(o.D?" · "+o.D+" à éliminer":"")+(o.A?" · "+o.A+" sort final à décider":""):"aucune entrée"}</span></div><div class="bar"><i style="width:${t/mx*100}%"></i></div>`}).join("")}</div>`;
+  ${ys.map(k=>{const o=by[k]||{D:0,A:0},t=o.D+o.A;return `<div class="calr"><span>1er janvier ${k+1}</span><span class="mu">${t?t+accNb(t," entrée(s)")+(o.D?" · "+o.D+" à éliminer":"")+(o.A?" · "+o.A+" sort final à décider":""):"aucune entrée"}</span></div><div class="bar"><i style="width:${t/mx*100}%"></i></div>`}).join("")}</div>`;
 }
 async function mkList(el){
   if(!el.length)return;const p0=el[0];
@@ -33,7 +33,7 @@ async function mkList(el){
     const ops=[{k:"i",p:"destructions/"+hid(num),o:{num,statut:"a_valider",motif:"Expiration de la durée de conservation (calendrier, Annexe 21)",sensible:false,ap:{},par:P.id||"x",creeLe:today(),direction:p0.direction,srv:[...new Set(el.map(d=>d.service))],items:el.map(d=>({id:d.id,label:`${d.intitule} (${d.service}, ${d.annee})`,nb:d.nb,fin:fin(d)}))}},
       ...el.map(d=>({k:"u",p:"docs/"+d.id,o:{liste:num}}))];
     try{await db.lot(ops)}catch(e){if(essai<2&&/duplicate|23505|unique/i.test((e&&(e.message||e.code))||""))continue;throw e}
-    jr("Liste de destruction créée",num+" · "+el.length+" entrée(s)");return num;
+    jr("Liste de destruction créée",num+" · "+el.length+accNb(el.length," entrée(s)"));return num;
   }
 }
 function prepEl(){
@@ -42,7 +42,7 @@ function prepEl(){
   if(!ks.length)return toast("Aucune entrée arrivée à échéance.");
   $("#dlg").innerHTML=`<h2>Préparer les listes d’élimination</h2><p class="mu">Une liste par service (150 entrées au plus par liste). Chaque liste suit ensuite le circuit de validation : chef de service, directeur, Directeur AJ/RH, Directeur Normes et Conformité, et DGA si elle est sensible. Aucune destruction n’est possible sans tous les visas.</p>
   <div class="row"><button class="sm" type="button" data-a="pelall">Tout cocher</button><button class="sm" type="button" data-a="pelnone">Tout décocher</button></div>
-  ${ks.map((k,i)=>{const [d,sv]=k.split("\u0001");return `<label class="pel"><input type="checkbox" class="pelx" data-k="${i}" checked><span><b>${esc(sv||"Service non précisé")}</b> <span class="mu">· ${esc(d)}</span><br><span class="mu">${G[k].length} entrée(s)${nl(k)>1?" · "+nl(k)+" listes":""}</span></span></label>`}).join("")}
+  ${ks.map((k,i)=>{const [d,sv]=k.split("\u0001");return `<label class="pel"><input type="checkbox" class="pelx" data-k="${i}" checked><span><b>${esc(sv||"Service non précisé")}</b> <span class="mu">· ${esc(d)}</span><br><span class="mu">${G[k].length} entrée${pls(G[k].length)}${nl(k)>1?" · "+nl(k)+" listes":""}</span></span></label>`}).join("")}
   <div class="acts"><button class="pri w" data-a="pelgo">Créer les listes</button><button data-a="close">Annuler</button></div>`;
   window.__PEL={G,ks};$("#dlg").showModal();
 }
@@ -52,7 +52,7 @@ async function pelGo(){
   const b=$('#dlg [data-a="pelgo"]');if(b)b.disabled=true;let n=0,e0=0;
   for(const k of sel){const L=Z.G[k].map(d=>docs.find(x=>x.id===d.id)).filter(d=>d&&echu(d));for(let i=0;i<L.length;i+=150){if(b)b.textContent="Création de la liste "+(n+1)+"…";try{await mkList(L.slice(i,i+150));n++}catch(e){e0++}}}
   if($("#dlg").open)$("#dlg").close();window.__PEL=null;
-  toast(n+" liste(s) d’élimination créée(s)"+(e0?", "+e0+" échec(s)":"")+" : elles attendent maintenant les visas.");
+  toast(n+accNb(n," liste(s) d’élimination créée(s)")+(e0?", "+e0+accNb(e0," échec(s)"):"")+" : elles attendent maintenant les visas.");
 }
 const aeval=d=>{const c=cal(d.cat),f=fin(d);return !!(c&&f&&(c[3]==="P"||c[3]==="T")&&new Date().getFullYear()>f&&!d.gel&&d.statut==="disponible")};
 const cb=d=>(d.ctl==="absent"?'<span class="b er">Introuvable</span> ':d.ctl==="degrade"?'<span class="b wa">Dégradé</span> ':"")+cb0(d);
@@ -142,7 +142,7 @@ async function actRapport(){
       {titre:"Synthèse par type d’action",cols:[{w:380},{w:135.28,al:"r"}],head:["Action","Nombre"],rows:cnt(j=>j.act)},
       {titre:"Détail chronologique",cols:[{w:78},{w:100},{w:120},{w:217.28}],head:["Date / heure","Utilisateur","Action","Détail"],rows:L.map(j=>[hm(j.t),j.nom||"?",j.act||"",j.label||""])}],
     sign:["Chef du Service Archivage","Direction (visa)"]});
-  pdfDialog("Rapport d’activité ("+r.lab+")","rapport-activite-"+r.code+".pdf",blob,"Rapport d’activité – "+r.lab+" – NITA SA Archivage",`Bonjour,\n\nVeuillez trouver le rapport d’activité et de modifications du Service Archivage : ${r.lab} (${L.length} action(s)).\n\nCordialement,\n${P.name||"Service Archivage"}\nNITA SA – Service Archivage`);
+  pdfDialog("Rapport d’activité ("+r.lab+")","rapport-activite-"+r.code+".pdf",blob,"Rapport d’activité – "+r.lab+" – NITA SA Archivage",`Bonjour,\n\nVeuillez trouver le rapport d’activité et de modifications du Service Archivage : ${r.lab} (${L.length} action${pls(L.length)}).\n\nCordialement,\n${P.name||"Service Archivage"}\nNITA SA – Service Archivage`);
 }
 function demSec(){
   const all=(P.arch||P.val)?demandes:demandes.filter(x=>x.par===P.id);
@@ -152,7 +152,7 @@ function demSec(){
 }
 let DS=new Map();
 const dItems=x=>x.items&&x.items.length?x.items:[{id:x.docId,label:x.docLabel}];
-function dsSel(){const n=DS.size;$("#f_dsel").innerHTML=n?`<b>${n} document(s) sélectionné(s)</b> : ${[...DS.values()].map(esc).join(" ; ")}`:"Aucun document sélectionné pour l’instant.";}
+function dsSel(){const n=DS.size;$("#f_dsel").innerHTML=n?`<b>${n} document${pls(n)} sélectionné${pls(n)}</b> : ${[...DS.values()].map(esc).join(" ; ")}`:"Aucun document sélectionné pour l’instant.";}
 function dsSrv(){const dr=$("#f_ddir").value,sv=[...new Set(docs.filter(d=>d.statut==="disponible"&&(!dr||d.direction===dr)).map(d=>d.service).filter(Boolean))].sort(ocmp);$("#f_dsrv").innerHTML='<option value="">Tous les services</option>'+sv.map(x=>`<option>${esc(x)}</option>`).join("")}
 function fillDocs(){
   const ws=norm($("#f_dq").value).split(" ").filter(Boolean),dr=$("#f_ddir").value,sv=$("#f_dsrv").value,an=$("#f_dan").value;
@@ -162,7 +162,7 @@ function fillDocs(){
   const rc=$("#f_drc");if(rc){const q=$("#f_dq").value.trim(),ok=window.PLATFORM_SB&&!P.lect&&!P.obs;
     rc.innerHTML=!ok?"":!all.length&&q?`<div class="card" style="margin-top:6px;border-color:var(--wa)"><b>Vous ne trouvez pas ce document ?</b><div class="mu" style="margin:2px 0 6px">Il est peut-être classé sous un autre intitulé, dans la GED, ou détenu par un autre service. Publiez une recherche : vos collègues et le Service Archivage vous aideront à le localiser.</div><button class="sm pri" data-a="rcdepuis">Publier une recherche « ${esc(q.slice(0,60))} »</button></div>`
       :`<div class="mu" style="margin-top:6px;font-size:13px">Vous ne trouvez pas le document ? <button class="sm" data-a="rcdepuis">Publier une recherche</button></div>`}
-  $("#f_dn").textContent=all.length>60?`${all.length} résultats, 60 affichés : précisez l’intitulé ou filtrez par direction, service et année.`:`${all.length} document(s) disponible(s).`;
+  $("#f_dn").textContent=all.length>60?`${all.length} résultats, 60 affichés : précisez l’intitulé ou filtrez par direction, service et année.`:`${all.length} document${pls(all.length)} disponible${pls(all.length)}.`;
 }
 function openDem(preMode){
   DS=new Map();const dirs=[...new Set(docs.filter(d=>d.statut==="disponible").map(d=>d.direction).filter(Boolean))].sort(ocmp);
@@ -193,16 +193,16 @@ async function saveDem(){
   const g=k=>$("#f_"+k).value.trim(),sel=[...DS.keys()].map(id=>docs.find(x=>x.id===id)).filter(Boolean);
   if(!sel.length||!g("nom")||!g("srv")||!g("poste")||!g("objet"))return toast("Au moins un document, le nom et prénom, le service, le poste et l’objet sont obligatoires.");
   const loan=["Prêt interne","Remise au service"].includes(g("mode"));if(loan&&!g("ret"))return toast("Indiquez la date de retour souhaitée du document.");
-  const items=sel.map(d=>({id:d.id,label:`${d.intitule} (${d.annee}, ${d.service})`})),label=items.length>1?`${items[0].label} + ${items.length-1} autre(s)`:items[0].label;
+  const items=sel.map(d=>({id:d.id,label:`${d.intitule} (${d.annee}, ${d.service})`})),label=items.length>1?`${items[0].label} + ${nbAcc(items.length-1," autre(s)")}`:items[0].label;
   try{localStorage.setItem("nita_poste",g("poste"))}catch(e){}
-  try{await db.collection("demandes").doc().set({docId:items[0].id,docLabel:label,items,nom:g("nom"),srv:g("srv"),poste:g("poste"),mode:g("mode"),objet:g("objet"),sou:g("sou"),ret:loan?g("ret"):"",statut:"a_valider",par:P.id||"x",creeLe:today()});jr("Demande créée",items.length+" document(s) · "+items[0].label+" · "+g("nom")+" ("+g("srv")+")");$("#dlg").close()}catch(e){fail(e)}
+  try{await db.collection("demandes").doc().set({docId:items[0].id,docLabel:label,items,nom:g("nom"),srv:g("srv"),poste:g("poste"),mode:g("mode"),objet:g("objet"),sou:g("sou"),ret:loan?g("ret"):"",statut:"a_valider",par:P.id||"x",creeLe:today()});jr("Demande créée",items.length+accNb(items.length," document(s) · ")+items[0].label+" · "+g("nom")+" ("+g("srv")+")");$("#dlg").close()}catch(e){fail(e)}
 }
 async function treatDem(id){
   const x=demandes.find(y=>y.id===id);if(!x)return;
   if(x.mode==="Copie scannée"){const it=dItems(x)[0];return openCopie(it&&it.id,{demId:id,uid:x.par,nom:x.nom,srv:x.srv,piece:x.objet,motif:x.motif})}
   const its=dItems(x).map(i=>docs.find(z=>z.id===i.id)).filter(Boolean),ok=its.filter(d=>d.statut==="disponible"),ko=its.length-ok.length;
   if(!ok.length)return toast("Ces documents ne sont plus disponibles.");
-  if(ko&&!await ask(ko+" document(s) de cette demande ne sont plus disponibles. Enregistrer la sortie des "+ok.length+" autre(s) ?","Traiter la demande"))return;
+  if(ko&&!await ask(ko+accNb(ko," document(s) de cette demande ne sont plus disponibles. Enregistrer la sortie des ")+ok.length+accNb(ok.length," autre(s) ?"),"Traiter la demande"))return;
   let nom=x.nom||"Demandeur";if(!x.nom)try{const ps=await user.profiles([x.par]);nom=(ps[x.par]&&ps[x.par].name)||nom}catch(e){}
   let ref;try{ref=await lsRef()}catch(e){return fail(e)}
   const sp=x.mode==="Consultation sur place",in7=plus(7),grp=ref;
@@ -211,12 +211,12 @@ async function treatDem(id){
     await db.lot([...ok.flatMap(d=>[
       {k:"i",p:"prets/"+db.collection("prets").doc().id,o:{demId:id,docId:d.id,docLabel:`${d.intitule} (${d.annee}, ${d.service})`,titre:d.intitule||"",type:d.type||"",cote:d.cote||"",annee:d.annee||"",direction:d.direction||"",dservice:d.service||"",ref,grp,demandeur:nom,emp:x.par||"",service:x.srv,mode:x.mode,valide:"",valideUid:x.valPar||"",sortie:today(),prevu:sp?today():(x.ret||in7),retour:"",statut:"en_cours",par:P.id||""}},
       {k:"u",p:"docs/"+d.id,o:{statut:"en_pret"}}]),{k:"u",p:"demandes/"+id,o:{statut:"traitee"}}]);
-    jr(ok.length>1?"Sortie groupée (demande traitée)":"Demande traitée : sortie enregistrée",ref+" · "+ok.length+" document(s) · "+nom);
+    jr(ok.length>1?"Sortie groupée (demande traitée)":"Demande traitée : sortie enregistrée",ref+" · "+ok.length+accNb(ok.length," document(s) · ")+nom);
   }catch(e){fail(e)}
 }
 async function demCancelSortie(id){
   const x=demandes.find(y=>y.id===id),ps=prets.filter(p=>p.demId===id&&p.statut==="en_cours");if(!x||!ps.length)return;
-  if(!await ask("Annuler la demande et la sortie de "+ps.length+" document(s) ? Les documents redeviennent disponibles.","Annuler la sortie"))return;
+  if(!await ask("Annuler la demande et la sortie de "+ps.length+accNb(ps.length," document(s) ? Les documents redeviennent disponibles."),"Annuler la sortie"))return;
   try{await db.lot([...ps.flatMap(p=>[{k:"u",p:"prets/"+p.id,o:{statut:"annule",annuleLe:today(),annulePar:P.id||""}},{k:"u",p:"docs/"+p.docId,o:{statut:"disponible"}}]),{k:"u",p:"demandes/"+id,o:{statut:"annulee",annuleLe:today(),annulePar:P.id||""}}]);
     jr("Demande et sortie annulées",x.docLabel);const L2=$("#dlg");if(L2.open)L2.close()}catch(e){fail(e)}
 }
@@ -225,7 +225,7 @@ function destCard(x){
   const done=x.statut==="detruit",ap=x.ap||{},ok=AP.filter((a,i)=>i<4||x.sensible).every((a,i)=>ap[i]),n=(x.items||[]).reduce((s,i)=>s+(+i.nb||0),0);
   return `<div class="card"><div class="top"><b>${esc(x.num)}</b><span class="b ${done?"ok":"wa"}">${done?"Détruit le "+fmt(x.date):"En préparation"}</span></div>
   <div class="mu">${(x.items||[]).length} entrées · ${n} unités · ${esc((x.srv||[]).join(", "))}</div>
-  ${done?`<div class="mu">${esc(x.methode)} · en présence de ${esc(x.obs)} · motif : ${esc(x.motif)}</div>`:`${destBloq(x).length?`<div class="mu" style="color:var(--bad,#b42318);margin:6px 0"><b>${destBloq(x).length} entrée(s) gelée(s) ou en sortie</b> : la destruction sera refusée tant qu’elles restent dans la liste. <button class="sm w" type="button" data-a="dxret" data-v="${esc(x.id)}">Retirer ces entrées de la liste</button></div>`:""}<details><summary class="mu">Documents concernés</summary>${(x.items||[]).map(i=>`<div class="mu">• ${esc(i.label)} (fin ${i.fin})</div>`).join("")}</details>
+  ${done?`<div class="mu">${esc(x.methode)} · en présence de ${esc(x.obs)} · motif : ${esc(x.motif)}</div>`:`${destBloq(x).length?`<div class="mu" style="color:var(--bad,#b42318);margin:6px 0"><b>${nbAcc(destBloq(x).length," entrée(s) gelée(s)")} ou en sortie</b> : la destruction sera refusée tant qu’elles restent dans la liste. <button class="sm w" type="button" data-a="dxret" data-v="${esc(x.id)}">Retirer ces entrées de la liste</button></div>`:""}<details><summary class="mu">Documents concernés</summary>${(x.items||[]).map(i=>`<div class="mu">• ${esc(i.label)} (fin ${i.fin})</div>`).join("")}</details>
   ${AP.map((a,i)=>i<4||x.sensible?`<div class="top"><span>${ap[i]?"✔":"○"} ${a}${ap[i]?` · <span data-uid="${esc(ap[i])}"></span>`:""}</span>${!ap[i]&&P.val&&visaOk(i,x)?`<button class="sm" data-a="apv" data-v="${esc(x.id)}" data-k="${esc(i)}">Valider</button>`:""}</div>`:"").join("")}
   <div class="acts"><button class="sm" data-a="sens" data-v="${esc(x.id)}" ${P.val?"":"disabled"}>Document sensible : ${x.sensible?"oui":"non"}</button>${ok&&!destBloq(x).length?`<button class="sm pri w" data-a="exec" data-v="${esc(x.id)}">Enregistrer la destruction</button>`:""}<button class="sm w" data-a="cxl" data-v="${esc(x.id)}">Annuler la liste</button><button class="sm" data-a="xpv" data-v="${esc(x.id)}">Exporter la liste</button></div>`}${done?`<div class="acts"><button class="sm" data-a="xpv" data-v="${esc(x.id)}">Exporter le PV</button></div>`:""}</div>`;
 }
@@ -235,7 +235,7 @@ function echeancier(){
   const ys=Object.keys(by).sort(),mx=Math.max(1,...ys.map(y=>by[y].n));if(!ys.length)return "";
   return `<details class="card" style="margin:8px 0"><summary style="cursor:pointer"><b>Échéancier de conservation</b> <span class="mu">(${A.length} entrées classées)</span></summary>
   <div class="mu" style="margin:6px 0">Année à partir de laquelle la durée de conservation est écoulée, selon la catégorie et l’année du document.</div>
-  ${ys.map(y=>`<div>${esc(y)} <span class="mu">· ${by[y].n} entrée(s)${by[y].D?" · "+by[y].D+" à détruire":""}${by[y].V?" · "+by[y].V+" à conserver, verser ou trier":""}</span></div><div class="bar"><i style="width:${by[y].n/mx*100}%"></i></div>`).join("")}
+  ${ys.map(y=>`<div>${esc(y)} <span class="mu">· ${by[y].n} entrée${pls(by[y].n)}${by[y].D?" · "+by[y].D+" à détruire":""}${by[y].V?" · "+by[y].V+" à conserver, verser ou trier":""}</span></div><div class="bar"><i style="width:${by[y].n/mx*100}%"></i></div>`).join("")}
   <div style="margin-top:10px"><b>Par catégorie</b></div>${Object.values(bc).sort((a,b)=>cmp(a.c[0],b.c[0])).map(o=>`<div class="mu">${esc(o.c[0])} – ${esc(o.c[1])} · ${o.c[2]?o.c[2]+" ans":"sans limite"} · ${esc(SORT[o.c[3]]||"")} : <b>${o.n}</b></div>`).join("")}</details>`;
 }
 function cons(){
@@ -253,10 +253,10 @@ function cons(){
 const destBloq=x=>(x.items||[]).map(i=>docs.find(d=>d.id===i.id)).filter(d=>d&&d.statut!=="detruit"&&(d.gel||d.statut==="en_pret"));
 async function destRetirer(id){
   const x=destr.find(y=>y.id===id),bl=x?destBloq(x):[];if(!bl.length)return;
-  if(!await ask("Retirer de la liste "+x.num+" les "+bl.length+" entrée(s) gelée(s) ou en sortie ? Elles pourront figurer dans une liste ultérieure.","Retirer"))return;
+  if(!await ask("Retirer de la liste "+x.num+" les "+bl.length+accNb(bl.length," entrée(s) gelée(s) ou en sortie ? Elles pourront figurer dans une liste ultérieure."),"Retirer"))return;
   const ids=new Set(bl.map(d=>d.id));
   try{await db.lot([{k:"u",p:"destructions/"+id,o:{items:x.items.filter(i=>!ids.has(i.id))}},...bl.filter(d=>d.liste===x.num).map(d=>({k:"u",p:"docs/"+d.id,o:{liste:""}}))]);
-    jr("Entrées retirées d’une liste de destruction",x.num+" · "+bl.length+" entrée(s) gelée(s) ou en sortie");toast(bl.length+" entrée(s) retirée(s) de la liste.")}catch(e){fail(e)}
+    jr("Entrées retirées d’une liste de destruction",x.num+" · "+bl.length+accNb(bl.length," entrée(s) gelée(s) ou en sortie"));toast(bl.length+accNb(bl.length," entrée(s) retirée(s) de la liste."))}catch(e){fail(e)}
 }
 async function cancelList(id){
   const x=destr.find(y=>y.id===id);if(!x||!await ask("Annuler cette liste de destruction ?"))return;
@@ -284,12 +284,12 @@ async function doExec(id){
   const manq=AP.filter((a,i)=>i<4||x.sensible).filter((a,i)=>!(x.ap||{})[i]);
   if(manq.length)return toast("Destruction impossible : validation manquante ("+manq.join(", ")+").");
   if(!/^\d{4}-\d{2}-\d{2}$/.test(g("dt"))||g("dt")>today())return toast("Indiquez une date de destruction valide (pas dans le futur).");
-  const bl=destBloq(x);if(bl.length)return toast("Destruction impossible : "+bl.length+" entrée(s) gelée(s) ou en sortie. Retirez-les d’abord de la liste.");
+  const bl=destBloq(x);if(bl.length)return toast("Destruction impossible : "+bl.length+accNb(bl.length," entrée(s) gelée(s) ou en sortie. Retirez-les d’abord de la liste."));
   try{
     /* 4.96 : entrées détruites et PV enregistrés ensemble (tout ou rien) ; le serveur refuse aussi toute entrée gelée ou en sortie */
     await db.lot([...(x.items||[]).filter(it=>{const d=docs.find(z=>z.id===it.id);return !d||d.statut!=="detruit"}).map(it=>({k:"u",p:"docs/"+it.id,o:{statut:"detruit",pv:x.num,detruitLe:g("dt")}})),
       {k:"u",p:"destructions/"+id,o:{statut:"detruit",methode:g("met"),obs:g("obs"),date:g("dt"),execPar:P.id||"x"}}]);
-    jr("Destruction exécutée",x.num+" · "+x.items.length+" entrée(s)");$("#dlg").close();
+    jr("Destruction exécutée",x.num+" · "+x.items.length+accNb(x.items.length," entrée(s)"));$("#dlg").close();
   }catch(e){fail(e)}
 }
 
@@ -303,7 +303,7 @@ function bulkSel(){
 function bulkPreview(){
   const out=$("#bcount");if(!out||!$("#f_bc"))return;
   const s=bulkSel();
-  out.innerHTML=`<b>${s.length}</b> entrée(s) concernée(s)`+(s.length?"<br>Exemples : "+s.slice(0,5).map(d=>esc(d.intitule)).join(" · "):"");
+  out.innerHTML=`<b>${s.length}</b> entrée${pls(s.length)} concernée${pls(s.length)}`+(s.length?"<br>Exemples : "+s.slice(0,5).map(d=>esc(d.intitule)).join(" · "):"");
   $("#go2").disabled=!s.length||!$("#f_bc").value;
 }
 function openBulk(){
@@ -321,14 +321,14 @@ function openBulk(){
 }
 async function doBulk(){
   const s=bulkSel(),c=$("#f_bc").value;if(!s.length||!c)return;
-  if(!await ask(`Appliquer cette catégorie à ${s.length} entrée(s) ?`))return;
+  if(!await ask(`Appliquer cette catégorie à ${s.length} entrée${pls(s.length)} ?`))return;
   $("#go2").disabled=true;
   try{
     for(let i=0;i<s.length;i+=200){
       await db.lot(s.slice(i,i+200).map(d=>({k:"u",p:"docs/"+d.id,o:{cat:c}})));
       $("#bcount").textContent=`Application… ${Math.min(s.length,i+200)} / ${s.length}`;
     }
-    $("#bcount").textContent=`Terminé : ${s.length} entrée(s) mises à jour.`;
+    $("#bcount").textContent=`Terminé : ${s.length} entrée${pls(s.length)} mises à jour.`;
   }catch(e){$("#bcount").textContent="Interrompu : "+(e&&e.message||e);$("#go2").disabled=false}
 }
 
@@ -351,13 +351,13 @@ function repAudit(D){
   const okn=X.filter(x=>x.ok).length,v=x=>x==null?"–":x,RL={admin:"Administrateurs",archiviste:"Archivistes",responsable:"Responsables de service",demandeur:"Demandeurs",lecteur:"Lecteurs"};
   const REC=[[/Double vérification/,"Activer la double vérification sur chaque compte administrateur ou archiviste (Équipe)."],[/inutilisés/,"Désactiver les comptes inutilisés, ou relancer leurs titulaires."],[/Traçabilité/,"Contrôler le registre de preuves (Administration › Santé du système) et le scellement nocturne."],[/Sauvegardes/,"Examiner le journal des sauvegardes et relancer une sauvegarde."],[/restauration/,"Lancer un test de restauration (Santé du système › Tester la restauration)."],[/Calendrier/,"Affecter une catégorie de conservation aux entrées non classées (Conservation › Affecter une catégorie en masse)."],[/Éliminations/,"Préparer les listes d’élimination des entrées échues (Conservation › Préparer les listes d’élimination) et les faire valider."],[/Cloisonnement/,"Activer le cloisonnement après avoir rattaché chaque compte à son service."],[/Surveillance/,"Réactiver la tâche planifiée de surveillance de sécurité."],[/santé/,"Traiter les points signalés par le contrôle de santé quotidien."],[/vulnérabilités/,"Mettre à jour les bibliothèques concernées (préparées et testées par la veille mensuelle), puis publier la version corrigée de l’application."]];
   const rec=X.filter(x=>!x.ok).map(x=>{const r=REC.find(z=>z[0].test(x.point));return [x.point,r?r[1]:"À examiner."]});
-  if(A.retards)rec.push(["Documents en retard de restitution",A.retards+" sortie(s) en retard : relancer les emprunteurs (onglet Prêts)."]);
+  if(A.retards)rec.push(["Documents en retard de restitution",A.retards+accNb(A.retards," sortie(s) en retard : relancer les emprunteurs (onglet Prêts).")]);
   if(N.introuvables||N.degrades)rec.push(["Contrôle physique",(N.introuvables||0)+" entrée(s) introuvable(s) et "+(N.degrades||0)+" dégradée(s) : rechercher ou faire restaurer."]);
-  if(N.problemes_ouverts)rec.push(["Problèmes signalés par les utilisateurs",N.problemes_ouverts+" signalement(s) encore ouvert(s) : les traiter (Administration › Suggestions)."]);
-  if(Cp&&+Cp.retard)rec.push(["Campagne de versement "+Cp.annee,Cp.retard+" service(s) en retard : les relancer."]);
+  if(N.problemes_ouverts)rec.push(["Problèmes signalés par les utilisateurs",N.problemes_ouverts+accNb(N.problemes_ouverts," signalement(s) encore ouvert(s) : les traiter (Administration › Suggestions).")]);
+  if(Cp&&+Cp.retard)rec.push(["Campagne de versement "+Cp.annee,Cp.retard+accNb(Cp.retard," service(s) en retard : les relancer.")]);
   if(!rec.length)rec.push(["Aucune action corrective","Tous les points contrôlés sont conformes : maintenir les contrôles en place."]);
   return {titre:"Rapport d’audit et de conformité",ref:"AUD-"+(pd.debut||"")+"-"+(pd.fin||""),audit:true,
-  meta:[["Période","Du "+fmtR(pd.debut)+" au "+fmtR(pd.fin)+" ("+v(pd.jours)+" jours)"],["Conformité",okn+" point(s) conforme(s) sur "+X.length],["Service","Service Archivage – NITA SA"],["Établi par",D.par||P.name||""],["Généré le",D.genere_le||""]],
+  meta:[["Période","Du "+fmtR(pd.debut)+" au "+fmtR(pd.fin)+" ("+v(pd.jours)+" jours)"],["Conformité",okn+accNb(okn," point(s) conforme(s) sur ")+X.length],["Service","Service Archivage – NITA SA"],["Établi par",D.par||P.name||""],["Généré le",D.genere_le||""]],
   sections:[
   {titre:"Synthèse",head:["Indicateur","Valeur"],rows:[["Points de conformité respectés",okn+" / "+X.length],["Comptes actifs",v(C.actifs)],["Comptes à privilèges sans double vérification",v(C.privilegies_sans_mfa)],["Alertes de sécurité émises",v(N.alertes_securite)],["Connexions refusées (VPN, proxy, Tor)",v(N.vpn)],["Entrées échues sans liste d’élimination",v(K.echues_non_traitees)],["Sauvegardes réussies / en échec",v(I.sauvegardes_ok)+" / "+v(I.sauvegardes_echec)],["Intégrité du journal",I.preuves_ok?"Vérifiée ("+v(I.preuves_verifiees)+" preuves)":"Anomalie détectée"]]},
   {titre:"Points de conformité",head:["Référence","Point de contrôle","État","Constat"],w:[0.17,0.36,0.12,0.35],rows:X.map(x=>[x.ref,x.point,x.ok?"Conforme":"À corriger",x.detail])},
@@ -537,9 +537,9 @@ async function relancer(ids){
   if(!P.arch)return;const sb=gsb();if(!sb)return toast("Service d’envoi indisponible pour le moment.");
   const {data,error}=await sb.rpc("relancer_retards",ids?{p_ids:ids}:{});
   if(error||!data||data.erreur)return toast("Relance impossible"+(error?" : "+error.message:"."));
-  const sc=data.sans_compte||[];let m=data.emails?`${data.emails} e-mail(s) de rappel envoyé(s) pour ${data.documents} document(s).`:data.deja?"Le rappel a déjà été envoyé aujourd’hui.":"Aucun e-mail envoyé.";
+  const sc=data.sans_compte||[];let m=data.emails?`${data.emails} e-mail${pls(data.emails)} de rappel envoyé${pls(data.emails)} pour ${data.documents} document${pls(data.documents)}.`:data.deja?"Le rappel a déjà été envoyé aujourd’hui.":"Aucun e-mail envoyé.";
   if(sc.length)m+=` À prévenir autrement (pas de compte ou notifications désactivées) : ${sc.join(", ")}.`;
-  toast(m);if(data.emails)jr("Relance des retards par e-mail",data.emails+" e-mail(s), "+data.documents+" document(s)");
+  toast(m);if(data.emails)jr("Relance des retards par e-mail",data.emails+accNb(data.emails," e-mail(s), ")+data.documents+accNb(data.documents," document(s)"));
 }
 document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("[data-rl]");if(!b||b.disabled)return;const v=b.dataset.rl;b.disabled=true;const t=b.textContent;b.textContent="Envoi…";relancer(v==="tous"?null:[v]).finally(()=>{b.disabled=false;b.textContent=t})});
 /* ---- Relance e-mail des emprunteurs : un seul emprunteur ou tous les emprunteurs (un e-mail par personne, avec la liste de ses documents) ---- */
@@ -553,7 +553,7 @@ function openRelance(k){
   <label>Destinataire(s)</label>
   <label class="lsr"><input type="radio" name="rsm" value="un" ${sel?"checked":""}><span><b>Un seul emprunteur</b></span></label>
   <select id="rs_qui" style="margin:2px 0 8px 28px;width:calc(100% - 28px)">${G.map(g=>`<option value="${esc(g.c)}" ${g.c===sel?"selected":""}>${esc(g.nom)} – ${g.L.length} doc.${g.L.some(late)?" · "+g.L.filter(late).length+" en retard":""}</option>`).join("")}</select>
-  <label class="lsr"><input type="radio" name="rsm" value="tous" ${sel?"":"checked"}><span><b>Tous les emprunteurs</b> <span class="mu" style="display:block">${G.length} emprunteur(s) · ${G.reduce((a,g)=>a+g.L.length,0)} document(s)${nl?` dont ${nl} en retard`:""}</span></span></label>
+  <label class="lsr"><input type="radio" name="rsm" value="tous" ${sel?"":"checked"}><span><b>Tous les emprunteurs</b> <span class="mu" style="display:block">${G.length} emprunteur${pls(G.length)} · ${nbAcc(G.reduce((a,g)=>a+g.L.length,0)," document(s)")}${nl?` dont ${nl} en retard`:""}</span></span></label>
   <label class="lsr" style="margin-top:6px"><input type="checkbox" id="rs_ret" ${nl?"checked":""}><span>Seulement les documents en retard</span></label>
   <div id="rs_cnt" style="margin:8px 0;font-weight:600"></div>
   <p class="mu" style="font-size:12px">Un emprunteur n’est relancé qu’une fois par jour pour les mêmes documents.</p>
@@ -564,17 +564,17 @@ function rsCibles(){const m=(document.querySelector('input[name="rsm"]:checked')
   return rsGroupes().filter(g=>m==="tous"||g.c===q).map(g=>({...g,L:r?g.L.filter(late):g.L})).filter(g=>g.L.length)}
 function rsCount(){const el=$("#rs_cnt"),b=$("#rs_go");if(!el)return;const C=rsCibles(),n=C.reduce((a,g)=>a+g.L.length,0),q=$("#rs_qui");
   if(q)q.disabled=(document.querySelector('input[name="rsm"]:checked')||{}).value!=="un";
-  el.textContent=C.length?(C.length===1?`1 e-mail à ${C[0].nom} pour ${n} document(s).`:`${C.length} e-mails (un par emprunteur) pour ${n} document(s).`):"Aucun document à relancer avec ce choix.";if(b)b.disabled=!C.length}
+  el.textContent=C.length?(C.length===1?`1 e-mail à ${C[0].nom} pour ${n} document${pls(n)}.`:`${C.length} e-mails (un par emprunteur) pour ${n} document${pls(n)}.`):"Aucun document à relancer avec ce choix.";if(b)b.disabled=!C.length}
 async function rsEnvoyer(){
   const C=rsCibles(),ids=C.flatMap(g=>g.L.map(p=>p.id));if(!ids.length)return;const sb=gsb();if(!sb)return toast("Service d’envoi indisponible pour le moment.");
   const b=$("#rs_go");if(b){b.disabled=true;b.textContent="Envoi…"}
   try{const {data,error}=await sb.rpc("relancer_sortie",{p_ids:ids,p_mode:"groupee"});
     if(error||!data||data.erreur){toast("Relance impossible"+(error?" : "+error.message:"."));return}
-    const sc=data.sans_compte||[];let m=data.emails?`${data.emails} e-mail(s) de relance envoyé(s) pour ${data.documents} document(s).`:data.deja?"Cette relance a déjà été envoyée aujourd’hui.":"Aucun e-mail envoyé.";
-    if(data.emails&&data.deja)m+=` ${data.deja} emprunteur(s) déjà relancé(s) aujourd’hui.`;
+    const sc=data.sans_compte||[];let m=data.emails?`${data.emails} e-mail${pls(data.emails)} de relance envoyé${pls(data.emails)} pour ${data.documents} document${pls(data.documents)}.`:data.deja?"Cette relance a déjà été envoyée aujourd’hui.":"Aucun e-mail envoyé.";
+    if(data.emails&&data.deja)m+=` ${data.deja} emprunteur${pls(data.deja)} déjà relancé${pls(data.deja)} aujourd’hui.`;
     if(sc.length)m+=` À prévenir autrement (pas de compte ou notifications désactivées) : ${sc.join(", ")}.`;
     if($("#dlg").open)$("#dlg").close();toast(m);
-    if(data.emails)jr("Relance des emprunteurs par e-mail",(C.length===1?C[0].nom+" – ":"Tous les emprunteurs – ")+data.emails+" e-mail(s), "+data.documents+" document(s)");
+    if(data.emails)jr("Relance des emprunteurs par e-mail",(C.length===1?C[0].nom+" – ":"Tous les emprunteurs – ")+data.emails+accNb(data.emails," e-mail(s), ")+data.documents+accNb(data.documents," document(s)"));
   }finally{if(b&&b.isConnected){b.disabled=false;b.textContent="Envoyer"}}
 }
 document.addEventListener("click",e=>{const t=e.target.closest&&e.target;if(!t)return;
@@ -604,7 +604,7 @@ function isDates(D){const a=D.map(d=>+d.annee).filter(x=>x>1900);if(!a.length)re
 function isImp(D){
   const A=D.filter(d=>d.statut!=="detruit"),u=A.reduce((n,d)=>n+(+d.nb||1),0),t=new Map();
   A.forEach(d=>t.set(d.type||"Non précisé",(t.get(d.type||"Non précisé")||0)+(+d.nb||1)));
-  return A.length?`${A.length} article(s), ${u} unité(s) matérielle(s) : ${[...t].sort((a,b)=>b[1]-a[1]).map(x=>x[0].toLowerCase()+" ("+x[1]+")").join(", ")}`:"Aucun article conservé";
+  return A.length?`${A.length} article${pls(A.length)}, ${u} unité${pls(u)} matérielle${pls(u)} : ${[...t].sort((a,b)=>b[1]-a[1]).map(x=>x[0].toLowerCase()+" ("+x[1]+")").join(", ")}`:"Aucun article conservé";
 }
 function isAuto(k){
   const p=isSplit(k),t=p[0],D=isDocs(k),det=D.filter(d=>d.statut==="detruit").length;
@@ -616,13 +616,13 @@ function isAuto(k){
     ref:isRef(k),titre:isTitre(k),dates:isDates(D),niveau:isLvl(k),imp:isImp(D),
     prod:t==="fonds"?"NITA SA (NITA Transfert d’Argent), société de transfert d’argent, Niamey (Niger)":t==="d"?p[1]+", NITA SA":p[2]+" ("+p[1]+"), NITA SA",
     entree:(V.length?`Versement(s) accepté(s) : ${V.slice(0,30).map(v=>v.num+(v.accepteLe||v.date?" du "+fmt(v.accepteLe||v.date).replace(/&[^;]+;/g,""):"")).join(" ; ")}${V.length>30?" …":""}. `:"")+"Autres entrées : prise en charge et saisie directe à l’inventaire par le Service Archivage.",
-    tri:[...cats.values()].sort((a,b)=>cmp(a[0],b[0])).map(c=>`${c[0]} – ${c[1]} : ${c[2]?c[2]+" ans":"durée illimitée"}, sort final : ${SORT[c[3]]}`).join(" ; ")+(sansCat?`${cats.size?" ; ":""}${sansCat} article(s) sans catégorie de conservation`:"")+(det?`. Éliminations réalisées : ${det} article(s) détruit(s) avec procès-verbal`:"")+(cats.size||sansCat||det?". Calendrier de conservation de la politique d’archivage SA-POL-001.":""),
+    tri:[...cats.values()].sort((a,b)=>cmp(a[0],b[0])).map(c=>`${c[0]} – ${c[1]} : ${c[2]?c[2]+" ans":"durée illimitée"}, sort final : ${SORT[c[3]]}`).join(" ; ")+(sansCat?`${cats.size?" ; ":""}${sansCat} article${pls(sansCat)} sans catégorie de conservation`:"")+(det?`. Éliminations réalisées : ${det} article${pls(det)} détruit${pls(det)} avec procès-verbal`:"")+(cats.size||sansCat||det?". Calendrier de conservation de la politique d’archivage SA-POL-001.":""),
     accr:"Fonds ouvert : accroissements attendus par versements périodiques des services producteurs.",
     classement:t==="a"?"Articles classés par ordre alphabétique d’intitulé, puis par support.":"Plan de classement de la politique d’archivage SA-POL-001 : direction › service › année › intitulé (ordre alphabétique) › support. Cotes attribuées automatiquement (sigle du service-année-numéro, par exemple FC-2024-017).",
     acces:"Communicable sur demande de consultation validée par le responsable du service producteur, puis traitée par le Service Archivage (consultation sur place, prêt interne ou remise au service). Documents confidentiels et données personnelles : accès restreint aux personnes habilitées.",
     repro:"Reproduction soumise à l’autorisation du Service Archivage ; copies tracées dans l’application.",
     langue:"Français.",
-    carac:"Documents papier"+(lieux.length?`, conservés dans ${lieux.length} emplacement(s) de stockage du Service Archivage`:"")+". Contrôles périodiques (récolement) de présence et d’état enregistrés dans l’application.",
+    carac:"Documents papier"+(lieux.length?`, conservés dans ${lieux.length} emplacement${pls(lieux.length)} de stockage du Service Archivage`:"")+". Contrôles périodiques (récolement) de présence et d’état enregistrés dans l’application.",
     instr:"Inventaire en ligne de l’application Archives NITA (recherche par direction, service, année, intitulé, cote et mots-clés) ; présente description ISAD(G) ; export EAD.",
     orig:"Originaux conservés par le Service Archivage, siège de NITA SA, Niamey.",
     regles:"ISAD(G) : Norme générale et internationale de description archivistique, 2e édition, Conseil international des archives, 2000. Codes de pays ISO 3166-1.",
@@ -656,8 +656,7 @@ function isadView(){
   const zone=(z,i)=>`<details class="card isz"${i<1?" open":""}><summary><b>${z[0]} ${esc(z[1])}</b> <span class="mu">(${z[2].filter(e=>o[e[2]]).length}/${z[2].length})</span></summary>${z[2].map(e=>`<div class="isr"><div class="mu">${e[0]} ${esc(e[1])}${IS_ESS.includes(e[2])?' <span class="b ok" title="Élément essentiel pour l’échange international">essentiel</span>':""}</div><div>${val(e)}</div></div>`).join("")}</details>`;
   const kidCard=c=>{const D=isDocs(c),r=isRec(c);return `<button class="card isk" data-i="go" data-k="${esc(c)}"><b>${esc(isTitre(c))}</b><span class="mu">${esc(isLvl(c))} · ${esc(isRef(c))} · ${esc(isDates(D)||"sans date")}</span><span class="mu">${esc(isImp(D))}</span><span class="mu">${isScore(c)}/26 éléments renseignés${r.t?"":" · description automatique"}</span></button>`};
   const art=t==="a"?isDocs(k).sort((a,b)=>ocmp(a.intitule,b.intitule)||cmp(a.type,b.type)):[];
-  return `<h2 class="ptit">Description archivistique ISAD(G)</h2>
-  <p class="mu">Description à plusieurs niveaux selon la norme internationale ISAD(G) : fonds, sous-fonds (direction), série (service), sous-série (année), puis les dossiers de l’inventaire. Les éléments marqués « auto » sont calculés à partir de l’inventaire et se mettent à jour seuls.</p>
+  return `  <p class="mu">Description à plusieurs niveaux selon la norme internationale ISAD(G) : fonds, sous-fonds (direction), série (service), sous-série (année), puis les dossiers de l’inventaire. Les éléments marqués « auto » sont calculés à partir de l’inventaire et se mettent à jour seuls.</p>
   <div class="row iscr">${isCrumb(k).map((c,i)=>`${i?"<span>›</span>":""}<button class="sm${c[0]===k?" pri":""}" data-i="go" data-k="${esc(c[0])}">${esc(c[1])}</button>`).join("")}</div>
   <div class="card"><div class="mu">${esc(o.niveau)} · ${esc(o.ref)}</div><b style="font-size:17px">${esc(o.titre)}</b><div class="mu">${esc(o.dates||"sans date")} · ${esc(o.imp)}</div>
   <div class="mu" style="margin-top:4px">${(n=>`<span class="b ${n===IS_ESS.length?"ok":"wa"}">${n}/${IS_ESS.length} éléments essentiels</span>`)(IS_ESS.filter(e=>o[e]).length)} <span class="b">${sc}/26 éléments renseignés</span></div>
@@ -746,7 +745,7 @@ function ctlList(){
   return `<h2 style="margin-top:16px">Contrôle périodique (récolement)</h2><div class="row"><button class="w" data-a="nctl">Nouveau contrôle</button></div>`+(a.map(c=>{
     const r=Object.values(c.res||{}),ab=r.filter(v=>v==="a").length,dg=r.filter(v=>v==="d").length;
     return `<div class="card"><div class="top"><b>${esc(c.num)}</b><span class="b ${c.statut==="clos"?"ok":"wa"}">${c.statut==="clos"?"Clos":"En cours"}</span></div>
-    <div class="mu">${esc(c.portee)} · ${fmt(c.date)} · ${r.length}/${c.items.length} contrôlés${ab?` · <span style="color:var(--er)">${ab} absent(s)</span>`:""}${dg?` · ${dg} dégradé(s)`:""}</div>
+    <div class="mu">${esc(c.portee)} · ${fmt(c.date)} · ${r.length}/${c.items.length} contrôlés${ab?` · <span style="color:var(--er)">${ab} absent${pls(ab)}</span>`:""}${dg?` · ${dg} dégradé${pls(dg)}`:""}</div>
     <div class="acts"><button class="sm" data-a="octl" data-v="${esc(c.id)}">Ouvrir</button></div></div>`}).join("")||'<div class="vide"><span class="vdi" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg></span><div><div>Aucun contrôle enregistré. Le contrôle périodique (récolement) vérifie que chaque entrée est bien à sa place.</div><button class="sm w" data-a="nctl">Nouveau contrôle</button></div></div>');
 }
 function ctlView(){
@@ -756,7 +755,7 @@ function ctlView(){
   return `<div class="row"><button data-a="bctl">← Retour</button></div><h2>${esc(c.num)} · ${esc(c.portee)}</h2>
   <div class="mu">${k} / ${c.items.length} contrôlés · ${fmt(c.date)}${clos?" · clos le "+fmt(c.clos):""}</div>
   <div class="row"><select id="cf"><option value="todo" ${ctlFilt==="todo"?"selected":""}>À contrôler</option><option value="pb" ${ctlFilt==="pb"?"selected":""}>Absents et dégradés</option><option value="all" ${ctlFilt==="all"?"selected":""}>Tous</option></select><button data-a="xctl" data-v="${esc(c.id)}">Exporter Excel</button>${clos?"":`<button class="pri w" data-a="cctl" data-v="${esc(c.id)}">Clôturer</button>`}</div>
-  ${clos?"":`<div class="card" style="margin:8px 0"><b>Contrôle par lot avec les étiquettes</b><div class="mu">Scannez à la suite les codes QR des boîtes et chronos : chacun est noté « Présent » automatiquement. ${c.items.length-k} restant(s) à contrôler.</div><div class="row" style="margin-top:6px;gap:8px"><button class="pri w" data-a="ctlscan" data-v="${esc(c.id)}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-3px;margin-right:6px"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Scanner les étiquettes</button>${k<c.items.length?`<button class="w" data-a="ctlabs" data-v="${esc(c.id)}">Marquer les ${c.items.length-k} restants « Absent »</button>`:""}</div></div>`}
+  ${clos?"":`<div class="card" style="margin:8px 0"><b>Contrôle par lot avec les étiquettes</b><div class="mu">Scannez à la suite les codes QR des boîtes et chronos : chacun est noté « Présent » automatiquement. ${nbAcc(c.items.length-k," restant(s)")} à contrôler.</div><div class="row" style="margin-top:6px;gap:8px"><button class="pri w" data-a="ctlscan" data-v="${esc(c.id)}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-3px;margin-right:6px"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Scanner les étiquettes</button>${k<c.items.length?`<button class="w" data-a="ctlabs" data-v="${esc(c.id)}">Marquer les ${c.items.length-k} restants « Absent »</button>`:""}</div></div>`}
   ${pgRend("ctl",f,i=>{const s=r[i[0]];return `<div class="card"><b>${esc(i[1])}</b><div class="mu">${esc(i[2]||"sans emplacement")}${s?` · <span class="b ${CS[s][1]}">${CS[s][0]}</span>`:""}</div>${clos?"":`<div class="acts">${Object.keys(CS).map(x=>`<button class="sm w ${s===x?"pri":""}" data-a="cset" data-v="${esc(c.id)}" data-k="${esc(i[0])}" data-s="${esc(x)}">${CS[x][0]}</button>`).join("")}</div>`}</div>`},50)||'<p class="mu">Rien à afficher.</p>'}${f.length>150?`<p class="mu">… et ${f.length-150} autres : la liste se renouvelle au fur et à mesure.</p>`:""}`;
 }
 async function ctlScan(id){
@@ -765,7 +764,7 @@ async function ctlScan(id){
   const dlg=$("#dlg"),att=new Map(c.items.map(i=>[i[0],i]));let ok=0,hors=0,deja=0;
   dlg.innerHTML=`<h2>Contrôle par lot · ${esc(c.num)}</h2><p class="mu" style="margin:0">Visez les étiquettes l’une après l’autre ; l’appareil vibre à chaque lecture.</p><div class="scanbox"><video id="scv" playsinline muted autoplay></video><i></i><b id="scm">Recherche du code…</b></div>
   <div id="ctl_cpt" class="row" style="gap:6px;margin:6px 0"></div><div id="ctl_der" style="max-height:150px;overflow:auto"></div><div class="acts"><button class="pri" data-a="close">Terminer</button></div>`;
-  const cpt=()=>{const r=c.res||{},n=Object.keys(r).length;$("#ctl_cpt").innerHTML=`<span class="b ok">${ok} présent(s) lus</span><span class="b">${n}/${c.items.length} contrôlés</span>${hors?`<span class="b er">${hors} hors contrôle</span>`:""}${deja?`<span class="b">${deja} déjà notés</span>`:""}`};
+  const cpt=()=>{const r=c.res||{},n=Object.keys(r).length;$("#ctl_cpt").innerHTML=`<span class="b ok">${ok} présent${pls(ok)} lus</span><span class="b">${n}/${c.items.length} contrôlés</span>${hors?`<span class="b er">${hors} hors contrôle</span>`:""}${deja?`<span class="b">${deja} déjà notés</span>`:""}`};
   const der=(t,cl)=>{const o=$("#ctl_der");if(o)o.insertAdjacentHTML("afterbegin",`<div class="mu" style="padding:3px 0;border-bottom:1px solid var(--bd);color:${cl||"var(--tx)"}">${t}</div>`)};
   cpt();dlg.showModal();
   let st=null,stop=false,file=[],tw=null;const fin=()=>{stop=true;try{st&&st.getTracks().forEach(t=>t.stop())}catch(e){}if(file.length)ctlEcrire(c,file.splice(0))};
@@ -790,9 +789,9 @@ async function ctlScan(id){
 }
 /* 4.96 : seuls les résultats lus sont écrits (clé par clé) : deux personnes peuvent contrôler en même temps sans s’effacer */
 const ctlRes=(id,r)=>{const L=Object.entries(r),out=[];for(let i=0;i<L.length;i+=500)out.push(db.lot(L.slice(i,i+500).map(([k,v])=>({k:"cle",p:"controles/"+id,a:"res",b:k,v}))));return Promise.all(out)};
-function ctlEcrire(c,ids){if(!ids.length)return;ctlRes(c.id,Object.fromEntries(ids.map(k=>[k,"p"]))).then(()=>jr("Contrôle par lot (étiquettes)",c.num+" · "+ids.length+" présent(s) lu(s)")).catch(fail)}
+function ctlEcrire(c,ids){if(!ids.length)return;ctlRes(c.id,Object.fromEntries(ids.map(k=>[k,"p"]))).then(()=>jr("Contrôle par lot (étiquettes)",c.num+" · "+ids.length+accNb(ids.length," présent(s) lu(s)"))).catch(fail)}
 async function ctlAbsents(id){const c=controles.find(x=>x.id===id);if(!c||c.statut==="clos")return;const reste=c.items.filter(i=>!(c.res||{})[i[0]]);if(!reste.length)return;
-  if(!await ask(`Marquer les ${reste.length} entrée(s) non scannée(s) comme « Absent » ? Vous pourrez encore corriger avant de clôturer.`,"Marquer absents"))return;
+  if(!await ask(`Marquer les ${reste.length} entrée${pls(reste.length)} non scannée${pls(reste.length)} comme « Absent » ? Vous pourrez encore corriger avant de clôturer.`,"Marquer absents"))return;
   const r={...(c.res||{})},nv={};reste.forEach(i=>{r[i[0]]="a";nv[i[0]]="a"});c.res=r;render();try{await ctlRes(id,nv);jr("Contrôle : non scannés marqués absents",c.num+" · "+reste.length)}catch(e){fail(e)}}
 /* ---- Recherche vocale (navigateurs compatibles : Chrome, Edge, Safari récents) ---- */
 const SRC=window.SpeechRecognition||window.webkitSpeechRecognition;
@@ -833,12 +832,12 @@ function setCtl(id,k,s){
 async function closeCtl(id){
   const c=controles.find(x=>x.id===id);if(!c)return;
   const reste=c.items.length-Object.keys(c.res||{}).length;
-  if(!await ask(reste?`Il reste ${reste} entrée(s) non contrôlée(s). Clôturer quand même ?`:"Clôturer ce contrôle ?"))return;
+  if(!await ask(reste?`Il reste ${reste} entrée${pls(reste)} non contrôlée${pls(reste)}. Clôturer quand même ?`:"Clôturer ce contrôle ?"))return;
   /* 4.96 : anomalies reportées par lots, puis clôture avec le dernier lot ; en cas de coupure, le contrôle reste ouvert et peut être clôturé à nouveau */
   try{const ups=(c.items||[]).map(i=>[i[0],(c.res||{})[i[0]]]).filter(([id,r])=>r&&docs.some(d=>d.id===id&&d.statut!=="detruit"));
     const ops=ups.map(([did,r])=>({k:"u",p:"docs/"+did,o:{ctl:r==="a"?"absent":r==="d"?"degrade":"",ctlLe:today()}}));ops.push({k:"u",p:"controles/"+id,o:{statut:"clos",clos:today(),closPar:P.id||"x"}});
     for(let i=0;i<ops.length;i+=300)await db.lot(ops.slice(i,i+300));
-    jr("Contrôle clôturé",c.num+" · "+ups.filter(([,r])=>r!=="p").length+" anomalie(s)")}catch(e){fail(e)}
+    jr("Contrôle clôturé",c.num+" · "+nbAcc(ups.filter(([,r])=>r!=="p").length," anomalie(s)"))}catch(e){fail(e)}
 }
 async function expCtl(id){
   const c=controles.find(x=>x.id===id);if(!c)return;
@@ -864,10 +863,11 @@ function qrSvg(text){
 }
 function openFiche(id){
   const d=docs.find(x=>x.id===id);if(!d)return;
+  {const r=window.FVUES=(window.FVUES||[]).filter(x=>x!==id);r.unshift(id);r.length=Math.min(r.length,6)}   /* 5.41 : dernières fiches ouvertes, en mémoire seulement (rien n’est gardé sur l’appareil) */
   $("#dlg").innerHTML=`<button type="button" class="latclose" data-a="close" aria-label="Replier le panneau" title="Replier le panneau"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button><h2>${esc(d.intitule)}</h2>
   <div class="fil" role="navigation" aria-label="Classement"><button type="button" class="lnk" data-a="ffil" data-k="dir" data-d="${esc(d.id)}">${esc(d.direction)}</button> › <button type="button" class="lnk" data-a="ffil" data-k="srv" data-d="${esc(d.id)}">${esc(d.service)}</button> › <button type="button" class="lnk" data-a="ffil" data-k="an" data-d="${esc(d.id)}">${esc(d.annee)}</button>${d.mois?" › "+esc(d.mois):""}</div>
   <div style="margin:8px 0"><span class="b ${d.statut==="detruit"?"er":d.statut==="en_pret"?"wa":"ok"}">${d.statut==="detruit"?"Détruit":d.statut==="en_pret"?"En sortie":"Disponible"}</span> ${cb(d)}</div>
-  <dl class="kv"><dt>Cote</dt><dd>${d.cote?`<b>${esc(d.cote)}</b> <button type="button" class="lnk cpc" data-a="cpcote" data-v="${esc(d.cote)}" aria-label="Copier la cote">Copier</button>`:"–"}</dd><dt>Support</dt><dd>${esc(d.type)} · ${esc(d.nb)} unité(s)</dd><dt>Emplacement</dt><dd>${esc(d.empl||"–")}</dd><dt>Période</dt><dd>${d.mois?esc(d.mois)+" ":""}${esc(d.annee)}</dd>${(c=>c?`<dt>Conservation</dt><dd>${esc(c[0])} – ${esc(c[1])} (${c[2]?esc(c[2])+" ans":"conservation définitive"})</dd>`:"")(cal(d.cat))}</dl>
+  <dl class="kv"><dt>Cote</dt><dd>${d.cote?`<b>${esc(d.cote)}</b> <button type="button" class="lnk cpc" data-a="cpcote" data-v="${esc(d.cote)}" aria-label="Copier la cote">Copier</button>`:"–"}</dd><dt>Support</dt><dd>${esc(d.type)} · ${nbAcc(esc(d.nb)," unité(s)")}</dd><dt>Emplacement</dt><dd>${esc(d.empl||"–")}</dd><dt>Période</dt><dd>${d.mois?esc(d.mois)+" ":""}${esc(d.annee)}</dd>${(c=>c?`<dt>Conservation</dt><dd>${esc(c[0])} – ${esc(c[1])} (${c[2]?esc(c[2])+" ans":"conservation définitive"})</dd>`:"")(cal(d.cat))}</dl>
   ${d.mots?`<div class="mu">Mots-clés : ${esc(d.mots)}</div>`:""}${d.obs?`<div class="mu">${esc(d.obs)}</div>`:""}
   ${(d.moves&&d.moves.length)?`<h4>Historique des emplacements (${d.moves.length})</h4>`+[...d.moves].reverse().slice(0,10).map(m=>`<div class="mu">${fmt((m.t||"").slice(0,10))} · ${esc(m.de||"—")} → ${esc(m.vers)}${m.nom?" · "+esc(m.nom):""}</div>`).join(""):""}
   ${(()=>{const h=prets.filter(p=>p.docId===d.id).sort((a,b)=>cmp(b.sortie||"",a.sortie||""));return h.length?`<h4>Historique des sorties (${h.length})</h4>`+h.slice(0,10).map(p=>`<div class="mu">${fmt(p.sortie)} → ${p.statut==="annule"?"annulée":p.retour?fmt(p.retour):"en cours"} · ${esc(p.demandeur)} (${esc(p.service)}) · ${esc(p.mode)}</div>`).join(""):""})()}
@@ -890,7 +890,7 @@ async function ficheDoc(id){
   if(!dl)return toast("Le téléchargement n’est pas disponible dans cette vue.");
   const logo=(document.querySelector(".hd img")||{}).src||"",c=cal(d.cat),hist=prets.filter(p=>p.docId===d.id).sort((a,b)=>cmp(b.sortie||"",a.sortie||""));
   const row=(k,v)=>`<tr><th>${k}</th><td>${v||"–"}</td></tr>`;
-  const html=`<!doctype html><html lang="fr"><meta charset="utf-8"><title>Fiche ${esc(d.cote||d.intitule)}</title><style>body{font:14px Arial,sans-serif;color:#111;max-width:760px;margin:24px auto;padding:0 16px}img{height:48px}h1{font-size:20px;margin:10px 0}table{border-collapse:collapse;width:100%;margin:10px 0}th,td{border:1px solid #999;padding:6px 8px;text-align:left;vertical-align:top}th{width:32%;background:#eef}.s{margin-top:44px;display:flex;gap:40px}.s div{flex:1;border-top:1px solid #333;padding-top:4px;font-size:12px}@media print{button{display:none}}</style><body><button onclick="print()">Imprimer</button> ${logo?`<img src="${logo}">`:""}<h1>Fiche d’entrée d’archives</h1><table>${row("Cote",esc(d.cote))}${row("Intitulé",esc(d.intitule))}${row("Direction › service",esc(d.direction)+" › "+esc(d.service))}${row("Année",d.annee+(d.mois?" · "+esc(d.mois):""))}${row("Support",esc(d.type)+" · "+d.nb+" unité(s)")}${row("Emplacement",esc(d.empl))}${row("Conservation",c?esc(c[1])+" · "+SORT[c[3]]+(fin(d)?" · jusqu’à fin "+fin(d):""):"Non classée")}${row("Statut",d.statut==="detruit"?"Détruit"+(d.pv?" · "+esc(d.pv):""):d.statut==="en_pret"?"En sortie":"Disponible")}${d.ctl?row("Dernier contrôle",d.ctl==="absent"?"Introuvable":"Dégradé"):""}${row("Mots-clés",esc(d.mots))}${row("Observations",esc(d.obs))}</table><h3>Historique des sorties (${hist.length})</h3>${hist.length?`<table><tr><th>Sortie</th><th>Retour</th><th>Demandeur</th><th>Service</th><th>Mode</th></tr>${hist.map(p=>`<tr><td>${fmt(p.sortie)}</td><td>${p.statut==="annule"?"annulée":p.retour?fmt(p.retour):"en cours"}</td><td>${esc(p.demandeur)}</td><td>${esc(p.service)}</td><td>${esc(p.mode)}</td></tr>`).join("")}</table>`:"<p>Aucune sortie enregistrée.</p>"}<p>Édité le ${fmt(today())}.</p><div class="s"><div>Archiviste</div><div>Chef du Service Archivage</div></div></body></html>`;
+  const html=`<!doctype html><html lang="fr"><meta charset="utf-8"><title>Fiche ${esc(d.cote||d.intitule)}</title><style>body{font:14px Arial,sans-serif;color:#111;max-width:760px;margin:24px auto;padding:0 16px}img{height:48px}h1{font-size:20px;margin:10px 0}table{border-collapse:collapse;width:100%;margin:10px 0}th,td{border:1px solid #999;padding:6px 8px;text-align:left;vertical-align:top}th{width:32%;background:#eef}.s{margin-top:44px;display:flex;gap:40px}.s div{flex:1;border-top:1px solid #333;padding-top:4px;font-size:12px}@media print{button{display:none}}</style><body><button onclick="print()">Imprimer</button> ${logo?`<img src="${logo}">`:""}<h1>Fiche d’entrée d’archives</h1><table>${row("Cote",esc(d.cote))}${row("Intitulé",esc(d.intitule))}${row("Direction › service",esc(d.direction)+" › "+esc(d.service))}${row("Année",d.annee+(d.mois?" · "+esc(d.mois):""))}${row("Support",esc(d.type)+" · "+d.nb+accNb(d.nb," unité(s)"))}${row("Emplacement",esc(d.empl))}${row("Conservation",c?esc(c[1])+" · "+SORT[c[3]]+(fin(d)?" · jusqu’à fin "+fin(d):""):"Non classée")}${row("Statut",d.statut==="detruit"?"Détruit"+(d.pv?" · "+esc(d.pv):""):d.statut==="en_pret"?"En sortie":"Disponible")}${d.ctl?row("Dernier contrôle",d.ctl==="absent"?"Introuvable":"Dégradé"):""}${row("Mots-clés",esc(d.mots))}${row("Observations",esc(d.obs))}</table><h3>Historique des sorties (${hist.length})</h3>${hist.length?`<table><tr><th>Sortie</th><th>Retour</th><th>Demandeur</th><th>Service</th><th>Mode</th></tr>${hist.map(p=>`<tr><td>${fmt(p.sortie)}</td><td>${p.statut==="annule"?"annulée":p.retour?fmt(p.retour):"en cours"}</td><td>${esc(p.demandeur)}</td><td>${esc(p.service)}</td><td>${esc(p.mode)}</td></tr>`).join("")}</table>`:"<p>Aucune sortie enregistrée.</p>"}<p>Édité le ${fmt(today())}.</p><div class="s"><div>Archiviste</div><div>Chef du Service Archivage</div></div></body></html>`;
   try{await dl.save({filename:"fiche-"+String(d.cote||d.id).replace(/[^\w-]+/g,"_")+".html",data:html})}catch(e){if(!e||e.code!=="declined")toast("Enregistrement impossible : "+(e&&e.message||e))}
 }
 document.addEventListener('change',e=>{const c=e.target;if(c&&c.classList&&c.classList.contains('psel')){c.checked?PS.add(c.value):PS.delete(c.value);psBar()}});
@@ -915,7 +915,7 @@ function iaPaintSug(){
   o.innerHTML=(iaSugMsg?`<p class="mu">${esc(iaSugMsg)}</p>`:"")+iaSug.map((x,i)=>{const d=docs.find(y=>y.id===x.id);return d?`<label style="display:block;margin:6px 0"><input type="checkbox" class="isk" data-i="${esc(i)}" ${x.conf==="haute"?"checked":""}> ${esc(d.intitule)} (${esc(d.annee)}) → <b>${esc(x.cat)}</b> ${esc(lab(x.cat))} <span class="mu">· confiance ${esc(x.conf)}</span></label>`:""}).join("")+(iaSug.length?`<div class="row"><button class="pri w" data-a="iapply">Appliquer les suggestions cochées</button></div>`:"");
 }
 function iaView(){
-  return `<h2>Assistant IA</h2><p class="mu">Posez une question sur l’inventaire, les prêts ou les échéances. L’assistant consulte les données sans rien modifier. Chaque question utilise votre propre compte Claude.</p>
+  return `<p class="mu">Posez une question sur l’inventaire, les prêts ou les échéances. L’assistant consulte les données sans rien modifier. Chaque question utilise votre propre compte Claude.</p>
   <div id="ichat"></div>
   <textarea id="iq" rows="3" placeholder="Ex. : combien d’entrées de 2019 sont à l’Étagère 1 ?">${esc(iaDraft)}</textarea>
   <div class="row"><button class="pri" id="iask" data-a="iask">Demander</button><button id="istop" data-a="istop" style="display:none">Arrêter</button><button data-a="iclr">Nouvelle conversation</button></div>
@@ -945,27 +945,27 @@ async function iaSuggest(){
   try{
     const r=await SMP.json(prompt,{cache:false}),ok=new Set(CAL.map(c=>c[0])),ids=new Set(cand.map(d=>d.id));
     iaSug=(Array.isArray(r)?r:[]).filter(x=>x&&ids.has(x.id)&&ok.has(x.cat)).map(x=>({id:x.id,cat:x.cat,conf:["haute","moyenne","faible"].includes(x.confiance)?x.confiance:"faible"}));
-    iaSugMsg=iaSug.length+" suggestion(s) sur "+cand.length+" entrées. Vérifiez avant d’appliquer ; seules celles de confiance haute sont cochées.";
+    iaSugMsg=iaSug.length+accNb(iaSug.length," suggestion(s) sur ")+cand.length+" entrées. Vérifiez avant d’appliquer ; seules celles de confiance haute sont cochées.";
   }catch(e){iaSug=[];iaSugMsg="Suggestions impossibles ("+((e&&e.code)||"erreur")+")."}
   finally{iaBusy=false;iaPaintSug();iaPaint()}
 }
 async function iaApply(){
   const sel=[...document.querySelectorAll(".isk:checked")].map(e=>iaSug[+e.dataset.i]).filter(Boolean);
   if(!sel.length)return toast("Cochez au moins une suggestion.");
-  if(!await ask("Appliquer la catégorie proposée à "+sel.length+" entrée(s) ?"))return;
+  if(!await ask("Appliquer la catégorie proposée à "+sel.length+accNb(sel.length," entrée(s) ?")))return;
   try{
     for(let i=0;i<sel.length;i+=200)await db.lot(sel.slice(i,i+200).map(s=>({k:"u",p:"docs/"+s.id,o:{cat:s.cat}})));
-    jr("Catégories suggérées par l’IA appliquées",sel.length+" entrée(s)");
-    const done=new Set(sel.map(s=>s.id));iaSug=iaSug.filter(s=>!done.has(s.id));iaSugMsg=sel.length+" entrée(s) classée(s).";iaPaintSug();toast(sel.length+" entrée(s) classée(s).");
+    jr("Catégories suggérées par l’IA appliquées",sel.length+accNb(sel.length," entrée(s)"));
+    const done=new Set(sel.map(s=>s.id));iaSug=iaSug.filter(s=>!done.has(s.id));iaSugMsg=sel.length+accNb(sel.length," entrée(s) classée(s).");iaPaintSug();toast(sel.length+accNb(sel.length," entrée(s) classée(s)."));
   }catch(e){fail(e)}
 }
 let copies=[];
 let MC=null,MCt=0;
 async function mcLoad(){if(MC&&Date.now()-MCt<60000)return;MCt=Date.now();const sb=gsb();if(!sb)return;try{const {data}=await sb.rpc("mes_copies");MC=data||[];if(tab==="pret")render()}catch(e){}}
 const dtFr=t=>t?new Date(t).toLocaleString("fr-FR",{day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"}):"";
-function mcLigne(x){if(!MC){mcLoad();return ""}const c=MC.find(m=>m.demande_id===x.id);if(!c)return "";return c.lien?`<div class="card" style="margin-top:6px;border-color:var(--ok)"><b>Copie disponible</b><div class="mu">Envoyée le ${esc(dtFr(c.cree_le))} · ${c.telecharge_nb}/${c.max_ouvertures} ouverture(s) · jusqu’au ${esc(dtFr(c.expire_le))}${c.lecture_seule?" · lecture seule":""}</div><button class="pri" style="width:100%;margin-top:6px" data-cvo="${esc((c.lien.split("copie=")[1]||""))}">Ouvrir la reproduction</button></div>`:`<div class="mu" style="margin-top:6px">Copie envoyée le ${esc(dtFr(c.cree_le))} · ${c.fichier_supprime_le?"fichier supprimé":"lien expiré"} : demandez une nouvelle copie si besoin.</div>`}
+function mcLigne(x){if(!MC){mcLoad();return ""}const c=MC.find(m=>m.demande_id===x.id);if(!c)return "";return c.lien?`<div class="card" style="margin-top:6px;border-color:var(--ok)"><b>Copie disponible</b><div class="mu">Envoyée le ${esc(dtFr(c.cree_le))} · ${c.telecharge_nb}/${c.max_ouvertures} ouverture${pls(c.max_ouvertures)} · jusqu’au ${esc(dtFr(c.expire_le))}${c.lecture_seule?" · lecture seule":""}</div><button class="pri" style="width:100%;margin-top:6px" data-cvo="${esc((c.lien.split("copie=")[1]||""))}">Ouvrir la reproduction</button></div>`:`<div class="mu" style="margin-top:6px">Copie envoyée le ${esc(dtFr(c.cree_le))} · ${c.fichier_supprime_le?"fichier supprimé":"lien expiré"} : demandez une nouvelle copie si besoin.</div>`}
 function mcHTML(){if(!MC){mcLoad();return ""}if(!MC.length)return "";const ok=MC.filter(c=>c.lien),ko=MC.filter(c=>!c.lien);
-  const carte=c=>`<div class="card" style="${c.lien?"border-color:var(--ok)":""}"><div class="top"><b>${esc(c.piece)}</b>${c.lien?`<span class="b ok">Disponible</span>`:`<span class="b">${c.fichier_supprime_le?"Supprimée":c.telecharge_nb>=c.max_ouvertures?"Ouvertures épuisées":"Expirée"}</span>`}</div><div class="mu">${esc(c.chrono||"")}</div><div class="mu">Reçue le ${esc(dtFr(c.cree_le))}${c.lien?` · ${c.telecharge_nb}/${c.max_ouvertures} ouverture(s) · jusqu’au ${esc(dtFr(c.expire_le))}`:""}${c.lecture_seule?" · lecture seule":""}</div>${c.lien?`<button class="pri" style="width:100%;margin-top:8px" data-cvo="${esc(c.lien.split("copie=")[1]||"")}">Ouvrir la reproduction</button>`:`<div class="mu" style="font-size:12px">Besoin de la revoir ? Faites une nouvelle demande de reproduction.</div>`}</div>`;
+  const carte=c=>`<div class="card" style="${c.lien?"border-color:var(--ok)":""}"><div class="top"><b>${esc(c.piece)}</b>${c.lien?`<span class="b ok">Disponible</span>`:`<span class="b">${c.fichier_supprime_le?"Supprimée":c.telecharge_nb>=c.max_ouvertures?"Ouvertures épuisées":"Expirée"}</span>`}</div><div class="mu">${esc(c.chrono||"")}</div><div class="mu">Reçue le ${esc(dtFr(c.cree_le))}${c.lien?` · ${c.telecharge_nb}/${c.max_ouvertures} ouverture${pls(c.max_ouvertures)} · jusqu’au ${esc(dtFr(c.expire_le))}`:""}${c.lecture_seule?" · lecture seule":""}</div>${c.lien?`<button class="pri" style="width:100%;margin-top:8px" data-cvo="${esc(c.lien.split("copie=")[1]||"")}">Ouvrir la reproduction</button>`:`<div class="mu" style="font-size:12px">Besoin de la revoir ? Faites une nouvelle demande de reproduction.</div>`}</div>`;
   return `<h2 style="margin-top:12px">Mes reproductions (${ok.length} disponible${ok.length>1?"s":""})</h2>${ok.map(carte).join("")||'<div class="vide"><span class="vdi" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg></span><div><div>Aucune reproduction disponible pour le moment.</div></div></div>'}${ko.length?`<details style="margin:6px 0"><summary class="mu" style="cursor:pointer">Reproductions expirées (${ko.length})</summary>${ko.map(carte).join("")}</details>`:""}`}
 /* ---- Demande de reproduction (agents et responsables) – 4.99 : identité reprise du compte, fonction, une ou plusieurs pièces ;
    chaque pièce devient une demande (validation et délivrance pièce par pièce) ; seuls les chronos du périmètre du compte sont proposés,
@@ -1025,7 +1025,7 @@ async function saveDemCopie(){
     try{await db.collection("demandes").doc().set({docId:d.id,docLabel:item.label,items:[item],nom:me.nom,srv,poste:fonction,fonction,mode:"Copie scannée",objet:x.p,motif:g("dcm"),sou:g("dcs")||today(),statut:"a_valider",par:P.id||"x",creeLe:today(),...(grp?{grp,grpN:R.length,grpI:x.i}:{})});ok++;
       jr("Demande de reproduction",x.p+" · "+d.intitule+" · "+me.nom+" ("+srv+")")}catch(e){err=e;break}}
   if(b)b.disabled=false;
-  if(err){if(!ok)return fail(err);toast(ok+" pièce(s) sur "+R.length+" envoyée(s) ; la suite a été refusée : "+((err&&err.message)||err));$("#dlg").close();return}
+  if(err){if(!ok)return fail(err);toast(ok+accNb(ok," pièce(s) sur ")+R.length+accNb(R.length," envoyée(s) ; la suite a été refusée : ")+((err&&err.message)||err));$("#dlg").close();return}
   $("#dlg").close();toast(ok>1?ok+" demandes de reproduction envoyées (une par pièce). Vous serez prévenu par e-mail dès qu’elles seront prêtes.":"Demande de reproduction envoyée. Vous serez prévenu par e-mail dès qu’elle sera prête.")}
 let CJ={per:"30",du:"",au:"",qui:"",q:"",rows:null,t:0,busy:false};
 const dPlus=(s,n)=>{const d=new Date(s+"T12:00:00");d.setDate(d.getDate()+n);return ymd(d)};
@@ -1053,7 +1053,7 @@ function cjCorps(){
   ${pgRend("cj",L,r=>{const [st,cl]=cjStatut(r);return `<div class="card"><div class="top"><b>${esc(r.piece)}</b><span class="b ${cl}">${esc(st)}</span></div>
     <div class="mu">${esc(dtFr(r.cree_le))} · à <b>${esc(r.demandeur)}</b>${r.service?" ("+esc(r.service)+")":""}${r.dem_email?" · "+esc(r.dem_email):""}</div>
     <div class="mu">${esc(r.chrono||"")} · ${esc(r.canal)}${r.envoye_par_nom?" · par "+esc(r.envoye_par_nom):""}${r.demande_id?" · suite à une demande":""}</div>
-    ${r.sensible||r.hors_perimetre||r.refus_nb||r.lecture_seule?`<div class="mu">${r.lecture_seule?'<span class="b wa">Lecture seule</span> ':r.sensible?'<span class="b wa">Confidentiel</span> ':""}${r.refus_nb?`<span class="b er">${r.refus_nb} tentative(s) refusée(s)</span> `:""}${r.hors_perimetre?`<span class="b er">Hors périmètre</span> ${esc(r.motif||"")}`:""}</div>`:""}
+    ${r.sensible||r.hors_perimetre||r.refus_nb||r.lecture_seule?`<div class="mu">${r.lecture_seule?'<span class="b wa">Lecture seule</span> ':r.sensible?'<span class="b wa">Confidentiel</span> ':""}${r.refus_nb?`<span class="b er">${r.refus_nb} tentative${pls(r.refus_nb)} refusée${pls(r.refus_nb)}</span> `:""}${r.hors_perimetre?`<span class="b er">Hors périmètre</span> ${esc(r.motif||"")}`:""}</div>`:""}
     ${r.jeton?`<div class="mu">${r.dernier_appareil?"Dernière ouverture : "+esc(dtFr(r.dernier_telecharge))+" · "+esc(r.dernier_appareil)+" · ":""}<button class="sm" data-cjc="${esc(r.id)}">Voir les consultations</button></div><div id="cjc_${esc(r.id)}"></div>`:""}</div>`},50)}${L.length>200?`<p class="mu">200 premières lignes affichées sur ${L.length} : exportez en Excel pour tout voir.</p>`:""}`}
 /* 4.99 : registre des reproductions en PDF (période et filtres affichés), avec synthèse par service */
 async function cjPdf(){
@@ -1069,14 +1069,14 @@ async function cjPdf(){
       {titre:"Détail des reproductions ("+L.length+")",cols:[{w:24,al:"r"},{w:52},{w:105},{w:120},{w:84},{w:46},{w:84.28}],head:["N°","Date","Destinataire (service)","Pièce","Chrono","Canal","Statut"],rows}],
     note:"Reproductions numériques délivrées par le Service Archivage. Chaque copie porte le nom de son destinataire ; les ouvertures et les tentatives refusées sont tracées dans l’application.",
     sign:["L’archiviste","Le Chef du Service Archivage"]});
-  pdfDialog("Registre des reproductions","Registre_reproductions_"+(du||"debut")+"_"+(au||today())+".pdf",blob,"Registre des reproductions – NITA SA Archivage",`Bonjour,\n\nVeuillez trouver le registre des reproductions délivrées (${per}) : ${L.length} reproduction(s).\n\nCordialement,\n${P.name||"Service Archivage"}\nNITA SA – Service Archivage`);
-  jr("Registre des reproductions (PDF)",L.length+" ligne(s) · "+per);
+  pdfDialog("Registre des reproductions","Registre_reproductions_"+(du||"debut")+"_"+(au||today())+".pdf",blob,"Registre des reproductions – NITA SA Archivage",`Bonjour,\n\nVeuillez trouver le registre des reproductions délivrées (${per}) : ${L.length} reproduction${pls(L.length)}.\n\nCordialement,\n${P.name||"Service Archivage"}\nNITA SA – Service Archivage`);
+  jr("Registre des reproductions (PDF)",L.length+accNb(L.length," ligne(s) · ")+per);
 }
 async function cjExport(){
   const L=cjFiltre();if(!L.length)return toast("Rien à exporter.");if(!await libX())return toast("La bibliothèque Excel n’a pas pu se charger.");let dl=null;try{dl=await PF.use("downloads")}catch(e){}if(!dl)return;
   const rows=L.map(r=>({"Date d’envoi":dtFr(r.cree_le),"Destinataire":r.demandeur,"Service":r.service||"","E-mail":r.dem_email||"","Pièce":r.piece,"Chrono":r.chrono||"","Canal":r.canal,"Envoyé par":r.envoye_par_nom||"","Statut":cjStatut(r)[0],"Ouvertures":(r.telecharge_nb||0)+"/"+(r.max_ouvertures||3),"Première ouverture":dtFr(r.premier_telecharge),"Dernière ouverture":dtFr(r.dernier_telecharge),"Dernier appareil":r.dernier_appareil||"","Tentatives refusées":r.refus_nb||0,"Lecture seule":r.lecture_seule?"Oui":"Non","Lien valable jusqu’au":dtFr(r.expire_le),"Confidentiel":r.sensible?"Oui":"Non","Hors périmètre":r.hors_perimetre?"Oui":"Non","Motif":r.motif||"","Suite à une demande":r.demande_id?"Oui":"Non","Fichier supprimé le":dtFr(r.fichier_supprime_le)}));
   const ws=XLSX.utils.json_to_sheet(rows);ws["!cols"]=Object.keys(rows[0]).map(k=>({wch:Math.max(12,Math.min(40,k.length+4))}));const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,"Reproductions délivrées");
-  const [du,au]=cjBornes();try{await dl.save({filename:"Registre_reproductions_"+(du||"debut")+"_"+(au||today())+".xlsx",data:XLSX.write(wb,{bookType:"xlsx",type:"array"})});jr("Export du registre des reproductions",L.length+" ligne(s)")}catch(e){}}
+  const [du,au]=cjBornes();try{await dl.save({filename:"Registre_reproductions_"+(du||"debut")+"_"+(au||today())+".xlsx",data:XLSX.write(wb,{bookType:"xlsx",type:"array"})});jr("Export du registre des reproductions",L.length+accNb(L.length," ligne(s)"))}catch(e){}}
 document.addEventListener("click",async e=>{const b=e.target.closest&&e.target.closest("[data-cjc]");if(!b)return;const id=b.dataset.cjc,o=$("#cjc_"+id);if(!o)return;if(o.innerHTML){o.innerHTML="";return}o.innerHTML='<div class="mu">Chargement…</div>';try{const {data}=await gsb().rpc("copies_consultations_liste",{p_journal:id});o.innerHTML=(data||[]).length?`<div style="margin-top:6px;border-top:1px solid var(--bd)">${data.map(c=>`<div class="mu" style="padding:4px 0;border-bottom:1px solid var(--bd)"><b style="color:${/refus/.test(c.action)?"var(--er)":"var(--tx)"}">${esc(c.action)}</b> · ${esc(dtFr(c.t))} · ${esc(c.nom||"")}${c.appareil?" · "+esc(c.appareil):""}${c.ip?" · IP "+esc(c.ip):""}</div>`).join("")}</div>`:'<div class="mu">Aucune ouverture pour le moment.</div>'}catch(x){o.innerHTML='<div class="mu">Chargement impossible.</div>'}});
 document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("[data-cjp]");if(!b)return;CJ.per=b.dataset.cjp;document.querySelectorAll("[data-cjp]").forEach(x=>x.classList.toggle("pri",x===b));const pz=$("#cj_perso");if(pz)pz.style.display=CJ.per==="perso"?"":"none";if(CJ.per!=="perso"||(CJ.du||CJ.au))cjLoad(true)});
 document.addEventListener("change",e=>{const t=e.target;if(!t)return;if(t.id==="cj_du"||t.id==="cj_au"){CJ[t.id.slice(3)]=t.value;cjLoad(true)}if(t.id==="cj_qui"){CJ.qui=t.value;const el=$("#cjbox");if(el)el.innerHTML=cjCorps()}});
@@ -1180,7 +1180,7 @@ function csPaint(){
   w.style.display=CSC.pages.length?"":"none";o.innerHTML="";
   CSC.pages.forEach((p,i)=>{const t=document.createElement("div");t.className="cspg";const c=csRendu(p,false),k=Math.min(1,96/Math.max(c.width,c.height)),m=document.createElement("canvas");m.width=Math.round(c.width*k);m.height=Math.round(c.height*k);m.getContext("2d").drawImage(c,0,0,m.width,m.height);t.appendChild(m);
     const b=document.createElement("div");b.className="cspgb";b.innerHTML=`<span>p. ${i+1}</span><button type="button" class="sm" data-csr="${i}" aria-label="Tourner la page ${i+1}">↻</button><button type="button" class="sm" data-csd="${i}" aria-label="Retirer la page ${i+1}">✕</button>`;t.appendChild(b);o.appendChild(t)});
-  if(CSC.pages.length){const m=document.createElement("div");m.className="mu";m.style.cssText="font-size:12px;align-self:center";m.textContent=CSC.pages.length+" page(s) – ajoutez d’autres photos pour un document de plusieurs pages.";o.appendChild(m)}
+  if(CSC.pages.length){const m=document.createElement("div");m.className="mu";m.style.cssText="font-size:12px;align-self:center";m.textContent=CSC.pages.length+accNb(CSC.pages.length," page(s) – ajoutez d’autres photos pour un document de plusieurs pages.");o.appendChild(m)}
 }
 const csWA=s=>String(s||"").replace(/[–—]/g,"-").replace(/[’‘]/g,"'").replace(/[“”«»]/g,'"').normalize("NFC").replace(/[^\x20-\x7E\xA0-\xFF]/g,"");
 async function csPdf(nom){
@@ -1305,20 +1305,20 @@ async function copieDl(fid){
 async function assignCotes(){
   const todo=docs.filter(d=>!d.cote&&d.statut!=="detruit").sort((a,b)=>cmp(a.direction,b.direction)||cmp(a.service,b.service)||a.annee-b.annee||tcmp(a,b)||cmp(a.id,b.id));
   if(!todo.length)return toast("Toutes les entrées ont déjà une cote.");
-  if(!await ask("Attribuer une cote à "+todo.length+" entrée(s) ? Format : "+cotePre(todo[0])+"001, numérotation dans l’ordre chronologique. Les cotes existantes ne changent pas."))return;
+  if(!await ask("Attribuer une cote à "+todo.length+accNb(todo.length," entrée(s) ? Format : ")+cotePre(todo[0])+"001, numérotation dans l’ordre chronologique. Les cotes existantes ne changent pas."))return;
   const pref=cotePre,used=new Map();
   docs.forEach(d=>{if(d.cote){const p=pref(d);if(d.cote.startsWith(p))used.set(p,Math.max(used.get(p)||0,+d.cote.slice(p.length)||0))}});
   const ups=todo.map(d=>{const p=pref(d),n=(used.get(p)||0)+1;used.set(p,n);return[d.id,p+String(n).padStart(3,"0")]});
   try{
     for(let i=0;i<ups.length;i+=200){await db.lot(ups.slice(i,i+200).map(([id,c])=>({k:"u",p:"docs/"+id,o:{cote:c}})));const m=$("#mmsg");if(m)m.textContent="Cotes attribuées : "+Math.min(i+200,ups.length)+" / "+ups.length}
-    jr("Cotes attribuées",ups.length+" entrée(s)");toast(ups.length+" cote(s) attribuée(s).");
+    jr("Cotes attribuées",ups.length+accNb(ups.length," entrée(s)"));toast(ups.length+accNb(ups.length," cote(s) attribuée(s)."));
   }catch(e){fail(e)}
 }
 function compSel(){
   const g=k=>($("#f_"+k)||{}).value||"",s=g("cs"),y=+g("cy"),x=norm(g("cx")),e=g("ce2")==="1",cl=g("cl");
   return docs.filter(d=>d.statut!=="detruit"&&(s==="*"||d.service===s)&&(!y||+d.annee===y)&&(!x||norm(d.intitule).includes(x))&&(!e||!d.empl)&&(!cl||cl==="*"||(cl==="__none"?!d.empl:d.empl===cl)));
 }
-function compPrev(){const o=$("#cpv");if(o)o.textContent=compSel().length+" entrée(s) correspondent."}
+function compPrev(){const o=$("#cpv");if(o){const n=compSel().length;o.textContent=n+accNb(n," entrée(s)")+(n>1?" correspondent.":" correspond.")}}
 function openComp(){
   const sv=[...new Set(docs.map(d=>d.service))].sort();
   $("#dlg").innerHTML=`<h2>Compléter en masse</h2><div class="mu">Sélectionnez des entrées, puis indiquez les valeurs à enregistrer. Seuls les champs remplis sont modifiés.</div>
@@ -1335,13 +1335,13 @@ async function compDo(){
   const ns=(($("#f_ns")||{}).value||"").trim(),ne=(($("#f_ne")||{}).value||"").trim();
   if(!ns&&!ne)return toast("Renseignez au moins une nouvelle valeur.");
   const a=compSel();if(!a.length)return toast("Aucune entrée ne correspond.");
-  if(!await ask("Modifier "+a.length+" entrée(s) ?"))return;
+  if(!await ask("Modifier "+a.length+accNb(a.length," entrée(s) ?")))return;
   const patch={};if(ns)patch.service=ns;if(ne)patch.empl=ne;
   const mk=d=>{const p={...patch};if(ne&&norm(ne)!==norm(d.empl||""))p.moves=[...(d.moves||[]),{t:new Date().toISOString(),de:d.empl||"",vers:ne,nom:P.name||""}].slice(-50);return p};
   try{
     for(let i=0;i<a.length;i+=200){await db.lot(a.slice(i,i+200).map(d=>({k:"u",p:"docs/"+d.id,o:mk(d)})));const o=$("#cpv");if(o)o.textContent="Progression : "+Math.min(i+200,a.length)+" / "+a.length}
-    jr("Complétion en masse",a.length+" entrée(s)"+(ns?" · service : "+ns:"")+(ne?" · emplacement : "+ne:""));
-    toast(a.length+" entrée(s) mise(s) à jour.");
+    jr("Complétion en masse",a.length+accNb(a.length," entrée(s)")+(ns?" · service : "+ns:"")+(ne?" · emplacement : "+ne:""));
+    toast(a.length+accNb(a.length," entrée(s) mise(s) à jour."));
   }catch(e){fail(e)}
 }
 async function expRepHtml(rr){
@@ -1396,13 +1396,13 @@ function srvList(dir){const o=$("#dl_srv");if(!o)return;const l=dir&&orgSrvs(dir
 function orgHTML(){
   const cnt=(d,s)=>docs.filter(x=>x.direction===d&&(s===undefined||x.service===s)).length;
   return `<div class="adm"><h2 style="margin-top:16px">Organisation</h2><p class="mu">Directions et services proposés dans les formulaires, classés par ordre alphabétique. Vous pouvez en ajouter, les renommer, les supprimer (quand ils sont vides) ou transférer un service, avec toutes ses entrées, vers une autre direction.</p><div class="row"><button class="pri" data-a="odir">+ Nouvelle direction</button></div><div id="omsg" class="mu"></div>`
-  +orgDirs().map(d=>{const ss=orgSrvs(d),rd=refDir.find(x=>x.nom===d);return `<div class="card"><div class="top"><b>${esc(d)}</b><span class="mu">${cnt(d)} entrée(s)</span></div>${ss.map(s=>{const rs=refSrv.find(x=>x.direction===d&&x.nom===s);return `<div class="mu">• ${esc(s)} · ${cnt(d,s)} entrée(s) <button class="sm" data-a="oren" data-v="${esc(d)}" data-s="${esc(s)}">Renommer</button> <button class="sm" data-a="otr" data-v="${esc(d)}" data-s="${esc(s)}">Transférer</button>${rs&&!cnt(d,s)?` <button class="sm" data-a="osdel" data-v="${esc(rs.id)}">Supprimer</button>`:""}</div>`}).join("")||'<div class="mu">Aucun service.</div>'}<div class="acts"><button class="sm" data-a="osrv" data-v="${esc(d)}">+ Service</button><button class="sm" data-a="oren" data-v="${esc(d)}">Renommer</button>${rd&&!ss.length&&!cnt(d)?`<button class="sm" data-a="oddel" data-v="${esc(rd.id)}">Supprimer la direction</button>`:""}</div></div>`}).join("")+`</div>`;
+  +orgDirs().map(d=>{const ss=orgSrvs(d),rd=refDir.find(x=>x.nom===d);return `<div class="card"><div class="top"><b>${esc(d)}</b><span class="mu">${nbAcc(cnt(d)," entrée(s)")}</span></div>${ss.map(s=>{const rs=refSrv.find(x=>x.direction===d&&x.nom===s);return `<div class="mu">• ${esc(s)} · ${nbAcc(cnt(d,s)," entrée(s)")} <button class="sm" data-a="oren" data-v="${esc(d)}" data-s="${esc(s)}">Renommer</button> <button class="sm" data-a="otr" data-v="${esc(d)}" data-s="${esc(s)}">Transférer</button>${rs&&!cnt(d,s)?` <button class="sm" data-a="osdel" data-v="${esc(rs.id)}">Supprimer</button>`:""}</div>`}).join("")||'<div class="mu">Aucun service.</div>'}<div class="acts"><button class="sm" data-a="osrv" data-v="${esc(d)}">+ Service</button><button class="sm" data-a="oren" data-v="${esc(d)}">Renommer</button>${rd&&!ss.length&&!cnt(d)?`<button class="sm" data-a="oddel" data-v="${esc(rd.id)}">Supprimer la direction</button>`:""}</div></div>`}).join("")+`</div>`;
 }
 async function orgTransfer(dir,svc){
   const dests=orgDirs().filter(x=>x!==dir);
   if(!dests.length)return toast("Il n’y a pas d’autre direction : créez-en une d’abord.");
   const n=docs.filter(d=>d.direction===dir&&d.service===svc).length;
-  $("#dlg").innerHTML=`<h2>Transférer un service</h2><div class="card"><b>${esc(svc)}</b><div class="mu">Direction actuelle : ${esc(dir)} · ${n} entrée(s)</div></div>
+  $("#dlg").innerHTML=`<h2>Transférer un service</h2><div class="card"><b>${esc(svc)}</b><div class="mu">Direction actuelle : ${esc(dir)} · ${n} entrée${pls(n)}</div></div>
   <label for="f_td">Nouvelle direction</label><select id="f_td">${dests.map(x=>`<option value="${esc(x)}">${esc(x)}</option>`).join("")}</select>
   <div class="mu">Toutes les entrées d’inventaire et les versements de ce service suivent le service. Les cotes déjà attribuées ne changent pas. Les anciennes listes de destruction restent telles quelles.</div>
   <div class="acts"><button class="pri" data-a="otrgo" data-v="${esc(dir)}" data-s="${esc(svc)}">Transférer</button><button data-a="close">Annuler</button></div>`;
@@ -1429,7 +1429,7 @@ async function orgTransferGo(dir,svc){
   $("#dlg").close();
   const exist=orgSrvs(dest).find(x=>norm(x)===norm(svc)),n=exist||svc;
   const aff=docs.filter(d=>d.direction===dir&&d.service===svc),vs=versements.filter(v=>v.direction===dir&&v.service===svc);
-  const msg="Transférer « "+svc+" » de « "+dir+" » vers « "+dest+" » ?"+(exist?"\nCe service existe déjà dans la direction de destination : les deux seront fusionnés.":"")+"\n"+aff.length+" entrée(s) d’inventaire et "+vs.length+" versement(s) seront déplacés.";
+  const msg="Transférer « "+svc+" » de « "+dir+" » vers « "+dest+" » ?"+(exist?"\nCe service existe déjà dans la direction de destination : les deux seront fusionnés.":"")+"\n"+aff.length+accNb(aff.length," entrée(s) d’inventaire et ")+vs.length+accNb(vs.length," versement(s) seront déplacés.");
   if(!(await ask(msg,"Transférer")))return;
   const ops=[],U=(q,o)=>ops.push(["u",q,o]),D=q=>ops.push(["d",q]);
   aff.forEach(d=>U("docs/"+d.id,{direction:dest,service:n}));
@@ -1440,8 +1440,8 @@ async function orgTransferGo(dir,svc){
   try{
     if(ro&&rn&&(await orgGedBloque([ro.id])).length)return toast("Fusion impossible : « "+svc+" » a des documents dans la GED. Renommez-le plutôt (ou transférez-le sous un autre nom).");
     await orgAppliquer(ops,"Transfert");
-    jr("Service transféré",dir+" › "+svc+" → "+dest+" · "+aff.length+" entrée(s)"+(exist?" (fusion)":""));
-    toast("Service transféré vers « "+dest+" » : "+aff.length+" entrée(s) déplacée(s).");
+    jr("Service transféré",dir+" › "+svc+" → "+dest+" · "+aff.length+accNb(aff.length," entrée(s)")+(exist?" (fusion)":""));
+    toast("Service transféré vers « "+dest+" » : "+aff.length+accNb(aff.length," entrée(s) déplacée(s)."));
   }catch(e){fail(e)}
 }
 async function orgAddDir(){
@@ -1462,7 +1462,7 @@ async function orgDel(col,id){
 function pretTable(o){
   const t=today(),dd=p=>p.prevu?Math.round((new Date(t+"T12:00:00")-new Date(p.prevu+"T12:00:00"))/864e5):null;
   const rows=[...o].sort((x,y)=>cmp(x.prevu||"9999",y.prevu||"9999")),nl=rows.filter(late).length;
-  return `<p class="mu"><b>${rows.length}</b> document(s) en prêt${nl?` · <b style="color:var(--er)">${nl} en retard</b>`:""}</p>`+(rows.map(p=>{
+  return `<p class="mu"><b>${rows.length}</b> document${pls(rows.length)} en prêt${nl?` · <b style="color:var(--er)">${nl} en retard</b>`:""}</p>`+(rows.map(p=>{
     const d=dd(p),st=p.prevu&&!isNaN(d)?(d>0?`<span class="b er">En retard de ${d} j</span>`:d===0?`<span class="b wa">À rendre aujourd’hui</span>`:`<span class="b">Dans ${-d} j</span>`):'<span class="b">Sans date</span>';
     return `<div class="card"><b>${esc(p.docLabel)}</b><div class="mu">Emprunteur : <b>${esc(p.demandeur)}</b>${p.service?" ("+esc(p.service)+")":""}</div><div class="mu">Prêté le ${fmt(p.sortie)} · Retour prévu le ${fmt(p.prevu)} ${st}</div><div class="mu">${esc(p.mode)}</div><div class="acts"><button class="sm w" data-a="back" data-v="${esc(p.id)}">Enregistrer le retour</button></div></div>`}).join("")||'<div class="vide"><span class="vdi" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg></span><div><div>Aucun document en prêt.</div></div></div>')+`<div class="row"><button data-a="pvprint">Version imprimable</button></div>`;
 }
@@ -1473,20 +1473,20 @@ function repPrets(){
 function locHTML(){
   const m={};docs.filter(d=>d.statut!=="detruit").forEach(d=>{const k=d.empl||"";m[k]=m[k]||{e:0,u:0};m[k].e++;m[k].u+=+d.nb||0});
   const l=Object.entries(m).sort((a,b)=>cmp(a[0]||"￿",b[0]||"￿"));
-  return `<div class="adm"><h2 style="margin-top:16px">Emplacements</h2><p class="mu">Où sont rangées vos archives. « Renommer » corrige le nom d’un emplacement sans déplacer les documents ; « Déplacer » range ailleurs tout ou partie de ses entrées.</p>`+(l.map(([k,g])=>`<div class="card"><div class="top"><b>${esc(k||"Non renseigné")}</b><span class="mu">${g.e} entrée(s) · ${g.u} unité(s)</span></div>${k?`<div class="acts"><button class="sm" data-a="olocren" data-v="${esc(k)}">Renommer</button><button class="sm" data-a="oloc" data-v="${esc(k)}">Déplacer</button><button class="sm" data-a="oloclist" data-v="${esc(k)}">Liste à imprimer</button></div>`:""}</div>`).join("")||'<div class="vide"><span class="vdi" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg></span><div><div>Aucune entrée.</div></div></div>')+`</div>`;
+  return `<div class="adm"><h2 style="margin-top:16px">Emplacements</h2><p class="mu">Où sont rangées vos archives. « Renommer » corrige le nom d’un emplacement sans déplacer les documents ; « Déplacer » range ailleurs tout ou partie de ses entrées.</p>`+(l.map(([k,g])=>`<div class="card"><div class="top"><b>${esc(k||"Non renseigné")}</b><span class="mu">${g.e} entrée${pls(g.e)} · ${g.u} unité${pls(g.u)}</span></div>${k?`<div class="acts"><button class="sm" data-a="olocren" data-v="${esc(k)}">Renommer</button><button class="sm" data-a="oloc" data-v="${esc(k)}">Déplacer</button><button class="sm" data-a="oloclist" data-v="${esc(k)}">Liste à imprimer</button></div>`:""}</div>`).join("")||'<div class="vide"><span class="vdi" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg></span><div><div>Aucune entrée.</div></div></div>')+`</div>`;
 }
 /* 4.98 : renommer un emplacement = corriger son nom sur toutes ses entrées (pas un déplacement physique : l’historique des déplacements n’est pas modifié) */
 async function locRename(old){
   const a=docs.filter(d=>d.statut!=="detruit"&&(d.empl||"")===old);if(!old||!a.length)return toast("Aucune entrée à cet emplacement.");
-  const v=await askText("Nouveau nom de l’emplacement « "+old+" » ("+a.length+" entrée(s)) :",old);if(v==null)return;
+  const v=await askText("Nouveau nom de l’emplacement « "+old+" » ("+a.length+accNb(a.length," entrée(s)) :"),old);if(v==null)return;
   const n=String(v).replace(/\s+/g," ").trim().slice(0,120);
   if(!n)return toast("Indiquez le nouveau nom.");if(n===old)return;
   const ex=[...new Set(docs.filter(d=>d.statut!=="detruit"&&d.empl&&d.empl!==old).map(d=>d.empl))].find(x=>norm(x)===norm(n));
-  if(ex&&!await ask("L’emplacement « "+ex+" » existe déjà. Réunir les "+a.length+" entrée(s) de « "+old+" » sous ce nom ?","Réunir"))return;
+  if(ex&&!await ask("L’emplacement « "+ex+" » existe déjà. Réunir les "+a.length+accNb(a.length," entrée(s) de « ")+old+" » sous ce nom ?","Réunir"))return;
   const nom=ex||n;let k=0;toast("Renommage en cours…");
   try{for(let i=0;i<a.length;i+=200){await db.lot(a.slice(i,i+200).map(d=>({k:"u",p:"docs/"+d.id,o:{empl:nom}})));k=Math.min(a.length,i+200)}
-    jr("Emplacement renommé","« "+old+" » → « "+nom+" » ("+a.length+" entrée(s))");toast("Emplacement renommé : "+nom+" ("+a.length+" entrée(s)).")}
-  catch(e){toast("Renommage interrompu après "+k+" entrée(s) – "+(e&&e.message||e))}
+    jr("Emplacement renommé","« "+old+" » → « "+nom+" » ("+a.length+accNb(a.length," entrée(s))"));toast("Emplacement renommé : "+nom+" ("+a.length+accNb(a.length," entrée(s))."))}
+  catch(e){toast("Renommage interrompu après "+k+accNb(k," entrée(s) – ")+(e&&e.message||e))}
   render();
 }
 function openCompLoc(loc){openComp();const s=$("#f_cl");if(s){s.value=loc;compPrev();const n=$("#f_ne");if(n)n.focus()}}
@@ -1515,7 +1515,7 @@ async function orgRename(dir,svc){
   const same=norm(n)===norm(old),exists=!same&&(isS?orgSrvs(dir):orgDirs()).some(x=>norm(x)===norm(n));
   if(exists)n=(isS?orgSrvs(dir):orgDirs()).find(x=>norm(x)===norm(n));
   const aff=isS?docs.filter(d=>d.direction===dir&&d.service===old):docs.filter(d=>d.direction===old);
-  const msg=(exists?"« "+n+" » existe déjà : fusionner « "+old+" » dedans ?":"Renommer « "+old+" » en « "+n+" » ?")+"\n"+aff.length+" entrée(s) seront mises à jour. Les cotes déjà attribuées ne changent pas.";
+  const msg=(exists?"« "+n+" » existe déjà : fusionner « "+old+" » dedans ?":"Renommer « "+old+" » en « "+n+" » ?")+"\n"+aff.length+accNb(aff.length," entrée(s) seront mises à jour. Les cotes déjà attribuées ne changent pas.");
   if(!(await ask(msg,exists?"Fusionner":"Renommer")))return;
   const ops=[],U=(p,o)=>ops.push(["u",p,o]),D=p=>ops.push(["d",p]),nd=norm(n);
   if(isS){
@@ -1538,8 +1538,8 @@ async function orgRename(dir,svc){
     const bq=await orgGedBloque(ops.filter(o=>o[0]==="d"&&o[1].startsWith("services/")).map(o=>o[1].slice(9)));
     if(bq.length)return toast("Fusion impossible : "+bq.map(id=>"« "+((refSrv.find(x=>x.id===id)||{}).nom||id)+" »").join(", ")+" "+(bq.length>1?"ont":"a")+" des documents dans la GED. Choisissez un nom qui n’existe pas encore pour renommer sans fusionner.");
     await orgAppliquer(ops);
-    jr(isS?"Service renommé":"Direction renommée",(isS?dir+" › ":"")+old+" → "+n+" · "+aff.length+" entrée(s)"+(exists?" (fusion)":""));
-    toast((exists?"Fusion terminée : ":"Renommage terminé : ")+aff.length+" entrée(s) mise(s) à jour.");
+    jr(isS?"Service renommé":"Direction renommée",(isS?dir+" › ":"")+old+" → "+n+" · "+aff.length+accNb(aff.length," entrée(s)")+(exists?" (fusion)":""));
+    toast((exists?"Fusion terminée : ":"Renommage terminé : ")+aff.length+accNb(aff.length," entrée(s) mise(s) à jour."));
   }catch(e){fail(e)}
 }
 async function qDir(){
@@ -1628,7 +1628,7 @@ function labSel(){
 }
 function labPreview(){
   const o=$("#lcount");if(!o||!$("#go3"))return;const n=labSel().length;
-  o.innerHTML=`<b>${n}</b> étiquette(s)`+(n>200?" : trop nombreuses (200 maximum), affinez la sélection":"");$("#go3").disabled=!n||n>200;
+  o.innerHTML=`<b>${n}</b> étiquette${pls(n)}`+(n>200?" : trop nombreuses (200 maximum), affinez la sélection":"");$("#go3").disabled=!n||n>200;
 }
 function openLabs(){
   const em=[...new Set(docs.filter(d=>d.statut!=="detruit").map(d=>d.empl||""))].filter(Boolean).sort(cmp),dirs=[...new Set(docs.map(d=>d.direction))].sort(ocmp);
@@ -1653,13 +1653,13 @@ async function genLabels(list){
   let z=document.getElementById("printzone");if(!z){z=document.createElement("div");z.id="printzone";document.body.appendChild(z)}
   const sc=css.replace("body{","#printzone .pzw{").replace(/\.(g|l|x|h|q|s)([{ ])/g,"#printzone .pz$1$2");
   const corps=list.map(lab).join("").replace(/class="(g|l|x|h|q|s)"/g,'class="pz$1"');
-  z.innerHTML=`<style>${sc}</style><div class="pzbar"><b>${list.length} étiquette(s) · format A4, 12 par page</b><span><button class="pri" id="pzp">Imprimer / PDF</button><button id="pzf">Fichier</button><button id="pzx">Fermer</button></span></div><div class="pzw"><div class="pzg">${corps}</div></div>`;
+  z.innerHTML=`<style>${sc}</style><div class="pzbar"><b>${list.length} étiquette${pls(list.length)} · format A4, 12 par page</b><span><button class="pri" id="pzp">Imprimer / PDF</button><button id="pzf">Fichier</button><button id="pzx">Fermer</button></span></div><div class="pzw"><div class="pzg">${corps}</div></div>`;
   if($("#dlg").open)$("#dlg").close();
   document.body.classList.add("pzon");z.scrollTop=0;
   $("#pzp").onclick=()=>{try{window.print()}catch(e){toast("Impression impossible ici : utilisez « Fichier ».")}};
   $("#pzx").onclick=()=>{document.body.classList.remove("pzon");z.innerHTML=""};
   $("#pzf").onclick=async()=>{let dl=null;try{dl=await PF.use("downloads")}catch(e){}if(!dl)return toast("Le téléchargement n’est pas disponible dans cette vue.");try{await dl.save({filename:"etiquettes.html",data:html})}catch(e){if(!e||e.code!=="declined")toast("Export impossible : "+(e&&e.message||e))}};
-  jr("Étiquettes préparées",list.length+" étiquette(s)");
+  jr("Étiquettes préparées",list.length+accNb(list.length," étiquette(s)"));
 }
 
 
@@ -1679,7 +1679,7 @@ function chkList(k){
   const line=(d,x)=>`<div class="card"><div class="top"><div><b>${esc(d.intitule)}</b><div class="mu">${esc(d.service)} · ${esc(d.annee)}${d.mois?" · "+esc(d.mois):""}${d.cote?" · "+esc(d.cote):""}${x||""}</div></div><button class="sm w" data-a="edit" data-v="${esc(d.id)}">Modifier</button></div></div>`;
   let h="";
   if(k==="empl")h=`<h2>Entrées sans emplacement (${L.length})</h2><p class="mu">Ouvrez chaque entrée pour indiquer où elle est rangée (étage, étagère, armoire…).</p>`+pgRend("empl",L,d=>line(d),50);
-  else if(k==="dbl")h=`<h2>Doublons probables (${C.dbl.length} groupe(s))</h2><p class="mu">Ces entrées ont le même service, la même année, le même mois et le même intitulé. Vérifiez sur le rayonnage : s’il s’agit de deux chemises distinctes, précisez l’intitulé (ex. « (1/2) », « (2/2) ») ; sinon supprimez le doublon.</p>`+C.dbl.map(a=>`<h4>${esc(a[0].intitule)} · ${esc(a[0].annee)} (${a.length} entrées)</h4>`+a.map(d=>line(d,d.empl?" · "+esc(d.empl):"")).join("")).join("");
+  else if(k==="dbl")h=`<h2>Doublons probables (${C.dbl.length} groupe${pls(C.dbl.length)})</h2><p class="mu">Ces entrées ont le même service, la même année, le même mois et le même intitulé. Vérifiez sur le rayonnage : s’il s’agit de deux chemises distinctes, précisez l’intitulé (ex. « (1/2) », « (2/2) ») ; sinon supprimez le doublon.</p>`+C.dbl.map(a=>`<h4>${esc(a[0].intitule)} · ${esc(a[0].annee)} (${a.length} entrées)</h4>`+a.map(d=>line(d,d.empl?" · "+esc(d.empl):"")).join("")).join("");
   else if(k==="np")h=`<h2>Sorties sans date de retour prévue (${C.np.length})</h2><p class="mu">Sans date prévue, l’application ne peut pas signaler les retards. Ouvrez l’onglet Prêts pour relancer les emprunteurs ou enregistrer les retours.</p>`+C.np.slice().sort((a,b)=>(a.sortie||"")<(b.sortie||"")?-1:1).slice(0,300).map(p=>`<div class="card"><b>${esc(p.docLabel||p.docId)}</b><div class="mu">${esc(p.demandeur)} · ${esc(p.service)} · sortie le ${fmt(p.sortie)}</div></div>`).join("")+`<div class="acts"><button class="pri" data-a="tab" data-v="pret">Ouvrir les prêts</button></div>`;
   $("#dlg").innerHTML=h+`<div class="acts"><button data-a="close">Fermer</button></div>`;
   if(!$("#dlg").open)$("#dlg").showModal();
@@ -1689,28 +1689,28 @@ function todo(){
   const L=[],dv=demandes.filter(demCanVal).length,dt=demandes.filter(x=>x.statut==="validee"),dl=dt.filter(x=>(a=>!!a&&a<today())(addWork(x.valLe,1))).length;
   const rl=prets.filter(late).length,lv=destr.filter(x=>x.statut==="a_valider").length,cc=controles.filter(c=>c.statut==="en_cours").length,va=versements.filter(v=>v.statut==="a_controler").length,sc=docs.filter(d=>!d.cat&&d.statut!=="detruit").length;
   const mr=demandes.filter(x=>x.par===P.id&&x.statut==="refusee").length;
-  if(P.val&&dv)L.push([dv+" demande(s) à valider","pret"]);
-  if(P.arch&&dt.length)L.push([dt.length+" demande(s) validée(s) à traiter"+(dl?" dont "+dl+" hors délai de 24 h":""),"pret",dl>0]);
-  if(P.arch&&rl)L.push([rl+" retour(s) en retard","pret",true]);
-  const fr=prets.filter(p=>p.statut==="en_cours"&&p.finLe).length;if(P.arch&&fr)L.push([fr+" document(s) terminé(s) à récupérer chez l’emprunteur","pret",true]);
-  if(mr)L.push([mr+" de vos demandes refusée(s)","pret"]);
-  const mv=demandes.filter(x=>x.par===P.id&&x.statut==="validee").length;if(!P.stf&&mv)L.push([mv+" de vos demandes validée(s) : le Service Archivage prépare les documents","pret"]);
-  const nc0=docs.filter(d=>!d.cote&&d.statut!=="detruit").length;if(P.admin&&nc0)L.push([nc0+" entrée(s) sans cote (Maintenance des données)","adm"]);
-  const ab=docs.filter(d=>d.ctl==="absent"||d.ctl==="degrade").length;if(P.arch&&ab)L.push([ab+" entrée(s) introuvable(s) ou dégradée(s) au dernier contrôle","inv"]);
-  const bs=mz("bientot",()=>docs.filter(bientot).length);if(P.arch&&bs)L.push([bs+" entrée(s) arrivent à échéance dans 6 mois (à préparer)","cons"]);
-  const ev=mz("aeval",()=>docs.filter(aeval).length);if(P.arch&&ev)L.push([ev+" entrée(s) à évaluer (tri ou destruction partielle)","cons"]);
-  if(P.admin&&SVG&&!SVG.err&&docs.length){const h=SVG.dernier_ok?(Date.now()-Date.parse(SVG.dernier_ok))/36e5:1e9;if(h>36)L.push(["Sauvegarde externe de nuit à vérifier ("+(SVG.dernier_ok?"dernière réussie il y a "+Math.max(1,Math.round(h/24))+" jour(s)":"aucune réussie")+")","adm",true])}
-  if(P.arch&&!P.obs&&window.PLATFORM_SB){ltCompte();if(LTN)L.push([LTN+" courrier(s) numéroté(s) en attente de signature","lettres"])}
-  if(P.admin&&window.PLATFORM_SB&&typeof sgCompte==="function"){sgCompte();if(SGN)L.push([SGN+" suggestion(s) à lire","sg:"])}
-  if(P.admin&&INSC&&INSC.n)L.push([INSC.n+" demande(s) d’accès à l’application à traiter","team",true]);
-  if(lv)L.push([lv+" liste(s) de destruction en préparation","cons"]);
-  if(P.arch&&cc)L.push([cc+" contrôle(s) en cours","cons"]);
-  if(P.arch&&va)L.push([va+" versement(s) à contrôler","vers"]);
-  if(P.arch&&sc)L.push([sc+" entrée(s) sans catégorie de conservation","cons"]);
+  if(P.val&&dv)L.push([dv+accNb(dv," demande(s) à valider"),"pret"]);
+  if(P.arch&&dt.length)L.push([dt.length+accNb(dt.length," demande(s) validée(s) à traiter")+(dl?" dont "+dl+" hors délai de 24 h":""),"pret",dl>0]);
+  if(P.arch&&rl)L.push([rl+accNb(rl," retour(s) en retard"),"pret",true]);
+  const fr=prets.filter(p=>p.statut==="en_cours"&&p.finLe).length;if(P.arch&&fr)L.push([fr+accNb(fr," document(s) terminé(s) à récupérer chez l’emprunteur"),"pret",true]);
+  if(mr)L.push([mr+accNb(mr," de vos demandes refusée(s)"),"pret"]);
+  const mv=demandes.filter(x=>x.par===P.id&&x.statut==="validee").length;if(!P.stf&&mv)L.push([mv+accNb(mv," de vos demandes validée(s) : le Service Archivage prépare les documents"),"pret"]);
+  const nc0=docs.filter(d=>!d.cote&&d.statut!=="detruit").length;if(P.admin&&nc0)L.push([nc0+accNb(nc0," entrée(s) sans cote (Maintenance des données)"),"adm"]);
+  const ab=docs.filter(d=>d.ctl==="absent"||d.ctl==="degrade").length;if(P.arch&&ab)L.push([ab+accNb(ab," entrée(s) introuvable(s) ou dégradée(s) au dernier contrôle"),"inv"]);
+  const bs=mz("bientot",()=>docs.filter(bientot).length);if(P.arch&&bs)L.push([bs+accNb(bs," entrée(s) arrivent à échéance dans 6 mois (à préparer)"),"cons"]);
+  const ev=mz("aeval",()=>docs.filter(aeval).length);if(P.arch&&ev)L.push([ev+accNb(ev," entrée(s) à évaluer (tri ou destruction partielle)"),"cons"]);
+  if(P.admin&&SVG&&!SVG.err&&docs.length){const h=SVG.dernier_ok?(Date.now()-Date.parse(SVG.dernier_ok))/36e5:1e9;if(h>36)L.push(["Sauvegarde externe de nuit à vérifier ("+(SVG.dernier_ok?"dernière réussie il y a "+nbAcc(Math.max(1,Math.round(h/24))," jour(s)"):"aucune réussie")+")","adm",true])}
+  if(P.arch&&!P.obs&&window.PLATFORM_SB){ltCompte();if(LTN)L.push([LTN+accNb(LTN," courrier(s) numéroté(s) en attente de signature"),"lettres"])}
+  if(P.admin&&window.PLATFORM_SB&&typeof sgCompte==="function"){sgCompte();if(SGN)L.push([SGN+accNb(SGN," suggestion(s) à lire"),"sg:"])}
+  if(P.admin&&INSC&&INSC.n)L.push([INSC.n+accNb(INSC.n," demande(s) d’accès à l’application à traiter"),"team",true]);
+  if(lv)L.push([lv+accNb(lv," liste(s) de destruction en préparation"),"cons"]);
+  if(P.arch&&cc)L.push([cc+accNb(cc," contrôle(s) en cours"),"cons"]);
+  if(P.arch&&va)L.push([va+accNb(va," versement(s) à contrôler"),"vers"]);
+  if(P.arch&&sc)L.push([sc+accNb(sc," entrée(s) sans catégorie de conservation"),"cons"]);
   const C=chkData();
-  if(P.arch&&C.empl.length)L.push([C.empl.length+" entrée(s) sans emplacement","chk:empl"]);
-  if(P.arch&&C.dbl.length)L.push([C.dbl.length+" doublon(s) probable(s) dans l’inventaire (même service, année, mois et intitulé)","chk:dbl"]);
-  if(P.arch&&C.np.length)L.push([C.np.length+" sortie(s) en cours sans date de retour prévue","chk:np"]);
+  if(P.arch&&C.empl.length)L.push([C.empl.length+accNb(C.empl.length," entrée(s) sans emplacement"),"chk:empl"]);
+  if(P.arch&&C.dbl.length)L.push([C.dbl.length+accNb(C.dbl.length," doublon(s) probable(s) dans l’inventaire (même service, année, mois et intitulé)"),"chk:dbl"]);
+  if(P.arch&&C.np.length)L.push([C.np.length+accNb(C.np.length," sortie(s) en cours sans date de retour prévue"),"chk:np"]);
   return L.length?`<h2>À traiter <span class="hn">${L.length}</span></h2><div class="card tdl">`+[...L].sort((x,y)=>(y[2]?1:0)-(x[2]?1:0)).map(l=>{const k=String(l[1]).startsWith("chk:"),g=l[1]==="sg:";return `<button class="tdi${l[2]?" urg":""}" data-a="${esc(g?"sgadm":k?"chk":"tab")}" data-v="${esc(k?l[1].slice(4):l[1])}"><i class="dot" aria-hidden="true"></i><span>${esc(l[0])}</span><svg class="ni chv" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>`}).join("")+`</div>`:"";
 }
 async function expPV(id){
@@ -1763,7 +1763,7 @@ async function doRest(){
         n+=Math.min(10,todo.length-i);o.textContent=`Restauration… ${n} éléments écrits (${k})`;
       }
     }
-    jr("Restauration de sauvegarde",n+" élément(s) restauré(s)");o.textContent=`Terminé : ${n} éléments restaurés.`;restData=null;
+    jr("Restauration de sauvegarde",n+accNb(n," élément(s) restauré(s)"));o.textContent=`Terminé : ${n} éléments restaurés.`;restData=null;
   }catch(e){o.textContent="Interrompu : "+(e&&e.message||e)+". Relancez : les éléments déjà écrits seront ignorés.";$("#rgo").disabled=false}
 }
 

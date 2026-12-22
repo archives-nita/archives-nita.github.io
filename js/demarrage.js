@@ -44,7 +44,9 @@ const NAV_PRI=["dash","inv","ged","pret","vers","isad","rap","cons"];
 function navMore(){const nv=document.querySelector("nav");if(!nv)return;let pb=document.getElementById("nplus");
   /* 5.20 / 5.38 : la répartition (4 onglets + « Plus ») ne se recalcule que si la largeur, le rôle ou les onglets visibles changent ;
      un changement d’onglet ou de pastille ne met à jour que le bouton « Plus » (plus de recalcul forcé des styles à chaque affichage) */
-  var cle=innerWidth+"|"+document.documentElement.className+"|"+[].filter.call(document.body.classList,function(c){return /^r-/.test(c)}).join(".")+"|"+[].map.call(nv.querySelectorAll("button"),function(b){return b===pb?"":(b.dataset.v||b.id)+(b.style.display==="none"?"-":"+")+(b.hidden?"h":"")}).join(",");
+  /* 5.41 : largeur gardée en mémoire (la lire ici obligeait le navigateur à recalculer toute la page à chaque changement d’onglet) */
+  if(!navMore.l)navMore.l=innerWidth;
+  var cle=navMore.l+"|"+document.documentElement.className+"|"+[].filter.call(document.body.classList,function(c){return /^r-/.test(c)}).join(".")+"|"+[].map.call(nv.querySelectorAll("button"),function(b){return b===pb?"":(b.dataset.v||b.id)+(b.style.display==="none"?"-":"+")+(b.hidden?"h":"")}).join(",");
   if(pb&&nv._nmk===cle)return navPlus(nv,pb);nv._nmk=cle;
   if(!pb){pb=document.createElement("button");pb.type="button";pb.id="nplus";pb.setAttribute("aria-haspopup","dialog");nv.appendChild(pb);pb.addEventListener("click",navMoreOpen)}
   const all=[...nv.querySelectorAll("button")].filter(b=>b!==pb);all.forEach(b=>b.classList.remove("nmore"));
@@ -59,7 +61,7 @@ function navPlus(nv,pb){const more=[...nv.querySelectorAll("button.nmore")];
 function navMoreOpen(){const more=[...document.querySelectorAll("nav button.nmore")];const d=document.getElementById("dlg");
   d.innerHTML='<h2>Plus</h2><div class="nmgrid">'+more.map((b,i)=>{const e=b.querySelector(".nbg");return '<button type="button" class="nmi'+(b.classList.contains("on")?" on":"")+'" data-nm="'+i+'">'+navIco(b.dataset.v||b.dataset.i)+'<span>'+navEsc(b.dataset.l||b.textContent)+'</span>'+(e?'<em class="nbg">'+e.textContent+'</em>':'')+'</button>'}).join("")+'</div><div class="acts"><button data-a="close">Fermer</button></div>';
   d.querySelectorAll("[data-nm]").forEach(x=>x.addEventListener("click",()=>{d.close();more[+x.dataset.nm].click()}));if(!d.open)d.showModal()}
-addEventListener("resize",()=>{clearTimeout(window.__nmT);window.__nmT=setTimeout(navMore,150)});
+addEventListener("resize",()=>{navMore.l=0;clearTimeout(window.__nmT);window.__nmT=setTimeout(navMore,150)});
 /* Barres d'outils qui défilent : fondu à droite tant qu'il reste des boutons à voir */
 function toolsFade(){document.querySelectorAll(".row.tools").forEach(t=>t.classList.toggle("ovf",t.scrollWidth-t.clientWidth-t.scrollLeft>4))}
 document.addEventListener("scroll",e=>{const t=e.target;if(t&&t.classList&&t.classList.contains("tools"))toolsFade()},true);

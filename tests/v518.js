@@ -15,7 +15,7 @@ const attendre = (p, f, t) => p.waitForFunction(f, null, { timeout: t || 8000 })
     rpc: { cours_marquer: b => ({ [b.p_cours]: { le: '2026-12-09T10:00', score: b.p_score, total: b.p_total } }) } });
   let p = h.page;
   await p.goto(h.origin + '/'); await p.waitForFunction(() => window.SBME && window.SBME(), null, { timeout: 25000 }).catch(() => { }); await p.waitForTimeout(1200);
-  ok(await attendre(p, () => /5 fiche\(s\)/.test((document.getElementById('crswrap') || {}).textContent || '')), 'carte « Petits cours d’archivage » : 5 fiches pour un demandeur');
+  ok(await attendre(p, () => /5 fiches/.test((document.getElementById('crswrap') || {}).textContent || '')), 'carte « Petits cours d’archivage » : 5 fiches pour un demandeur');
   ok(await p.evaluate(() => !!document.querySelector('.sgl [data-a="sgopen"]')), 'lien « Une idée ou un problème ? Écrivez-nous » en bas du tableau de bord');
   await p.click('.sgl [data-a="sgopen"]'); await p.waitForTimeout(300);
   ok(await p.evaluate(() => document.getElementById('dlg').open && !!document.getElementById('sg_txt')), 'le lien ouvre la boîte de suggestion');
@@ -30,7 +30,7 @@ const attendre = (p, f, t) => p.waitForFunction(f, null, { timeout: t || 8000 })
   const rp = h.MF.log.filter(x => x.startsWith('rpc:cours_marquer')).pop() || '';
   ok(/"p_cours":"pourquoi"/.test(rp) && /"p_score":2/.test(rp) && /"p_total":2/.test(rp), '« J’ai lu » enregistre la fiche et le score (' + rp.slice(0, 90) + ')');
   ok(await p.evaluate(() => document.querySelectorAll('#dlg .crsr.ok').length) === 2, 'correction affichée sous chaque question');
-  ok(await p.evaluate(() => /1 lue\(s\) sur 5/.test(document.getElementById('crswrap').textContent)), 'progression mise à jour sur la carte');
+  ok(await p.evaluate(() => /1 lue sur 5/.test(document.getElementById('crswrap').textContent)), 'progression mise à jour sur la carte');
   await p.click('[data-a="crspdf"]');
   ok(await attendre(p, () => typeof VOIR !== 'undefined' && VOIR && VOIR.blob && VOIR.blob.size > 2000), 'fiche PDF à imprimer produite au modèle NITA');
   ok(!h.errors.some(e => e.startsWith('pageerror')), 'aucune erreur de page (demandeur)' + (h.errors.length ? ' : ' + h.errors.slice(0, 2).join(' | ') : ''));
@@ -42,10 +42,10 @@ const attendre = (p, f, t) => p.waitForFunction(f, null, { timeout: t || 8000 })
       { nom: 'ISSA', prenom: 'Ali', role: 'responsable', cours: {} }] } });
   p = h.page;
   await p.goto(h.origin + '/'); await p.waitForFunction(() => window.SBME && window.SBME(), null, { timeout: 25000 }).catch(() => { }); await p.waitForTimeout(1500);
-  ok(await attendre(p, () => /11 fiche\(s\)/.test((document.getElementById('crswrap') || {}).textContent || '')), 'administrateur : les 11 fiches');
+  ok(await attendre(p, () => /11 fiches/.test((document.getElementById('crswrap') || {}).textContent || '')), 'administrateur : les 11 fiches');
   ok([...h.log.unknown].some(x => /suggestions/.test(x)), 'suggestions nouvelles comptées pour « À traiter »');
   await p.click('#crswrap [data-a="crssuivi"]');
-  ok(await attendre(p, () => /1 personne\(s\) sur 2/.test((document.getElementById('crss') || {}).textContent || '')), 'suivi des lectures par personne');
+  ok(await attendre(p, () => /1 personne sur 2/.test((document.getElementById('crss') || {}).textContent || '')), 'suivi des lectures par personne');
   ok(!h.errors.some(e => e.startsWith('pageerror')), 'aucune erreur de page (administrateur)');
   await h.close();
   console.log(`\n${pass} réussi(s), ${fail} échec(s)`); process.exit(fail ? 1 : 0);

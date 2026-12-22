@@ -65,7 +65,7 @@ body:not(.adm) #fab.adm{display:none}
 .acts{gap:8px;margin-top:10px}
 .acts button{flex:1 1 auto}
 input::placeholder{color:var(--mu);opacity:.75}
-select{appearance:none;-webkit-appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23888' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center;padding-right:32px}
+select{appearance:none;-webkit-appearance:none;padding-right:32px}
 @media(min-width:600px){nav{justify-content:center}nav button{flex:0 0 auto}main{padding-top:18px}.card:hover{box-shadow:0 2px 4px rgba(20,25,60,.08),0 10px 24px rgba(20,25,60,.10)}}
 @media(max-width:599px){.acts button{flex:1 1 28%;padding-left:6px;padding-right:6px}.card{padding:12px}}
 /* Fenêtres : barre d'actions toujours visible, volet bas sur mobile */
@@ -536,7 +536,7 @@ nav button .ns{font-size:12px;font-weight:600;letter-spacing:0}
 .row.seg>button{flex:1 1 0;background:transparent;border-color:transparent;box-shadow:none;color:var(--mu);font-weight:600;min-height:38px}
 .row.seg>button.pri,:root[data-theme] .row.seg>button.pri{background:var(--cd,#fff);color:var(--ac);border-color:var(--bd);box-shadow:0 1px 4px rgba(16,24,64,.12)}
 .row.seg>button:not(.pri):hover{color:var(--tx)}
-/* 9. Bouton flottant « + » réservé au téléphone et à la tablette (sur ordinateur, « + Nouvelle entrée » et « + Ajouter » sont déjà visibles) */
+/* 9. Bouton « + » : téléphone et tablette seulement */
 @media(min-width:1024px) and (hover:hover){#fab{display:none!important}}
 /* 10. Accessibilité clavier : contour de focus net et identique partout */
 button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible,[tabindex]:focus-visible{outline:2.5px solid var(--ac,#24378f);outline-offset:2px}
@@ -652,7 +652,7 @@ nav button[data-a="aide"],nav button#ninst{color:var(--mu);font-size:14px;min-he
 /* 4.94 – Observateur : consultation seulement des recherches de documents (le serveur refuse aussi) */
 body.r-obs [data-a="rcdepuis"],body.r-obs [data-a="rcpub"],body.r-obs [data-a="rcrep"],body.r-obs [data-a="rcclos"],body.r-obs [data-a="rcaussi"],body.r-obs [data-a="rcacc"],body.r-obs [data-a="rclier"],body.r-obs [data-a="rcpick"]{display:none!important}
 
-/* 5.02 – Téléphone et tablette : bouton « + » qui ne recouvre rien, filtres défilants signalés, champ de filtre lisible, onglets GED lisibles */
+/* 5.02 – Téléphone et tablette */
 body.fabc #fab{transform:translateY(160%) scale(.9);opacity:0;pointer-events:none}
 @media(max-width:1023px){
  .row.filt{-webkit-mask-image:none!important;mask-image:none!important}
@@ -732,8 +732,7 @@ body.fabc #fab{transform:translateY(160%) scale(.9);opacity:0;pointer-events:non
 .mspos .mdt{min-width:0}.mspos .mdt b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}.mspos .mdt small{color:var(--mu)}
 .mspos .mdl .sm,.mspos .mdl .b{flex:none;white-space:nowrap}
 .pfin{margin:4px 0 2px;padding:6px 10px;border-radius:8px;background:color-mix(in srgb,var(--ok,#1f8a4c) 12%,transparent);color:var(--tx);font-size:13px}
-/* 5.17 : Safari (iPhone) n'affichait pas toujours une carte « content-visibility:auto » atteinte par défilement programmé
-   (formulaire de modification d'une collecte vide jusqu'au changement d'onglet) : rendu normal pour les cartes de l'onglet Reçus */
+/* 5.17 : iPhone, formulaire de collecte vide : rendu normal pour ces cartes */
 .rcedit,.card:has([data-rc]),.card:has([data-rcf]),.card:has([data-rcq]){content-visibility:visible;contain-intrinsic-size:none}
 /* 5.18 : petits cours d’archivage et lien des suggestions */
 .crs .crsh,.crsf{display:flex;align-items:center;gap:12px}
@@ -825,7 +824,7 @@ body.fabc #fab{transform:translateY(160%) scale(.9);opacity:0;pointer-events:non
 .rcx .rctb th{font-size:12px;letter-spacing:.04em;text-transform:uppercase}.rcx .rctb tbody tr{transition:background .15s}.rcx .rctb tbody tr:hover{background:color-mix(in srgb,var(--ac) 6%,transparent)}
 .rcx .rcgi{border-radius:14px;border:1px solid var(--bd);padding:11px 12px;margin:8px 0}.rcx .rcgi:first-child{border-top:1px solid var(--bd)}
 .rcx .rcform{border-left:0}.rcx .rcform::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:linear-gradient(180deg,var(--rco),var(--rci))}
-@media(prefers-reduced-motion:no-preference){.rcx>*{animation:rcin .32s cubic-bezier(.2,.8,.2,1) both}.rcx>*:nth-child(2){animation-delay:.03s}.rcx>*:nth-child(3){animation-delay:.06s}.rcx>*:nth-child(4){animation-delay:.09s}}
+@media(prefers-reduced-motion:no-preference){.fade .rcx>*{animation:rcin .32s cubic-bezier(.2,.8,.2,1) both}.fade .rcx>*:nth-child(2){animation-delay:.03s}.fade .rcx>*:nth-child(3){animation-delay:.06s}.fade .rcx>*:nth-child(4){animation-delay:.09s}}
 @keyframes rcin{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 @media (pointer:coarse){.rcnav,.rck{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}.rcnav{background:var(--cd)}}
 .rcx .rcedit,.rcx .rcform{scroll-margin-top:72px}
@@ -923,11 +922,7 @@ body.fabc #fab{transform:translateY(160%) scale(.9);opacity:0;pointer-events:non
 #sg_bar{position:absolute;left:0;bottom:0;height:3px;width:0;background:linear-gradient(90deg,#5b6cff,#3ee6d8);transition:width .2s}
 .sgd .acts .sgxb{color:#fff;background:linear-gradient(135deg,#1c2a8c,#5b6cff);box-shadow:0 8px 22px -10px rgba(60,80,230,.8)}
 .sgmh{margin:6px 0 0}
-/* ===================================================================================
-   5.20 « Néo » : design moderne commun à toute l’application (bandeaux de page, cartes,
-   chiffres clés, boutons, champs, tableaux, menus). Aucun flou coûteux sur écran tactile,
-   contrastes conformes WCAG 2.2 AA, anneau de focus visible au clavier.
-   =================================================================================== */
+/* ===== 5.20 « Néo » : design commun (bandeaux, cartes, chiffres clés, boutons, champs, tableaux, menus) ===== */
 :root{--rcn:#0b1240;--rcn2:#1c2a8c;--rci:#5b6cff;--rco:#ff7a3d;--rcc:#3ee6d8;--neo-r:18px;--neo-sh:0 10px 30px -22px rgba(20,30,90,.55);--neo-ring:0 0 0 3px color-mix(in srgb,#5b6cff 28%,transparent)}
 /* bandeau de page (en-tête de chaque onglet et salutation du tableau de bord) */
 #app .hx{position:relative;overflow:hidden;isolation:isolate;margin:0 0 14px;padding:20px 22px;border-radius:22px;color:#eef1ff;
@@ -985,7 +980,7 @@ nav button:not(.on):hover{background:color-mix(in srgb,var(--rci) 9%,transparent
 /* fenêtres */
 dialog{border-radius:22px!important;box-shadow:0 30px 80px -30px rgba(10,18,70,.65)!important}
 dialog h2{letter-spacing:-.02em}
-@media(prefers-reduced-motion:no-preference){#app>.hx{animation:rcin .35s cubic-bezier(.2,.8,.2,1) both}}
+@media(prefers-reduced-motion:no-preference){#app.fade>.hx{animation:rcin .35s cubic-bezier(.2,.8,.2,1) both}}
 @media(max-width:600px){#app .kpi .mu,#app .kpi span{letter-spacing:.02em}}
 .ltpr2 .dest small,.ltpr2 .ref small{display:block}.ltpr2 .dest b{display:block;margin-top:2px}
 /* 5.24 : flèche de repli du menu latéral (ordinateur) */
@@ -1180,9 +1175,7 @@ dialog.lat .latclose .ni{width:18px;height:18px}
 .gfil-env .ni{width:20px;height:20px;color:#fff}
 @media(max-width:599px){.gx-ld,.gx-cf{margin-left:0}.gfil-m{max-width:90%}}
 
-/* 5.33 : inventaire en vue Tableau sans défilement de côté sur les écrans de 900 à 1500 px (portables de bureau 1280 et 1366 px).
-   Lignes aussi compactes qu'avant (au moins 9 entrées visibles à 1440 px) : marges et interligne resserrés ; l'emplacement et
-   le statut ne passent à la ligne que sous 1400 px ; boutons Prêter/Modifier empilés seulement sous 1180 px. */
+/* 5.33 : inventaire en tableau sans défilement de côté de 900 à 1500 px */
 @media(min-width:900px) and (max-width:1500px){
   .itb .it{min-width:150px}
   .itb td,.itb th{padding-left:8px;padding-right:8px}
@@ -1202,7 +1195,7 @@ dialog.lat .latclose .ni{width:18px;height:18px}
   .itb .ia{white-space:normal;width:1%}
   .itb .ia button{display:block;width:100%;margin:3px 0;min-width:72px;padding:4px 8px}
 }
-/* 5.33 : touche « futuriste » discrète : la ligne lumineuse sous le bandeau de chaque écran se déplace lentement (désactivée si l'appareil demande moins d'animations) */
+/* 5.33 : ligne lumineuse sous le bandeau */
 @media(prefers-reduced-motion:no-preference){.hx::after{background-size:200% 100%;animation:hxlum 8s linear infinite}}
 @keyframes hxlum{from{background-position:200% 0}to{background-position:0 0}}
 /* ===== 5.37 – Socle « NITA 2027 » : jetons de design, lisibilité, cibles tactiles (WCAG 2.2 AA, 2.5.8), adaptation sans débordement ===== */
@@ -1240,9 +1233,7 @@ details.card>summary{padding-block:10px;line-height:1.5;min-height:var(--cible)}
 .evit:focus{top:calc(env(safe-area-inset-top,0px) + 12px)}
 #app:focus{outline:none}
 .mnu:not([open])>.mnul{display:none}
-/* ===== 5.38 – Thème « Clarté » (NITA 2027) : thème NITA par défaut, sobre et lumineux =====
-   Une seule couche, construite sur les jetons de la 5.37 : aplats bleu NITA au lieu des dégradés, liseré orange,
-   cartes blanches à bord fin, aucun flou (plus fluide sur téléphone), chiffres nets. Les autres thèmes ne changent pas. */
+/* ===== 5.38 – Thème « Clarté » : thème NITA par défaut ; aplats bleus, liseré orange, aucun flou ===== */
 :root[data-theme="nita"]{--bg:#F4F6FB;--cd:#fff;--tx:#1B1F33;--mu:#555C78;--bd:#E3E6EF;--as:#EEF1FA;--fill:#25348A;--fill2:#1A2468;--glass:#fff;--gbd:#E3E6EF;--sh:0 1px 2px rgba(20,25,60,.05);--rcn:#1A2468;--rcn2:#25348A;--rci:#25348A;--rcc:#8F9BDB;--rco:#E8571B;--neo-r:18px;--neo-sh:0 1px 2px rgba(20,25,60,.04);--neo-ring:0 0 0 3px rgba(37,52,138,.22)}
 :root[data-theme="nita"] .rcx,:root[data-theme="nita"] .ltx,:root[data-theme="nita"] .sgx{--rcn:#1A2468;--rcn2:#25348A;--rci:#3F51C4;--rcc:#8F9BDB;--rco:#E8571B}
 :root[data-theme="nita"] body{background:var(--bg)}
@@ -1284,3 +1275,32 @@ details.card>summary{padding-block:10px;line-height:1.5;min-height:var(--cible)}
 :root[data-theme="nita"] .rcnav button.on{background:#25348A;box-shadow:none}
 :root[data-theme="nita"] .ltact .pri,:root[data-theme="nita"] .ltst span.cur,:root[data-theme="nita"] .ltic,:root[data-theme="nita"] .ltsn{background:#25348A}
 :root[data-theme="nita"] .rcx .card.rcpan::before,:root[data-theme="nita"] .ltx .card.rcpan::before{background:#E8571B;opacity:1}
+/* ===== 5.41 – Audit de l’interface ===== */
+/* flèche des listes de choix (un « background » plus haut l’effaçait) */
+select:not([multiple]):not([size]){background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%237A819E' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E")!important;background-repeat:no-repeat!important;background-position:right 12px center!important;padding-right:32px!important;text-overflow:ellipsis}
+/* bandeaux masqués : ni ombre en haut de page, ni bouton atteint au clavier */
+#offl:not(.on),#inst:not(.on){box-shadow:none;visibility:hidden;transition:transform .3s,visibility 0s .3s}
+/* téléphone : pastille à côté de l’icône */
+@media(max-width:1023px){nav .nbg{left:calc(50% + 5px);right:auto;top:2px;height:17px;min-width:17px;line-height:17px;padding:0 4px}}
+/* portable : menu entier sans défilement */
+@media(min-width:1024px) and (max-height:940px){
+:root:not(.scol) .side{padding-top:12px;padding-bottom:10px;gap:10px}
+:root:not(.scol) #sidecol{position:absolute;top:16px;right:8px;width:30px;height:30px;min-height:30px;margin:0;padding:0;justify-content:center;z-index:2}
+:root:not(.scol) .hd{gap:8px;padding:10px 12px 12px}
+:root:not(.scol) .hd img{width:auto;max-width:132px;padding:5px 10px;justify-self:start}
+:root:not(.scol) .hd .mu{display:none}
+:root:not(.scol) .hd h1{font-size:15px;margin:0}
+:root:not(.scol) nav{padding:6px;gap:2px}
+:root:not(.scol) nav button{min-height:clamp(31px,calc((100dvh - 247px) / 14 - 2px),42px);padding-block:4px}
+}
+/* menu replié : loupe centrée, pastille dans l’angle */
+@media(min-width:1024px){:root.scol .hd .cmdb{justify-content:center!important;gap:0}:root.scol nav button .nbg{top:1px;right:1px;height:16px;min-width:16px;line-height:16px;padding:0 3px}:root.scol nav button:has(.nbg) .ni{transform:translate(-3px,4px)}}
+/* six chiffres clés sans case vide */
+@media(min-width:700px){.kpis:has(>.kpi:nth-child(6):last-child){grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(min-width:1240px){.kpis:has(>.kpi:nth-child(6):last-child){grid-template-columns:repeat(6,minmax(0,1fr))}.kpis:has(>.kpi:nth-child(6)) .kpi{padding-inline:14px}}
+/* « À traiter » : séparateurs droits ; prêts : titre à droite de la case */
+.tdl .tdi{border-radius:0}.tdl .tdi:first-child{border-radius:12px 12px 0 0}.tdl .tdi:last-child{border-radius:0 0 12px 12px}.tdl .tdi:only-child{border-radius:12px}
+.card .top>b:has(>.psel){display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 10px;align-items:start}.card .top>b>.psel{margin:0!important}
+/* recherche rapide : « Fermer » au doigt */
+.cmdx .cxt{display:none}@media(pointer:coarse){.cmdx .cxo,.cmdf{display:none}.cmdx .cxt{display:inline}}
+dialog input+.row,dialog select+.row{margin-top:8px}

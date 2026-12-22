@@ -10,7 +10,77 @@
   "background_color": "#eef1f8",
   "theme_color": "#25348A",
   "icons": [
-    { "src": "icone-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "icone-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+    {
+      "src": "icone-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icone-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icone-masque-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Rechercher un document",
+      "short_name": "Rechercher",
+      "description": "Recherche dans l’inventaire et la GED",
+      "url": "/?ouvrir=recherche",
+      "icons": [
+        {
+          "src": "icone-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Inventaire",
+      "short_name": "Inventaire",
+      "description": "Ouvrir l’inventaire",
+      "url": "/?ouvrir=inv",
+      "icons": [
+        {
+          "src": "icone-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Prêts et consultations",
+      "short_name": "Prêts",
+      "description": "Demandes, sorties et retours",
+      "url": "/?ouvrir=pret",
+      "icons": [
+        {
+          "src": "icone-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "GED : échanges",
+      "short_name": "Échanges",
+      "description": "Documents transmis et reçus",
+      "url": "/?ouvrir=ged",
+      "icons": [
+        {
+          "src": "icone-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    }
   ]
 }

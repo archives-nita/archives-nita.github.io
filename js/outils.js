@@ -172,6 +172,6 @@ async function doImp(){
       await Promise.all(pend.slice(i,i+10).map(({id,...o})=>db.doc("docs/"+id).set({...o,statut:"disponible"})));
       out.textContent=`Import en cours… ${Math.min(pend.length,i+10)} / ${pend.length}`;
     }
-    jr("Import Excel",pend.length+" entrée(s)");out.textContent=`Terminé : ${pend.length} entrées importées.`;pend=[];
+    jr("Import Excel",pend.length+accNb(pend.length," entrée(s)"));out.textContent=`Terminé : ${pend.length} entrées importées.`;pend=[];
   }catch(e){out.textContent="Import interrompu : "+(e&&e.message||e)+". Relancez : les entrées déjà écrites seront ignorées.";$("#go").disabled=false}
 }

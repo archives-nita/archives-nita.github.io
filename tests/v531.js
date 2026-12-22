@@ -52,7 +52,7 @@ async function ouvrir(root, o) {
     await p.evaluate(() => { tab = 'ged'; G.view = 'echanges'; GT.sous = 'recu'; render() }); await p.waitForTimeout(800);
     const r = await p.evaluate(() => { const c = [...document.querySelectorAll('.gx-c')]; const l = c.find(x => x.classList.contains('gx-lot')); return { n: c.length, lot: !!l, titre: l && l.querySelector('.gx-nom').textContent, docs: l && l.querySelectorAll('.gx-ld li').length, ouvert: l && l.querySelector('.gx-ld').open, resume: l && l.querySelector('.gx-ld summary').textContent, conf: l && !!l.querySelector('[data-g="xtrconf"]'), nl: l && (l.querySelector('.gx-nl') || {}).textContent } });
     ok(r.n === 2 && r.lot && /Dossier « Budget 2027 »/.test(r.titre), 'reçus : les 3 documents du dossier forment une seule carte « Dossier » (2 cartes au lieu de 4)');
-    ok(r.docs === 3 && r.ouvert && /3 document\(s\) du dossier · 1 ouvert\(s\) · 0 confirmé\(s\)/.test(r.resume), 'carte de dossier : liste dépliée tant qu’il reste des documents à ouvrir (' + r.resume + ')');
+    ok(r.docs === 3 && r.ouvert && /3 documents du dossier · 1 ouvert · 0 confirmé/.test(r.resume), 'carte de dossier : liste dépliée tant qu’il reste des documents à ouvrir (' + r.resume + ')');
     ok(r.conf && r.nl === '2', 'carte de dossier : « J’ai pris connaissance » et 2 messages non lus signalés');
     await p.click('.gx-lot [data-g="xtrconf"]'); await p.waitForTimeout(400);
     ok(appels.some(a => a[0] === 'confirmer' && a[1].p_fil === 'aaaaaaaa-1111-4000-8000-00000000000a'), 'confirmation de lecture envoyée pour tout le dossier');
@@ -84,7 +84,7 @@ async function ouvrir(root, o) {
     // 4. tableau de bord : lectures à confirmer, messages non lus
     await p.evaluate(() => { tab = 'dash'; render() }); await p.waitForTimeout(800);
     const t = await p.evaluate(() => [...document.querySelectorAll('.gxd-c .gx-pill')].map(x => x.textContent).join(' | '));
-    ok(/2 lecture\(s\) à confirmer/.test(t) && /2 message\(s\) non lu\(s\)/.test(t), 'tableau de bord : lectures à confirmer et messages non lus (' + t + ')');
+    ok(/2 lectures à confirmer/.test(t) && /2 messages non lus/.test(t), 'tableau de bord : lectures à confirmer et messages non lus (' + t + ')');
     ok(!erreurs(h).length, 'aucune erreur de script' + (erreurs(h)[0] ? ' — ' + erreurs(h)[0] : ''));
     await h.close(); }
 
@@ -98,7 +98,7 @@ async function ouvrir(root, o) {
       gTrOuvrir(null, { id: 'd1', nom: 'Budget 2027' });
     }); await p.waitForTimeout(400);
     const w = await p.evaluate(() => ({ h2: document.getElementById('gtr_t').textContent, doc: document.querySelector('.gtr-doc').textContent, sw: document.getElementById('gtr_conf').getAttribute('role') }));
-    ok(/Transmettre le dossier/.test(w.h2) && /3 document\(s\), sous-dossiers compris/.test(w.doc) && /Contient du confidentiel/.test(w.doc), 'fenêtre « Transmettre le dossier » : 3 documents (sous-dossiers compris), mention du confidentiel');
+    ok(/Transmettre le dossier/.test(w.h2) && /3 documents, sous-dossiers compris/.test(w.doc) && /Contient du confidentiel/.test(w.doc), 'fenêtre « Transmettre le dossier » : 3 documents (sous-dossiers compris), mention du confidentiel');
     ok(w.sw === 'switch', 'option « Demander une confirmation de lecture » accessible (interrupteur)');
     await p.fill('#gtr_q', 'ab'); await p.waitForTimeout(500); await p.keyboard.press('Enter'); await p.waitForTimeout(150);
     await p.evaluate(() => { document.getElementById('gtr_conf').checked = true });

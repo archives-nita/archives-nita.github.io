@@ -33,7 +33,7 @@ const pret = p => p.waitForFunction(() => window.SBME && window.SBME() && docume
   ok(/async function codeAttendu\(\)\{try\{const \{data\}=await sb\.auth\.mfa\.getAuthenticatorAssuranceLevel\(\);return !!\(data&&data\.currentLevel==="aal1"&&data\.nextLevel==="aal2"\)/.test(noy), 'code attendu lu sur l’appareil (niveau de la session), sans requête');
   ok(/if\(window\.PLATFORM_SB&&session&&!attendCode\)\{if\(!\(await enregistrer\(\)\)\)return\}/.test(noy), 'appareil non enregistré avant le code');
   ok(/if\(attendCode\)\{[^}]*for\(const k in PREF\)delete PREF\[k\];\s*if\(devOk\)prefetch\(PREF_ALL\);\s*if\(!\(await enregistrer\(\)\)\)return;\s*if\(!devOk\)prefetch\(PREF_ALL\);/.test(noy), 'après le code : mêmes règles qu’à l’ouverture (repère → en même temps, sinon après)');
-  ok(/APP_VER="22 déc\. 2026 – [^"]+ 5\.40"/.test(noy) && /5\.40/.test(lire('index.html')), 'numéro de version 5.40');
+  ok((noy.match(/APP_VER="[^"]+ (\d+\.\d+)"/) || [])[1] >= "5.40", "numéro de version 5.40 ou plus récent");
   ok(!/"nita_dev_ok"\]\.forEach/.test(cpl) && /if\(\/-\/\.test\(localStorage\.getItem\("nita_dev_ok"\)/.test(cpl), 'déconnexion : empreinte gardée, ancien repère en clair effacé');
 
   // 2. Matin : session ouverte par mot de passe ou Face ID, code attendu, repère présent

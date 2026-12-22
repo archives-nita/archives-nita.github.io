@@ -57,7 +57,7 @@ async function ouvrir(root, o) {
     await p.evaluate(() => { tab = 'dash'; render() }); await p.waitForTimeout(1200);
     const d = await p.evaluate(() => { const c = document.querySelector('.gxd'); return c ? { pills: [...c.querySelectorAll('.gxd-c .gx-pill')].map(x => x.textContent), lignes: c.querySelectorAll('.gxd-l').length, ouvrir: c.querySelectorAll('[data-g="xtro"]').length, valider: c.querySelectorAll('[data-g="xtrvoir"][data-id="a_valider"]').length, suivi: c.querySelectorAll('.gx-st.mini').length } : null });
     ok(!!d, 'tableau de bord : carte « Échanges de documents » affichée');
-    ok(d && /1 reçu\(s\) à ouvrir/.test(d.pills.join('|')) && /1 à valider/.test(d.pills.join('|')) && /3 envoi\(s\) en cours · 2 non ouvert\(s\)/.test(d.pills.join('|')), 'carte : reçus à ouvrir, à valider, envois en cours et non ouverts (' + (d && d.pills.join(' | ')) + ')');
+    ok(d && /1 reçu à ouvrir/.test(d.pills.join('|')) && /1 à valider/.test(d.pills.join('|')) && /3 envois en cours · 2 non ouverts/.test(d.pills.join('|')), 'carte : reçus à ouvrir, à valider, envois en cours et non ouverts (' + (d && d.pills.join(' | ')) + ')');
     ok(d && d.lignes >= 3 && d.ouvrir === 1 && d.valider >= 1 && d.suivi >= 1, 'carte : actions directes (Valider, Ouvrir) et suivi des envois en étapes');
     await p.click('.gxd-all'); await p.waitForTimeout(600);
     ok(await p.evaluate(() => tab === 'ged' && G.view === 'echanges' && GT.sous === 'a_valider'), '« Tout voir » mène à GED › Échanges, sur ce qui attend l’utilisateur');

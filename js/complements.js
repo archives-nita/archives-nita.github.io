@@ -5,13 +5,20 @@ try{
 /* ---- Recherche rapide (Ctrl+K) : onglets, actions, inventaire et GED ---- */
 (function(){
   const dlg=document.createElement("dialog");dlg.id="cmdk";dlg.className="cmdk";dlg.setAttribute("aria-label","Recherche rapide");
-  dlg.innerHTML='<div class="cmdh"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="cmdq" type="text" enterkeyhint="search" autocomplete="off" spellcheck="false" placeholder="Rechercher un document, un fichier de la GED, un onglet…" aria-label="Rechercher"><button type="button" class="cmdx" id="cmdx" aria-label="Fermer">Échap</button></div><div id="cmdr" class="cmdr" role="listbox"></div><div class="cmdf"><span>↑ ↓ choisir</span><span>Entrée ouvrir</span><span>Échap fermer</span></div>';
+  dlg.innerHTML='<div class="cmdh"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="cmdq" type="text" enterkeyhint="search" autocomplete="off" spellcheck="false" placeholder="Rechercher un document, un fichier de la GED, un onglet…" aria-label="Rechercher"><button type="button" class="cmdx" id="cmdx" aria-label="Fermer"><span class="cxo">Échap</span><span class="cxt">Fermer</span></button></div><div id="cmdr" class="cmdr" role="listbox"></div><div class="cmdf"><span>↑ ↓ choisir</span><span>Entrée ouvrir</span><span>Échap fermer</span></div>';
   document.body.appendChild(dlg);
   let items=[],sel=0,idx=null,idxOf=null,HW=[];
   const hl=t=>{t=String(t||"");if(!HW.length)return esc(t);const C=[...t],N=C.map(c=>(c.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase()[0]||c)).join(""),M=new Array(C.length).fill(0);HW.forEach(w=>{if(w.length<2)return;let i=N.indexOf(w);while(i>=0){for(let k=i;k<i+w.length;k++)M[k]=1;i=N.indexOf(w,i+w.length)}});let o="",on=0;C.forEach((c,i)=>{if(M[i]&&!on){o+="<mark>";on=1}if(!M[i]&&on){o+="</mark>";on=0}o+=esc(c)});return o+(on?"</mark>":"")};
   const q=()=>document.getElementById("cmdq");
   const mk=(grp,ico,t,sub,run)=>({grp,ico,t,sub,run});
   function docIdx(){if(idxOf===docs)return idx;idxOf=docs;idx=docs.map(d=>[norm([d.intitule,d.cote,d.service,d.direction,d.annee,d.mois,d.empl,d.mots,d.type].join(" ")),d]);return idx}
+  /* 5.41 : résultats classés par pertinence : cote exacte, puis mots au début de l’intitulé, dans l’intitulé, dans la cote, enfin ailleurs (mots-clés, service…) ; à égalité, le plus récent d’abord */
+  const note=(e,ws,s)=>{if(e.length<4)e.push(norm(e[1].intitule),norm(e[1].cote));const t=" "+e[2],c=e[3],n=norm(s);
+    if(c&&c===n)return 100;let r=0;if(t.startsWith(" "+n))r+=40;if(ws.every(w=>t.includes(" "+w)))r+=30;else if(ws.every(w=>t.includes(w)))r+=20;else r+=ws.filter(w=>t.includes(w)).length*4;if(c&&c.startsWith(n))r+=35;else if(c&&ws.some(w=>/\d/.test(w)&&c.includes(w)))r+=6;return r};
+  const docIt=(grp,d)=>mk(grp,"inv",d.intitule||"(sans intitulé)",[d.service,d.annee,d.mois,d.empl,d.cote,d.statut==="en_pret"?"en sortie":""].filter(Boolean).join(" · "),()=>{const dj=tab==="inv";if(!dj)goTab("inv");setTimeout(()=>openFiche(d.id),dj?10:150)});
+  /* 5.41 : rubriques de l’administration accessibles par la recherche (« sauvegarde », « maintenance », « journal »…) */
+  const ADMR=[["Santé du système","supervision contrôle bulletin failles restauration"],["Mode maintenance","fermer application travaux"],["Suggestions des utilisateurs","idées problèmes messages"],["Registre des accès aux documents","accès accordés demandes"],["Intégrité du journal","preuves scellement vérifier"],["Sauvegarde automatique de nuit","copie externe r2 restauration"],["Organisation","directions services renommer"],["Emplacements","étagère armoire bureau renommer"],["Maintenance des données","cotes manquantes compléter en masse"],["Rapport d’activité (PDF)","activité utilisateurs"],["Journal des modifications","historique traces"]];
+  const adm=()=>(typeof P!=="undefined"&&P.admin)?ADMR.map(([t,k])=>Object.assign(mk("Administration","adm",t,"Administration",()=>{goTab("adm");setTimeout(()=>{const n=norm(t),h=[...document.querySelectorAll("#app h2")].find(x=>norm(x.textContent).startsWith(n));if(h)scrollTo({top:h.getBoundingClientRect().top+scrollY-(innerWidth<1024?70:16),behavior:"smooth"})},180)}),{k})):[];
   function gedFiles(){if(typeof G==="undefined")return[];const m=new Map();Object.values(G.cache||{}).forEach(c=>(c.F||[]).forEach(f=>m.set(f.id,f)));(G.RC||[]).forEach(f=>m.set(f.id,f));return [...m.values()].filter(f=>f.courant&&f.statut!=="corbeille")}
   const gi=(x,sv)=>Object.assign(mk("GED","ged",x.nom,[sv.nom,typeof gsz==="function"?gsz(x.taille):""].filter(Boolean).join(" · "),async()=>{if(tab!=="ged")goTab("ged");try{await gedPret();await gedAct("open",x.id)}catch(e){toast("Ouverture impossible : "+(e.message||e))}}),{id:x.id});
   let srvT=null;
@@ -38,11 +45,13 @@ try{
     if(acct&&getComputedStyle(acct).display!=="none"){acts.push(mk("Mon compte","team","Mon compte","Mot de passe, double vérification, notifications",()=>acct.click()));
       acts.push(mk("Mon compte","team","Mes appareils et connexions","Voir où mon compte est ouvert, déconnecter les autres appareils",()=>{acct.click();setTimeout(()=>{const h=document.getElementById("acc_devh");if(h)h.scrollIntoView({block:"start",behavior:"smooth"})},350)}))}
     acts.push(mk("Actions",THM,"Changer de thème","Automatique, doux, clair, sombre ou NITA",()=>{thmNext();build()}));
-    if(!ws.length){out.push(...navs,...acts)}
+    if(!ws.length){out.push(...(window.FVUES||[]).map(i=>docs.find(d=>d.id===i)).filter(Boolean).slice(0,4).map(d=>docIt("Consultés récemment",d)),...navs,...acts)}
     else{
-      out.push(...[...navs,...acts].filter(x=>hit(norm(x.t+" "+x.sub))));
-      const ds=[];for(const [k,d] of docIdx()){if(d.statut==="detruit")continue;if(hit(k)){ds.push(d);if(ds.length>=8)break}}
-      ds.forEach(d=>out.push(mk("Inventaire","inv",d.intitule||"(sans intitulé)",[d.service,d.annee,d.mois,d.empl,d.cote,d.statut==="en_pret"?"en sortie":""].filter(Boolean).join(" · "),()=>{const dj=tab==="inv";if(!dj)goTab("inv");setTimeout(()=>openFiche(d.id),dj?10:150)})));
+      out.push(...[...navs,...acts,...adm()].filter(x=>hit(norm(x.t+" "+x.sub+" "+(x.k||"")))));
+      const tr=[];for(const e of docIdx()){if(e[1].statut!=="detruit"&&hit(e[0]))tr.push([note(e,ws,s),+e[1].annee||0,e[1]])}
+      const ds=tr.sort((a,b)=>b[0]-a[0]||b[1]-a[1]).slice(0,8).map(x=>x[2]);
+      ds.forEach(d=>out.push(docIt("Inventaire",d)));
+      if(tr.length>8)out.push(mk("Inventaire","inv","Voir les "+tr.length+" résultats dans l’inventaire","Ouvre l’inventaire avec cette recherche",()=>{goTab("inv");setTimeout(()=>{const i=document.getElementById("q");if(i){i.value=s;i.dispatchEvent(new Event("input",{bubbles:true}));i.focus()}},150)}));
       const gs=gedFiles().filter(x=>hit(norm([x.nom,x.description,x.cat,x.annee,x.cree_nom].join(" ")))).slice(0,8);
       gs.forEach(x=>{const sv=(typeof gsrv==="function"?gsrv(x.service_id):{nom:""});out.push(gi(x,sv,))});
       if(typeof G!=="undefined"&&window.PLATFORM_SB&&!gs.length)out.push(mk("GED","ged","Chercher « "+s+" » dans la GED","Ouvre la GED avec cette recherche",()=>{goTab("ged");setTimeout(()=>{const i=document.getElementById("gq");if(i){i.value=s;i.dispatchEvent(new Event("input",{bubbles:true}))}},400)}));
@@ -63,6 +72,8 @@ try{
   document.addEventListener("keydown",e=>{const t=e.target,typing=t&&(/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)||t.isContentEditable);
     if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="k"){if(document.getElementById("sbauth"))return;e.preventDefault();cmdOpen()}
     else if(e.key==="/"&&!typing&&!document.querySelector("dialog[open]")&&!document.getElementById("sbauth")){e.preventDefault();cmdOpen()}});
+  /* 5.41 : raccourci « Rechercher » de l’icône installée (?ouvrir=recherche) : la recherche s’ouvre une fois la personne connectée et les données lues */
+  if(window.__rechOuv){let n=0;const t=setInterval(()=>{if(++n>240)return clearInterval(t);if(document.getElementById("sbauth")||!(window.SBME&&window.SBME())||!document.querySelector("#app .kpi"))return;clearInterval(t);window.__rechOuv=0;if(!document.querySelector("dialog[open]"))cmdOpen()},500)}
   const hb=document.getElementById("cmdb");if(hb)hb.addEventListener("click",()=>cmdOpen());
   /* Bouton + flottant : se cache quand on fait défiler vers le bas sur téléphone, réapparaît en remontant */
   let ly=scrollY;addEventListener("scroll",()=>{const fb=document.getElementById("fab");if(!fb)return;const y=scrollY;if(innerWidth<1024){if(y>ly+10&&y>120)fb.classList.add("hid");else if(y<ly-10)fb.classList.remove("hid")}else fb.classList.remove("hid");ly=y},{passive:true});
@@ -183,7 +194,7 @@ try{
     (async()=>{const cb=$("#nt_on"),st=$("#nt_st");if(!cb)return;
       try{const {data,error}=await sb.rpc("mes_notifs",{});if(error)throw error;cb.checked=!!data;cb.disabled=false}catch(e){st.textContent="Notifications indisponibles pour le moment."}
       cb.onchange=async()=>{cb.disabled=true;const {data,error}=await sb.rpc("mes_notifs",{p_actif:cb.checked});cb.disabled=false;if(error){cb.checked=!cb.checked;return toast("Réglage impossible : "+error.message)}cb.checked=!!data;toast(data?"Notifications par e-mail activées.":"Notifications par e-mail désactivées.")};
-      if(me.role==="admin"){try{const {data:e}=await sb.rpc("notif_etat");if(e)st.innerHTML=e.configure?`Service d’envoi <b style="color:var(--ok)">actif</b> · ${e.envoyes_7j} envoyé(s) sur 7 jours · ${e.attente} en attente${e.echecs_7j?` · <b style="color:var(--er)">${e.echecs_7j} échec(s)</b>`:""}${e.derniere_erreur&&e.echecs_7j?"<br>Dernière erreur : "+esc(String(e.derniere_erreur).slice(0,160)):""}`:'Service d’envoi <b style="color:var(--er)">pas encore configuré</b> : les e-mails sont mis en attente et partiront dès la configuration (clé Brevo).'}catch(x){}}
+      if(me.role==="admin"){try{const {data:e}=await sb.rpc("notif_etat");if(e)st.innerHTML=e.configure?`Service d’envoi <b style="color:var(--ok)">actif</b> · ${e.envoyes_7j} envoyé${pls(e.envoyes_7j)} sur 7 jours · ${e.attente} en attente${e.echecs_7j?` · <b style="color:var(--er)">${e.echecs_7j} échec${pls(e.echecs_7j)}</b>`:""}${e.derniere_erreur&&e.echecs_7j?"<br>Dernière erreur : "+esc(String(e.derniere_erreur).slice(0,160)):""}`:'Service d’envoi <b style="color:var(--er)">pas encore configuré</b> : les e-mails sont mis en attente et partiront dès la configuration (clé Brevo).'}catch(x){}}
       $("#nt_test").onclick=async()=>{const b=$("#nt_test");b.disabled=true;const {data,error}=await sb.rpc("notif_test");b.disabled=false;if(error)return toast(error.message);
         if(!cb.checked)return toast("Activez d’abord la case « Recevoir les e-mails ».");toast(data==="ok"?"E-mail de test envoyé : vérifiez votre boîte (et les indésirables) d’ici 1 à 2 minutes.":"E-mail de test mis en attente : il partira dès que le service d’envoi sera configuré.")}})();
     const pa=$("#pk_add");if(pa)pa.onclick=async()=>{const m=$("#pk_m");pa.disabled=true;m.style.color="var(--mu)";m.textContent="Suivez les instructions de votre appareil…";

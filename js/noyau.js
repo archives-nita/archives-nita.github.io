@@ -163,7 +163,7 @@ try{
           R.innerHTML=`<div style="border-left:4px solid ${col};padding:8px 10px;background:${ok?"rgba(30,122,60,.08)":"rgba(179,38,30,.08)"}"><b style="color:${col}">${d.revoque?"✗ Document annulé":d.fichier_identique===false?"✗ Le fichier ne correspond pas":"✓ Document authentique"}</b>
             ${d.revoque?`<div>Annulé le ${esc2(d.revoque_le||"")}${d.revoque_motif?" : "+esc2(d.revoque_motif):""}.</div>`:""}
             ${d.fichier_identique===true?"<div>Le fichier PDF fourni est identique, à l’octet près, à celui émis.</div>":d.fichier_identique===false?"<div>Le fichier PDF fourni a été modifié ou n’est pas celui émis avec ce code.</div>":""}
-            <div style="margin-top:6px"><b>${esc2(d.titre)}</b>${d.ref?" · "+esc2(d.ref):""}</div><div class="mu">${esc2(d.type)} · émis le ${esc2(d.emis_le)} par ${esc2(d.emis_par)}${d.pages?" · "+d.pages+" page(s)":""}</div>${kv?`<div style="margin-top:6px;font-size:13px">${kv}</div>`:""}
+            <div style="margin-top:6px"><b>${esc2(d.titre)}</b>${d.ref?" · "+esc2(d.ref):""}</div><div class="mu">${esc2(d.type)} · émis le ${esc2(d.emis_le)} par ${esc2(d.emis_par)}${d.pages?" · "+d.pages+accNb(d.pages," page(s)"):""}</div>${kv?`<div style="margin-top:6px;font-size:13px">${kv}</div>`:""}
             <div class="mu" style="margin-top:6px;font-size:12px">Comparez ces informations avec le document en votre possession. Code ${esc2(d.code)}.</div></div>`}
         catch(e){R.innerHTML=`<div class="em-note">Vérification impossible pour le moment : ${esc2((e&&e.message)||String(e))}</div>`}};
       o.querySelector("#vf_go").onclick=go;o.querySelector("#vf_app").onclick=fin;o.querySelector("#vf_code").addEventListener("keydown",e=>{if(e.key==="Enter")go()});
@@ -806,10 +806,16 @@ const plus=n=>{const d=new Date();d.setDate(d.getDate()+n);return ymd(d)};
 async function freeNum(c,p,a){const sb=window.GEDSB&&window.GEDSB();if(!sb)throw new Error("Connexion au serveur indisponible : réessayez.");const {data,error}=await sb.rpc("numero_suivant",{p_prefixe:p});if(error)throw error;if(typeof data!=="string"||!data.startsWith(p+"-"))throw new Error("Numéro non attribué par le serveur : réessayez.");return data}
 const fmt=d=>d?esc(String(d).split("-").reverse().join("/")):"–";
 const TYPES=["Chrono","Carton","Chemise","Volume relié"],MODES=["Consultation sur place","Prêt interne","Remise au service"];
-const APP_VER="22 déc. 2026 – Ouverture rapide aussi après le code de double vérification, appareil enregistré après le code 5.40";
+/* 5.41 : accords en nombre (« 1 document », « 3 documents » au lieu de « document(s) »). Un nombre inconnu garde la forme « (s) ». */
+function nbDe(v){if(typeof v==="number")return v;const t=String(v??"").replace(/<[^>]*>/g,"").replace(/[\s\u00a0\u202f]/g,"");return /^\d+$/.test(t)?+t:NaN}
+function pls(v){const n=nbDe(v);return isNaN(n)?"(s)":Math.abs(n)>1?"s":""}
+function accNb(v,t){const n=nbDe(v);if(isNaN(n))return t;t=t.replace(/\(s\)/g,Math.abs(n)>1?"s":"").replace(/\(nt\)/g,Math.abs(n)>1?"nt":"");
+  return Math.abs(n)>1?t:t.replace(" ne sont plus disponibles"," n’est plus disponible").replace(" seront mises à jour"," sera mise à jour").replace(" sont exclus : confidentiels"," est exclu : confidentiel").replace(/ sont /g," est ").replace(/ arrivent /g," arrive ").replace(/ restent /g," reste ")}
+function nbAcc(v,t){return v+accNb(v,t)}
+const APP_VER="22 déc. 2026 – Audit complet : sécurité des transmissions, recherche par pertinence, menus et formulaires plus clairs 5.41";
 document.addEventListener("wheel",e=>{const n=e.target.closest&&e.target.closest(".secnav,.gtabs");if(!n||n.scrollWidth<=n.clientWidth+1||Math.abs(e.deltaX)>Math.abs(e.deltaY))return;n.scrollLeft+=e.deltaY;e.preventDefault()},{passive:false});
 let db=null,docs=[],prets=[],membres=[],destr=[],demandes=[],lots=[],versements=[],controles=[],user=null,P={id:null,name:"",email:"",owner:false,admin:false,write:true},tab="dash",f={q:"",dir:"",an:"",typ:"",s:"",st:""};
-try{const o=new URLSearchParams(location.search).get("ouvrir");if(["dash","team","adm","pret","inv","ged"].includes(o)){tab=o;if(o==="ged")try{sessionStorage.setItem("nita_gedvue","echanges")}catch(e){}history.replaceState(null,"",location.pathname+location.hash)}}catch(e){}
+try{const o=new URLSearchParams(location.search).get("ouvrir");if(["dash","team","adm","pret","inv","ged","recherche"].includes(o)){if(o==="recherche"){window.__rechOuv=1;tab="dash"}else tab=o;if(o==="ged")try{sessionStorage.setItem("nita_gedvue","echanges")}catch(e){}history.replaceState(null,"",location.pathname+location.hash)}}catch(e){}
 const LIM0=40,LIMP=80;let lim=LIM0,ready=false;
 const GOT=new Set(),T_OUV=Date.now();
 const dashPret=()=>ready&&(["prets","demandes","destructions","controles","versements"].every(k=>GOT.has(k))||Date.now()-T_OUV>5000);
@@ -881,14 +887,14 @@ function qui(s){
   if(!s.open.length)return "";
   const g=new Map();s.open.forEach(p=>{const k=(p.demandeur||"–")+"|"+(p.service||"");const o=g.get(k)||{n:p.demandeur||"–",sv:p.service||"",c:0,d:"",late:0};o.c++;if(!o.d||(p.sortie||"")<o.d)o.d=p.sortie||"";if(late(p))o.late++;g.set(k,o)});
   const L=[...g.values()].sort((a,b)=>b.c-a.c);
-  return `<div class="card"><b>Documents actuellement en sortie</b><div class="mu">${s.open.length} document(s) chez ${L.length} personne(s)</div><div class="qrl">${L.slice(0,8).map(o=>`<div class="qr"><span class="av sf" aria-hidden="true">${esc(String(o.n).trim().split(/\s+/).slice(0,2).map(w=>w[0]||"").join("").toUpperCase()||"–")}</span><span class="qn"><b>${esc(o.n)}</b><small>${[o.sv?esc(o.sv):"",o.d?"depuis le "+fmt(o.d):""].filter(Boolean).join(" · ")}</small></span><span class="qc"><span><b>${o.c}</b> doc.</span>${o.late?`<span class="b er">${o.late} en retard</span>`:""}</span></div>`).join("")}</div>${L.length>8?`<div class="mu">… et ${L.length-8} autre(s)</div>`:""}<div class="acts"><button class="sm pri" data-a="pvgo">Voir les sorties</button></div></div>`;
+  return `<div class="card"><b>Documents actuellement en sortie</b><div class="mu">${s.open.length} document${pls(s.open.length)} chez ${L.length} personne${pls(L.length)}</div><div class="qrl">${L.slice(0,8).map(o=>`<div class="qr"><span class="av sf" aria-hidden="true">${esc(String(o.n).trim().split(/\s+/).slice(0,2).map(w=>w[0]||"").join("").toUpperCase()||"–")}</span><span class="qn"><b>${esc(o.n)}</b><small>${[o.sv?esc(o.sv):"",o.d?"depuis le "+fmt(o.d):""].filter(Boolean).join(" · ")}</small></span><span class="qc"><span><b>${o.c}</b> doc.</span>${o.late?`<span class="b er">${o.late} en retard</span>`:""}</span></div>`).join("")}</div>${L.length>8?`<div class="mu">… et ${nbAcc(L.length-8," autre(s)")}</div>`:""}<div class="acts"><button class="sm pri" data-a="pvgo">Voir les sorties</button></div></div>`;
 }
 function yearChart(){
   const by={};docs.forEach(d=>{if(d.statut!=="detruit"&&d.annee)by[d.annee]=(by[d.annee]||0)+1});
   const ys=Object.keys(by).map(Number).sort((a,b)=>a-b);if(ys.length<2)return "";
   let a=ys[0];const z=ys[ys.length-1],SPAN=innerWidth<420?8:innerWidth<520?11:24;if(z-a>SPAN)a=z-SPAN;const L=[];for(let y=a;y<=z;y++)L.push([y,by[y]||0]);
   const mx=Math.max(1,...L.map(x=>x[1])),step=L.length>16?5:L.length>8?2:1,top=L.reduce((m,x)=>x[1]>m[1]?x:m,L[0]),old=ys.filter(y=>y<a).reduce((n,y)=>n+by[y],0);
-  return `<h2>Entrées par année</h2><div class="card ych"><div class="mu" style="margin-bottom:8px">Nombre d’entrées d’inventaire selon l’année du document${old?` (${old} entrée(s) antérieure(s) à ${a} non affichée(s))`:""}. Touchez une année pour voir ses documents.</div><div class="ycw">${L.map(([y,n])=>`<button class="ycb${y===top[0]?" ymx":""}" data-a="yr" data-v="${esc(y)}" aria-label="${y} : ${n} entrée(s)" data-t="${y} · ${n} entrée${n>1?"s":""}"><span class="ycv">${y===top[0]?n:""}</span><span class="ycp"><i style="height:${n?Math.max(2,n/mx*100):0}%"></i></span><span class="ycl">${(z-y)%step===0?(L.length>12?"’"+String(y).slice(2):y):""}</span></button>`).join("")}</div></div>`;
+  return `<h2>Entrées par année</h2><div class="card ych"><div class="mu" style="margin-bottom:8px">Nombre d’entrées d’inventaire selon l’année du document${old?` (${old} entrée${pls(old)} antérieure${pls(old)} à ${a} non affichée${pls(a)})`:""}. Touchez une année pour voir ses documents.</div><div class="ycw">${L.map(([y,n])=>`<button class="ycb${y===top[0]?" ymx":""}" data-a="yr" data-v="${esc(y)}" aria-label="${y} : ${n} entrée${pls(n)}" data-t="${y} · ${n} entrée${n>1?"s":""}"><span class="ycv">${y===top[0]?n:""}</span><span class="ycp"><i style="height:${n?Math.max(2,n/mx*100):0}%"></i></span><span class="ycl">${(z-y)%step===0?(L.length>12?"’"+String(y).slice(2):y):""}</span></button>`).join("")}</div></div>`;
 }
 function countUp(){
   const el0=document.querySelectorAll(".kpis .kpi b");if(!el0.length)return;
@@ -919,7 +925,7 @@ function dashCorps(s,by,max){return `${ready&&!docs.length?'<div class="card"><b
   ${P.stf?(n=>`<button class="kpi" data-a="tab" data-v="pret"><b style="color:${n&&!P.obs?"var(--wa,#b26a00)":"inherit"}">${n}</b><span class="mu">${P.obs?"Demandes en cours":"Demandes à traiter"}</span></button>`)(nDemTraiter()):""}
   ${P.stf?`<button class="kpi" data-a="pvgo"><b>${s.open.length}</b><span class="mu">Sorties en cours</span></button>
   <button class="kpi${s.late.length?" kpil":""}" data-a="pvgo"><b style="color:${s.late.length?"var(--er)":"inherit"}">${s.late.length}</b><span class="mu">En retard</span></button>`:P.dem?(n=>`<button class="kpi" data-a="tab" data-v="pret"><b>${n}</b><span class="mu">Mes demandes en cours</span></button>`)(demandes.filter(x=>x.par===P.id&&(x.statut==="a_valider"||x.statut==="validee")).length):""}</div>
-  ${P.arch?"":msHTML()}${mesDem()}${todo()}${coursCarte()}${P.stf?qui(s):""}${P.stf&&nEchu()?`<div class="card late"><b>${nEchu()} entrée(s) à éliminer</b><div class="mu">Échéance dépassée selon le calendrier de conservation.</div><div class="acts"><button class="sm pri" data-a="tab" data-v="cons">Voir</button></div></div>`:""}${yearChart()}<h2>Unités par direction</h2>`+(Object.keys(by).sort(cmp).map(k=>`<div>${esc(k)} <span class="mu">(${by[k]})</span></div><div class="bar"><i style="width:${by[k]/max*100}%"></i></div>`).join("")||'<div class="vide"><span class="vdi" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg></span><div><div>Aucun document encore dans l’inventaire.</div><button class="sm pri w" data-a="new">+ Nouvelle entrée</button></div></div>')
+  ${P.arch?"":msHTML()}${mesDem()}${todo()}${coursCarte()}${P.stf?qui(s):""}${P.stf&&nEchu()?`<div class="card late"><b>${nbAcc(nEchu()," entrée(s)")} à éliminer</b><div class="mu">Échéance dépassée selon le calendrier de conservation.</div><div class="acts"><button class="sm pri" data-a="tab" data-v="cons">Voir</button></div></div>`:""}${yearChart()}<h2>Unités par direction</h2>`+(Object.keys(by).sort(cmp).map(k=>`<div>${esc(k)} <span class="mu">(${by[k]})</span></div><div class="bar"><i style="width:${by[k]/max*100}%"></i></div>`).join("")||'<div class="vide"><span class="vdi" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg></span><div><div>Aucun document encore dans l’inventaire.</div><button class="sm pri w" data-a="new">+ Nouvelle entrée</button></div></div>')
   +(P.stf&&s.late.length?`<h2 style="margin-top:16px">Retours en retard (${s.late.length})</h2>`+s.late.slice(0,5).map(pretCard).join("")+(s.late.length>5?`<div class="acts"><button class="sm pri" data-a="pvgo">Voir les ${s.late.length} retours en retard</button></div>`:""):"")+topStats()+(window.PLATFORM_SB?`<section class="sgl sgx" aria-label="Suggestions"><div class="sgxi" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.6.5 1 1.2 1 2V16h5.2v-.2c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z"/></svg></div><div class="sgxt"><b>Une idée ou un problème ?</b><span>Écrivez au Service Archivage : idée d’amélioration, problème rencontré ou question. La réponse vous arrive par e-mail.</span></div><button type="button" class="sgxb" data-a="sgopen">Écrire au Service Archivage</button></section>`:"")+`<p class="mu" style="font-size:12px;text-align:center;margin-top:18px">Archives NITA · version ${APP_VER}<br>© 2026 NITA SA – Service Archivage. Tous droits réservés.</p>`;
 }
 
@@ -958,7 +964,7 @@ function listHTML(from,rowsOnly){
   if(!a.length)return !ready?'<div class="skl" aria-busy="true" aria-label="Chargement des données"><div class="sk" style="height:46px"></div><div class="sk" style="height:46px"></div><div class="sk" style="height:46px"></div><div class="sk" style="height:46px"></div></div>':docs.length?'<div class="vide"><span class="vdi" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg></span><div><div>Aucun document ne correspond à la recherche.</div></div></div>'+(f.q.trim()&&window.PLATFORM_SB&&!P.lect&&!P.obs?`<div class="card" style="margin-top:6px;border-color:var(--wa)"><b>Vous ne trouvez pas ce document ?</b><div class="mu" style="margin:2px 0 6px">Il est peut-être classé sous un autre intitulé, dans la GED, ou détenu par un autre service. Publiez une recherche : vos collègues et le Service Archivage vous aideront à le localiser.</div><button class="sm pri" data-a="rcdepuis" data-v="${esc(f.q.trim().slice(0,200))}">Publier une recherche « ${esc(f.q.trim().slice(0,60))} »</button></div>`:""):'<p class="mu">L’inventaire est vide. Touchez « + Ajouter » pour saisir une première entrée, ou « Importer » pour charger un fichier Excel.</p>';
   const actPret={};prets.forEach(p=>{if(p.statut==="en_cours"&&p.docId)actPret[p.docId]=p});
   const kk=d=>String(d.annee),pv0=from?a[from-1]:null;
-  let hc=!from&&(f.q||f.dir||f.srv||f.an||f.typ||f.st)?`<div class="mu" style="margin:2px 0 4px"><b>${a.length}</b> entrée(s) trouvée(s)</div>`:"",h=TV?"":hc,gch=0,k1=pv0?pv0.direction:"",k2=pv0?pv0.service:"",k3=pv0?kk(pv0):"";
+  let hc=!from&&(f.q||f.dir||f.srv||f.an||f.typ||f.st)?`<div class="mu" style="margin:2px 0 4px"><b>${a.length}</b> entrée${pls(a.length)} trouvée${pls(a.length)}</div>`:"",h=TV?"":hc,gch=0,k1=pv0?pv0.direction:"",k2=pv0?pv0.service:"",k3=pv0?kk(pv0):"";
   for(let i=from,n=Math.min(lim,a.length);i<n;i++){const d=a[i];
     if(!flat&&d.direction!==k1){if(TV)gch=1;else h+=`<h3 aria-level="2">${esc(d.direction)}</h3>`;k1=d.direction;k2="";k3=""}
     if(!flat&&d.service!==k2){if(TV)gch=1;else h+=`<h4 aria-level="3">${esc(d.service)}</h4>`;k2=d.service;k3=""}
@@ -967,7 +973,7 @@ function listHTML(from,rowsOnly){
     const out=d.statut==="en_pret",pr=out?actPret[d.id]:null;
     if(TV){h+=invRow(d,out,pr,flat);continue}
     h+=`<div class="card"><div class="top"><b>${esc(d.intitule)}</b><span class="b ${d.statut==="detruit"?"er":out?"wa":"ok"}">${d.statut==="detruit"?"Détruit":out?"En sortie":"Disponible"}</span></div>
-    <div class="mu meta">${flat?`<span class="b">${esc(d.direction)} › ${esc(d.service)} · ${esc(d.annee)}</span>`:""}<span class="b">${esc(d.type)}</span><span>${d.mois?esc(d.mois)+" · ":""}${esc(d.nb)} unité(s)</span>${cb(d)}${d.cote?`<span class="mi mc">Cote ${esc(d.cote)}</span>`:""}${d.empl?`<span class="mi me">${esc(d.empl)}</span>`:""}</div>
+    <div class="mu meta">${flat?`<span class="b">${esc(d.direction)} › ${esc(d.service)} · ${esc(d.annee)}</span>`:""}<span class="b">${esc(d.type)}</span><span>${d.mois?esc(d.mois)+" · ":""}${nbAcc(esc(d.nb)," unité(s)")}</span>${cb(d)}${d.cote?`<span class="mi mc">Cote ${esc(d.cote)}</span>`:""}${d.empl?`<span class="mi me">${esc(d.empl)}</span>`:""}</div>
     ${pr?`<div class="mu" style="color:var(--wa)"><b>Emprunté par ${esc(pr.demandeur||"–")}</b>${pr.service?" ("+esc(pr.service)+")":""}${pr.ref?" · "+esc(pr.ref):""}${pr.sortie?" · sorti le "+fmt(pr.sortie):""}</div>`:""}
     ${d.mots?`<div class="mu">Mots-clés : ${esc(d.mots)}</div>`:""}${d.obs?`<div class="mu">${esc(d.obs)}</div>`:""}
     <div class="acts">${d.statut!=="disponible"?"":`<button class="sm pri w" data-a="lend" data-v="${esc(d.id)}" title="Prêter / consulter"><span class="l1">Prêter / consulter</span><span class="l2">Prêter</span></button>`}<button class="sm" data-a="fiche" data-v="${esc(d.id)}">Fiche</button>${!P.arch&&d.statut==="disponible"?`<button class="sm pri rq" data-a="fdem" data-v="${esc(d.id)}" title="Demander ce document en prêt (date de retour à indiquer)">Prêt</button>`:""}<button class="sm w" data-a="mloc" data-v="${esc(d.id)}" title="Changer l’emplacement"><span class="l1">Emplacement</span><span class="l2">Lieu</span></button><button class="sm w" data-a="edit" data-v="${esc(d.id)}">Modifier</button></div></div>`;
@@ -1002,7 +1008,7 @@ function grpCard(k,L){
   const bd=o.length?(lt?'<span class="b er">En retard</span>':'<span class="b wa">En cours</span>'):'<span class="b ok">Rendu</span>';
   return `<div class="card ${lt?"late":""}"><div class="top"><b>${esc(p0.ref||"Sortie")} · ${L.length} documents</b>${bd}</div>
   <div class="mu">${esc(p0.demandeur)} (${esc(p0.service)}) · ${esc(p0.mode)} · ${Object.entries(c).map(([t,n])=>n+" "+esc(t)).join(", ")}</div>
-  <div class="mu">Sortie ${fmt(p0.sortie)} · retour prévu ${p0.prevu?fmt(p0.prevu):"non précisé"}${p0.valide?" · validé par "+esc(p0.valide):""}${p0.par?` · saisi par <span data-uid="${esc(p0.par)}"></span>`:""}${o.length&&o.length<L.length?` · ${L.length-o.length} déjà rendu(s)`:""}</div>
+  <div class="mu">Sortie ${fmt(p0.sortie)} · retour prévu ${p0.prevu?fmt(p0.prevu):"non précisé"}${p0.valide?" · validé par "+esc(p0.valide):""}${p0.par?` · saisi par <span data-uid="${esc(p0.par)}"></span>`:""}${o.length&&o.length<L.length?` · ${nbAcc(L.length-o.length," déjà rendu(s)")}`:""}</div>
   <details style="margin-top:6px"><summary class="mu" style="cursor:pointer">Voir les ${L.length} documents</summary>${L.map(p=>`<div class="row" style="justify-content:space-between;gap:8px;padding:3px 0;border-bottom:1px solid var(--bd)"><span>${esc(p.titre||p.docLabel)} <span class="mu">${esc(p.type||"")}${p.annee?" · "+esc(p.annee):""}</span></span>${p.statut==="en_cours"?`<button class="sm w" data-a="back" data-v="${esc(p.id)}">Rendre</button>`:`<span class="mu">rendu ${fmt(p.retour)} <button class="sm w" data-a="undo" data-v="${esc(p.id)}">Annuler</button></span>`}</div>`).join("")}</details>
   <div class="acts"><button class="sm pri" data-a="bon" data-v="${esc(k)}">Bon de sortie (PDF)</button>${o.length?`<button class="sm w" data-a="entree" data-v="${esc(k)}">Entrée / retour (${o.length})</button>`:""}${o.length&&P.arch?`<button class="sm w" data-rs="${esc(k)}">Relancer l’emprunteur</button>`:""}${[...new Set(L.map(p=>p.refEntree).filter(Boolean))].map(r=>`<button class="sm" data-a="bone" data-v="${esc(r)}">Bon d’entrée ${esc(r)}</button><button class="sm w" data-a="undoent" data-v="${esc(r)}">Annuler l’entrée ${esc(r)}</button>`).join("")}</div></div>`;
 }
@@ -1025,7 +1031,7 @@ function pbody(){
 function pret(){
   if(!P.stf)return `<div class="row"><button class="pri rq" data-a="dem">Demander une consultation</button><button class="rq" data-a="demcopie">Demande de reproduction (copie scannée)</button></div>${msHTML()}${mcHTML()}${demSec()}`;
   return `<div class="row"><button class="pri rq" data-a="dem">Demander une consultation</button>${P.arch?"":`<button class="rq" data-a="demcopie">Demande de reproduction (copie scannée)</button>`}<button class="w" data-a="lend">Remise directe d’un document</button></div>${P.arch?"":msHTML()+mcHTML()}${demSec()}
-  ${(o=>o.length&&P.arch?(n=>`<div class="card ${n?"late":""}" style="margin:8px 0"><div class="top stk"><span><b>Relance des emprunteurs par e-mail</b><span class="mu" style="display:block">${new Set(o.map(rsCle)).size} emprunteur(s) · ${o.length} document(s) en sortie${n?` · <b style="color:var(--er)">${n} en retard</b>`:""}. Écrivez à un seul emprunteur ou à tous en même temps.</span></span><button class="sm pri w" data-rs="">Relancer par e-mail</button></div></div>`)(o.filter(late).length):"")(prets.filter(p=>p.statut==="en_cours"))}
+  ${(o=>o.length&&P.arch?(n=>`<div class="card ${n?"late":""}" style="margin:8px 0"><div class="top stk"><span><b>Relance des emprunteurs par e-mail</b><span class="mu" style="display:block">${nbAcc(new Set(o.map(rsCle)).size," emprunteur(s)")} · ${o.length} document${pls(o.length)} en sortie${n?` · <b style="color:var(--er)">${n} en retard</b>`:""}. Écrivez à un seul emprunteur ou à tous en même temps.</span></span><button class="sm pri w" data-rs="">Relancer par e-mail</button></div></div>`)(o.filter(late).length):"")(prets.filter(p=>p.statut==="en_cours"))}
   <div class="row seg" role="group" aria-label="Affichage des prêts"><button class="${pv==="cours"?"pri":""}" aria-pressed="${pv==="cours"}" data-a="pvw" data-v="cours">Documents en prêt (${prets.filter(p=>p.statut==="en_cours").length})</button><button class="${pv===""?"pri":""}" aria-pressed="${pv===""}" data-a="pvw" data-v="">Tout l’historique</button></div>
   <input id="pq" placeholder="Rechercher (demandeur, service, document, mode…)" value="${esc(pq)}" style="margin:8px 0"><div id="psb">${psBarHtml()}</div><div id="plst">${pbody()}</div>`;
 }
@@ -1035,7 +1041,7 @@ let rLast=0,rqF=0;
 function render(){bkSchedule();if(rqT||rqF)return;const go=()=>{rqT=0;rqF=requestAnimationFrame(()=>{rqF=0;rLast=performance.now();render0()})};if(performance.now()-rLast<200)rqT=setTimeout(go,40);else go()}
 function renderNow(){bkSchedule();if(rqT){clearTimeout(rqT);rqT=0}if(rqF){cancelAnimationFrame(rqF);rqF=0}rLast=performance.now();render0()}
 /* En-têtes de page : titre + phrase d'explication courte */
-const PH={ged:["GED","Gestion électronique des documents : dépôt, recherche, consultation et journal."],lettres:["Lettres et fiches","Courrier départ du Service Archivage : modèles, numérotation, PDF avec QR code et registre."],recus:["Gestion des reçus","Cartons de reçus archivés, collecte des sacs par zone, zones et rapports."],vers:["Versements","Dossiers transmis par les services : reçus, contrôlés puis acceptés dans l’inventaire."],pret:["Prêts et consultations","Sorties, retours et demandes de consultation."],cons:["Conservation","Échéances, éliminations et calendrier de conservation."],rap:["Rapports","Rapports à générer, imprimer ou exporter vers Excel."],team:["Équipe","Comptes, rôles et périmètres, demandes d’accès."],adm:["Administration","Santé du système, sauvegardes, journaux, organisation et maintenance des données."],inv:["Inventaire","Toutes les entrées : filtres, prêt, fiche et emplacement."]};
+const PH={isad:["Description archivistique","Norme ISAD(G) : du fonds aux dossiers, instrument de recherche et export EAD."],ia:["Assistant IA","Questions sur l’inventaire, les prêts et les échéances ; classement assisté."],ged:["GED","Gestion électronique des documents : dépôt, recherche, consultation et journal."],lettres:["Lettres et fiches","Courrier départ du Service Archivage : modèles, numérotation, PDF avec QR code et registre."],recus:["Gestion des reçus","Cartons de reçus archivés, collecte des sacs par zone, zones et rapports."],vers:["Versements","Dossiers transmis par les services : reçus, contrôlés puis acceptés dans l’inventaire."],pret:["Prêts et consultations","Sorties, retours et demandes de consultation."],cons:["Conservation","Échéances, éliminations et calendrier de conservation."],rap:["Rapports","Rapports à générer, imprimer ou exporter vers Excel."],team:["Équipe","Comptes, rôles et périmètres, demandes d’accès."],adm:["Administration","Santé du système, sauvegardes, journaux, organisation et maintenance des données."],inv:["Inventaire","Toutes les entrées : filtres, prêt, fiche et emplacement."]};
 const phd=t=>`<div class="phd hx"><span class="phi" aria-hidden="true">${navIco(t)}</span><div><div class="hxe">Archives NITA · Service Archivage</div><h2>${esc(PH[t][0])}</h2><div class="mu">${esc(PH[t][1])}</div></div></div>`;
 /* État vide : icône, phrase, action */
 const empty=(ico,titre,txt,btn)=>`<div class="card empty"><span class="phi" aria-hidden="true">${navIco(ico)}</span><b>${esc(titre)}</b><div class="mu">${esc(txt)}</div>${btn||""}</div>`;
@@ -1086,7 +1092,7 @@ async function maintRegler(on){try{let msg="",fin=null,prev=true;const dl=d=>new
       if(!(await ask("Activer le mode maintenance ?\n\nSeuls les administrateurs pourront utiliser l’application"+(fin?" jusqu’au "+dl(fin):"")+". Les autres utilisateurs verront l’écran « Application en maintenance »"+(prev?" et seront prévenus.":"."),"Activer")))return}
     else if(!(await ask("Terminer la maintenance ?\n\nL’application redeviendra accessible à tous, et les utilisateurs seront prévenus.","Terminer")))return;
     const {data,error}=await gsb().rpc("maintenance_regler",{p_actif:on,p_message:msg,p_fin:fin,p_prevenir:on?prev:true});if(error)throw error;
-    const nb=data&&data.prevenus?" · "+data.prevenus+" utilisateur(s) prévenu(s)":"";
+    const nb=data&&data.prevenus?" · "+data.prevenus+accNb(data.prevenus," utilisateur(s) prévenu(s)"):"";
     toast((on?"Mode maintenance activé":"Maintenance terminée")+nb+".");
     if(window.maintVerif)await window.maintVerif();render()}catch(e){toast("Impossible : "+(e.message||e))}}
 /* ---- 5.02 : code chargé à la demande (outils d’administration) : un agent ne lit pas ce code au démarrage ----
@@ -1196,12 +1202,12 @@ function lsList(){
   const a=lsSorted().filter(d=>(!t||d.type===t)&&(!w.length||(k=>w.every(x=>k.includes(x)))(srchKey(d))));
   const sh=a.slice(0,80);
   $("#ls_lst").innerHTML=sh.map(d=>`<label class="lsr"><input type="checkbox" class="lsc" value="${esc(d.id)}" ${LS.has(d.id)?"checked":""}><span><b>${esc(d.intitule)}</b> <span class="mu">${esc(d.type||"")} · ${esc(d.annee||"")} · ${esc(d.direction||"")} › ${esc(d.service||"")}${d.cote?" · "+esc(d.cote):""}</span></span></label>`).join("")||'<div class="vide"><span class="vdi" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg></span><div><div>Aucun document disponible pour ce filtre.</div></div></div>';
-  $("#ls_more").textContent=a.length>80?`${a.length} résultats : affinez la recherche (80 affichés).`:`${a.length} résultat(s).`;
+  $("#ls_more").textContent=a.length>80?`${a.length} résultats : affinez la recherche (80 affichés).`:`${a.length} résultat${pls(a.length)}.`;
   $("#ls_all").dataset.ids=sh.map(d=>d.id).join(",");
 }
 function lsCount(){
   const c={};LS.forEach(id=>{const d=docs.find(x=>x.id===id);if(d){const k=d.type||"Autre";c[k]=(c[k]||0)+1}});
-  $("#ls_cnt").innerHTML=LS.size?`<b>${LS.size}</b> document(s) sélectionné(s) : ${Object.entries(c).map(([k,n])=>n+" "+esc(k)).join(", ")}`:'<span class="mu">Aucun document sélectionné.</span>';
+  $("#ls_cnt").innerHTML=LS.size?`<b>${LS.size}</b> document${pls(LS.size)} sélectionné${pls(LS.size)} : ${Object.entries(c).map(([k,n])=>n+" "+esc(k)).join(", ")}`:'<span class="mu">Aucun document sélectionné.</span>';
 }
 function openLend(docId){
   if(!lsAv().length)return toast("Aucun document disponible.");
@@ -1242,8 +1248,8 @@ async function saveLend(){
         await db.doc("docs/"+d.id).update({statut:"en_pret"});
       }));
     }
-    jr(sel.length>1?"Sortie groupée":"Sortie enregistrée",ref+" · "+sel.length+" document(s) · "+g("dem"));
-    $("#dlg").innerHTML=`<h2>Sortie enregistrée</h2><p><b>${esc(ref)}</b> : ${sel.length} document(s) remis à ${esc(g("dem"))} (${esc(g("srv"))}).</p><p class="mu">Retour prévu : ${prevu?fmt(prevu):"non précisé"}.</p><div class="acts"><button class="pri" data-a="bon" data-v="${esc(grp)}">Bon de sortie (PDF)</button><button data-a="close">Fermer</button></div>`;
+    jr(sel.length>1?"Sortie groupée":"Sortie enregistrée",ref+" · "+sel.length+accNb(sel.length," document(s) · ")+g("dem"));
+    $("#dlg").innerHTML=`<h2>Sortie enregistrée</h2><p><b>${esc(ref)}</b> : ${sel.length} document${pls(sel.length)} remis à ${esc(g("dem"))} (${esc(g("srv"))}).</p><p class="mu">Retour prévu : ${prevu?fmt(prevu):"non précisé"}.</p><div class="acts"><button class="pri" data-a="bon" data-v="${esc(grp)}">Bon de sortie (PDF)</button><button data-a="close">Fermer</button></div>`;
   }catch(e){if(btn)btn.disabled=false;fail(e)}
 }
 const grpOf=k=>prets.filter(p=>(p.grp||p.id)===k);
@@ -1279,7 +1285,7 @@ function pdfBuild(o){
   par(o.titre,17,true,"#2B3A8C",2);
   T("Référence : "+o.ref,M,y,10,true,"#E8561A");y+=18;L(M,y,M+CW,y,"#E8561A",1);y+=8;
   const half=CW/2;for(let i=0;i<o.meta.length;i+=2){const a=o.meta[i],b2=o.meta[i+1],la=wrap(a[0]+" : "+a[1],half-8,9.5,false),lb=b2?wrap(b2[0]+" : "+b2[1],half-8,9.5,false):[],n=Math.max(la.length,lb.length);need(n*13+4);la.forEach((l,j)=>T(l,M,y+j*13,9.5,false));lb.forEach((l,j)=>T(l,M+half,y+j*13,9.5,false));y+=n*13+3}
-  y+=6;if(!o.sections){if(!o.simple)par("Total : "+o.items.length+" document(s) — "+o.recapType,10.5,true,"#111111",4);
+  y+=6;if(!o.sections){if(!o.simple)par("Total : "+o.items.length+accNb(o.items.length," document(s) — ")+o.recapType,10.5,true,"#111111",4);
   // regroupement année / type
   const yk=a=>a?String(a):"Sans année",ys=[...new Set(o.items.map(i=>yk(i.annee)))].sort((p,q)=>p==="Sans année"?1:q==="Sans année"?-1:p.localeCompare(q,"fr",{numeric:true}));
   const tk=t=>t||"Autre",tyOrder=t=>{const i=o.types.indexOf(t);return i<0?99:i};
@@ -1288,7 +1294,7 @@ function pdfBuild(o){
   table([{w:CW*0.3},{w:CW*0.45},{w:CW*0.25,al:"r"}],["Année","Type","Nombre"],recap);y+=12}
   need(60);par(o.simple?"Document demandé":"Détail des documents",11,true,"#2B3A8C",2);
   const same=o.items.every(i=>i.loc===o.items[0].loc);if(same&&o.items[0].loc)par("Provenance : "+o.items[0].loc,9.5,false,"#111111",4);
-  const rows=[];let n=0;ys.forEach(yr=>{const its=o.items.filter(i=>yk(i.annee)===yr),ts=[...new Set(its.map(i=>tk(i.type)))].sort((p,q)=>tyOrder(p)-tyOrder(q)||p.localeCompare(q,"fr"));ts.forEach(t=>{const g=its.filter(i=>tk(i.type)===t).sort((p,q)=>cmp(p.titre||"",q.titre||""));rows.push({band:"Année "+yr+" · "+t+" — "+g.length+" document(s)"});g.forEach(i=>{n++;rows.push(same?[String(n),i.titre,i.cote||"–",i.etat||""]:[String(n),i.titre,i.cote||"–",i.loc,i.etat||""])})})});
+  const rows=[];let n=0;ys.forEach(yr=>{const its=o.items.filter(i=>yk(i.annee)===yr),ts=[...new Set(its.map(i=>tk(i.type)))].sort((p,q)=>tyOrder(p)-tyOrder(q)||p.localeCompare(q,"fr"));ts.forEach(t=>{const g=its.filter(i=>tk(i.type)===t).sort((p,q)=>cmp(p.titre||"",q.titre||""));rows.push({band:"Année "+yr+" · "+t+" — "+g.length+accNb(g.length," document(s)")});g.forEach(i=>{n++;rows.push(same?[String(n),i.titre,i.cote||"–",i.etat||""]:[String(n),i.titre,i.cote||"–",i.loc,i.etat||""])})})});
   table(same?[{w:28,al:"r"},{w:300},{w:80},{w:107.28}]:[{w:24,al:"r"},{w:190},{w:60},{w:181},{w:60}],same?["N°","Intitulé","Cote","État"]:["N°","Intitulé","Cote","Direction > Service","État"],rows);y+=10;}else{o.sections.forEach(sc=>{need(50);par(sc.titre,11,true,"#2B3A8C",2);if(sc.rows.length)table(sc.cols,sc.head,sc.rows);else par("Aucune donnée.",9.5,false,"#555555",4);y+=10})}
   if(o.obs){need(30);par("Observations : "+o.obs,9.5,false,"#111111",6)}
   if(o.note){par(o.note,9.5,false,"#444444",8)}
@@ -1333,7 +1339,7 @@ async function pdfVoir(blob,titre,fn){
     const wmax=Math.min(820,(box.clientWidth||600));
     for(let p=1;p<=doc.numPages;p++){if(!$("#voir_pg")||VOIR.blob!==blob)break;const pg=await doc.getPage(p),v1=pg.getViewport({scale:1}),sc=wmax/v1.width,dpr=Math.min(2,window.devicePixelRatio||1),vp=pg.getViewport({scale:sc*dpr}),c=document.createElement("canvas");
       c.width=Math.floor(vp.width);c.height=Math.floor(vp.height);c.style.cssText=`width:${Math.floor(vp.width/dpr)}px;max-width:100%;height:auto;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.25)`;c.setAttribute("aria-label","Page "+p);box.appendChild(c);
-      await pg.render({canvasContext:c.getContext("2d"),viewport:vp}).promise;const m=$("#voir_p");if(m)m.textContent=doc.numPages+" page(s)"}
+      await pg.render({canvasContext:c.getContext("2d"),viewport:vp}).promise;const m=$("#voir_p");if(m)m.textContent=doc.numPages+accNb(doc.numPages," page(s)")}
   }catch(e){const m=$("#voir_p");if(m)m.textContent="Aperçu impossible sur cet appareil : utilisez « Partager ou enregistrer » pour l’ouvrir. ("+((e&&e.message)||e)+")"}
 }
 async function voirPrint(){if(!VOIR)return;const tel=/iPhone|iPad|Android/i.test(navigator.userAgent),f=new File([VOIR.blob],VOIR.fn,{type:"application/pdf"});
@@ -1376,7 +1382,7 @@ async function bonSortie(k,list){
     meta:[["Emprunteur",p0.demandeur],["Service",p0.service],["Modalité",p0.mode],["Validée par",p0.valide||"–"],["Date de sortie",fmtR(p0.sortie)],["Retour prévu",p0.prevu?fmtR(p0.prevu):"Non précisé"],["Établi par",P.name||"–"]],
     note:"L’emprunteur s’engage à restituer l’intégralité des documents ci-dessus au Service Archivage en bon état"+(p0.prevu?".":", à une date à convenir avec le Service Archivage."),
     sign:["L’emprunteur\n"+p0.demandeur,"Validation\n"+(p0.valide||"Chef de service"),"Archiviste","Chef du Service Archivage"]});
-  pdfDialog("Bon de sortie "+ref,"bon-de-sortie-"+ref.replace(/[^\w-]+/g,"_")+".pdf",blob,"Bon de sortie "+ref+" – NITA SA Archivage",`Bonjour,\n\nVeuillez trouver le bon de sortie ${ref} : ${items.length} document(s) (${recapT(items)}) remis à ${p0.demandeur} (${p0.service}) le ${fmtR(p0.sortie)}.\nRetour prévu : ${p0.prevu?fmtR(p0.prevu):"non précisé"}.\n\nCordialement,\n${P.name||"Service Archivage"}\nNITA SA – Service Archivage`);
+  pdfDialog("Bon de sortie "+ref,"bon-de-sortie-"+ref.replace(/[^\w-]+/g,"_")+".pdf",blob,"Bon de sortie "+ref+" – NITA SA Archivage",`Bonjour,\n\nVeuillez trouver le bon de sortie ${ref} : ${items.length} document${pls(items.length)} (${recapT(items)}) remis à ${p0.demandeur} (${p0.service}) le ${fmtR(p0.sortie)}.\nRetour prévu : ${p0.prevu?fmtR(p0.prevu):"non précisé"}.\n\nCordialement,\n${P.name||"Service Archivage"}\nNITA SA – Service Archivage`);
 }
 async function bonEntree(ref,list){
   const L=list||prets.filter(p=>p.refEntree===ref);if(!L.length)return;const p0=L[0],items=bonItems(L,"Rentré"),d=p0.retour||today();
@@ -1384,9 +1390,9 @@ async function bonEntree(ref,list){
     meta:[["Rendu par",p0.entreeRendu||p0.demandeur],["Service",p0.service],["Date d’entrée",fmtR(d)],["Reçu par",p0.entreeRecu||P.name||"–"],["Sortie d’origine",p0.ref||"–"],["Date de sortie",fmtR(p0.sortie)]],
     obs:p0.entreeObs||"",note:"Le Service Archivage atteste avoir reçu les documents ci-dessus et les a replacés en rayonnage.",
     sign:["Le déposant\n"+(p0.entreeRendu||p0.demandeur),"Archiviste (réception)\n"+(p0.entreeRecu||""),"Chef du Service Archivage"]});
-  pdfDialog("Bon d’entrée "+ref,"bon-d-entree-"+ref.replace(/[^\w-]+/g,"_")+".pdf",blob,"Bon d’entrée "+ref+" – NITA SA Archivage",`Bonjour,\n\nVeuillez trouver le bon d’entrée ${ref} : ${items.length} document(s) (${recapT(items)}) restitués par ${p0.entreeRendu||p0.demandeur} (${p0.service}) le ${fmtR(d)}.\n\nCordialement,\n${P.name||"Service Archivage"}\nNITA SA – Service Archivage`);
+  pdfDialog("Bon d’entrée "+ref,"bon-d-entree-"+ref.replace(/[^\w-]+/g,"_")+".pdf",blob,"Bon d’entrée "+ref+" – NITA SA Archivage",`Bonjour,\n\nVeuillez trouver le bon d’entrée ${ref} : ${items.length} document${pls(items.length)} (${recapT(items)}) restitués par ${p0.entreeRendu||p0.demandeur} (${p0.service}) le ${fmtR(d)}.\n\nCordialement,\n${P.name||"Service Archivage"}\nNITA SA – Service Archivage`);
 }
-function enCount(){const n=document.querySelectorAll(".enc:checked").length,t=document.querySelectorAll(".enc").length;$("#en_cnt").innerHTML=`<b>${n}</b> / ${t} document(s) à faire entrer`}
+function enCount(){const n=document.querySelectorAll(".enc:checked").length,t=document.querySelectorAll(".enc").length;$("#en_cnt").innerHTML=`<b>${n}</b> / ${t} document${pls(t)} à faire entrer`}
 function openEntree(k){
   const o=grpOf(k).filter(p=>p.statut==="en_cours");if(!o.length)return toast("Aucun document en sortie dans ce lot.");const p0=o[0];
   o.sort((x,y)=>cmp(x.titre||x.docLabel,y.titre||y.docLabel));
@@ -1409,9 +1415,9 @@ async function saveEntree(k){
   const extra={retour:d,statut:"rendu",retourPar:P.id||"",refEntree:ref,entreeRendu:g("erp"),entreeRecu:g("erc"),entreeObs:g("eobs")};
   try{
     for(let i=0;i<sel.length;i+=20)await Promise.all(sel.slice(i,i+20).map(async p=>{await db.doc("prets/"+p.id).update(extra);await db.doc("docs/"+p.docId).update({statut:"disponible"})}));
-    jr("Entrée de documents",ref+" · "+sel.length+" document(s) · sortie "+(sel[0].ref||""));
+    jr("Entrée de documents",ref+" · "+sel.length+accNb(sel.length," document(s) · sortie ")+(sel[0].ref||""));
     const rest=grpOf(k).filter(p=>p.statut==="en_cours"&&!ids.includes(p.id)).length;
-    $("#dlg").innerHTML=`<h2>Entrée enregistrée</h2><p><b>${esc(ref)}</b> : ${sel.length} document(s) remis en rayonnage et de nouveau disponibles.${rest?` Il reste <b>${rest}</b> document(s) non rendus.`:""}</p><div class="acts"><button class="pri" data-a="bone" data-v="${esc(ref)}" data-k="${esc(k)}">Bon d’entrée (PDF)</button><button data-a="close">Fermer</button></div>`;
+    $("#dlg").innerHTML=`<h2>Entrée enregistrée</h2><p><b>${esc(ref)}</b> : ${sel.length} document${pls(sel.length)} remis en rayonnage et de nouveau disponibles.${rest?` Il reste <b>${rest}</b> document${pls(rest)} non rendus.`:""}</p><div class="acts"><button class="pri" data-a="bone" data-v="${esc(ref)}" data-k="${esc(k)}">Bon d’entrée (PDF)</button><button data-a="close">Fermer</button></div>`;
     ENT={ref,list:sel.map(p=>({...p,...extra}))};
   }catch(e){if(btn)btn.disabled=false;fail(e)}
 }
@@ -1420,7 +1426,7 @@ const PS=new Set();
 function psBar(){const el=$("#psb");if(el)el.innerHTML=psBarHtml()}
 function psBarHtml(){
   const n=PS.size,open=prets.filter(p=>p.statut==="en_cours"&&!p.grp).length;
-  return n?`<div class="card" style="border-color:var(--ac)"><b>${n}</b> sortie(s) sélectionnée(s)<div class="acts"><button class="sm pri" data-a="psrep">Rapport groupé (PDF)</button><button class="sm w" data-a="psgrp">Regrouper en une seule sortie</button><button class="sm" data-a="psnone">Tout désélectionner</button></div></div>`
+  return n?`<div class="card" style="border-color:var(--ac)"><b>${n}</b> sortie${pls(n)} sélectionnée${pls(n)}<div class="acts"><button class="sm pri" data-a="psrep">Rapport groupé (PDF)</button><button class="sm w" data-a="psgrp">Regrouper en une seule sortie</button><button class="sm" data-a="psnone">Tout désélectionner</button></div></div>`
   :(open>1?`<div class="acts psh" style="margin:6px 0"><button class="sm" data-a="psall">Sélectionner les ${open} sorties individuelles en cours</button><span class="mu" style="font-size:12px;align-self:center">ou cochez les cases pour faire un rapport groupé</span></div>`:"");
 }
 function psSel(){return [...PS].map(id=>prets.find(x=>x.id===id)).filter(Boolean)}
@@ -1428,9 +1434,9 @@ async function psRapport(){
   const L=psSel();if(!L.length)return;const u=(f)=>[...new Set(L.map(f).filter(Boolean))],items=bonItems(L),sd=L.map(p=>p.sortie).filter(Boolean).sort(),pv=u(p=>p.prevu?fmtR(p.prevu):""),ou=L.filter(p=>p.statut==="en_cours").length;
   const ref="RG-"+today().replace(/-/g,"")+"-"+String(L.length).padStart(2,"0");
   const blob=await pdfAuth({titre:"RAPPORT GROUPÉ DE SORTIES",ref,logo:pdfLogo(),types:TYPES,items,recapType:recapT(items),
-    meta:[["Emprunteur(s)",u(p=>p.demandeur).join(", ")],["Service(s)",u(p=>p.service).join(", ")],["Modalité",u(p=>p.mode).join(", ")],["Validée par",u(p=>p.valide).join(", ")||"–"],["Date(s) de sortie",sd.length?(sd[0]===sd[sd.length-1]?fmtR(sd[0]):fmtR(sd[0])+" au "+fmtR(sd[sd.length-1])):"–"],["Retour prévu",pv.length?pv.join(", "):"Non précisé"],["Situation",ou+" en cours, "+(L.length-ou)+" rendu(s)"],["Établi par",P.name||"–"]],
+    meta:[["Emprunteur(s)",u(p=>p.demandeur).join(", ")],["Service(s)",u(p=>p.service).join(", ")],["Modalité",u(p=>p.mode).join(", ")],["Validée par",u(p=>p.valide).join(", ")||"–"],["Date(s) de sortie",sd.length?(sd[0]===sd[sd.length-1]?fmtR(sd[0]):fmtR(sd[0])+" au "+fmtR(sd[sd.length-1])):"–"],["Retour prévu",pv.length?pv.join(", "):"Non précisé"],["Situation",ou+" en cours, "+nbAcc(L.length-ou," rendu(s)")+""],["Établi par",P.name||"–"]],
     sign:["L’emprunteur","Validation","Archiviste","Chef du Service Archivage"]});
-  pdfDialog("Rapport groupé ("+L.length+" documents)","rapport-groupe-"+today()+"-"+L.length+"-documents.pdf",blob,"Rapport de sorties groupé – NITA SA Archivage",`Bonjour,\n\nVeuillez trouver le rapport groupé de ${L.length} document(s) (${recapT(items)}) sortis par ${u(p=>p.demandeur).join(", ")}.\n\nCordialement,\n${P.name||"Service Archivage"}\nNITA SA – Service Archivage`);
+  pdfDialog("Rapport groupé ("+L.length+" documents)","rapport-groupe-"+today()+"-"+L.length+"-documents.pdf",blob,"Rapport de sorties groupé – NITA SA Archivage",`Bonjour,\n\nVeuillez trouver le rapport groupé de ${L.length} document${pls(L.length)} (${recapT(items)}) sortis par ${u(p=>p.demandeur).join(", ")}.\n\nCordialement,\n${P.name||"Service Archivage"}\nNITA SA – Service Archivage`);
 }
 async function psRegrouper(){
   const L=psSel().filter(p=>!p.grp);if(L.length<2)return toast("Sélectionnez au moins 2 sorties individuelles.");
@@ -1439,7 +1445,7 @@ async function psRegrouper(){
   let ref;try{ref=await lsRef()}catch(e){return fail(e)}const ups=L.map(p=>{const d=docs.find(x=>x.id===p.docId)||{};return {p,u:{ref,grp:ref,titre:p.titre||d.intitule||"",type:p.type||d.type||"",cote:p.cote||d.cote||"",annee:p.annee||d.annee||"",direction:p.direction||d.direction||"",dservice:p.dservice||d.service||"",demandeur:L[0].demandeur,service:L[0].service,mode:L[0].mode,valide:L[0].valide||"",sortie:L.map(x=>x.sortie).filter(Boolean).sort()[0]||L[0].sortie,prevu:L.every(x=>x.prevu)?L.map(x=>x.prevu).sort().pop():""}}});
   try{
     for(let i=0;i<ups.length;i+=20)await Promise.all(ups.slice(i,i+20).map(x=>db.doc("prets/"+x.p.id).update(x.u)));
-    jr("Regroupement de sorties",ref+" · "+L.length+" document(s)");PS.clear();
+    jr("Regroupement de sorties",ref+" · "+L.length+accNb(L.length," document(s)"));PS.clear();
     bonSortie(ref,ups.map(x=>({...x.p,...x.u})));
   }catch(e){fail(e)}
 }
@@ -1451,9 +1457,9 @@ async function undoBack(id,sansQuestion){
 }
 async function undoEntree(ref){
   const L=prets.filter(p=>p.refEntree===ref&&p.statut==="rendu");if(!L.length)return;
-  const bad=L.filter(p=>{const d=docs.find(x=>x.id===p.docId);return d&&d.statut==="en_pret"});if(bad.length)return toast(bad.length+" document(s) sont de nouveau en sortie : annulation impossible.");
-  if(!await ask(`Annuler l’entrée ${ref} ? Les ${L.length} document(s) repassent « en sortie ».`,"Annuler l’entrée"))return;
-  try{for(let i=0;i<L.length;i+=20)await Promise.all(L.slice(i,i+20).map(async p=>{await db.doc("prets/"+p.id).update({retour:"",statut:"en_cours",retourPar:"",refEntree:"",entreeRendu:"",entreeRecu:"",entreeObs:""});await db.doc("docs/"+p.docId).update({statut:"en_pret"})}));jr("Annulation d’entrée",ref+" · "+L.length+" document(s)")}catch(e){fail(e)}
+  const bad=L.filter(p=>{const d=docs.find(x=>x.id===p.docId);return d&&d.statut==="en_pret"});if(bad.length)return toast(bad.length+accNb(bad.length," document(s) sont de nouveau en sortie : annulation impossible."));
+  if(!await ask(`Annuler l’entrée ${ref} ? Les ${L.length} document${pls(L.length)} ${L.length>1?"repassent":"repasse"} « en sortie ».`,"Annuler l’entrée"))return;
+  try{for(let i=0;i<L.length;i+=20)await Promise.all(L.slice(i,i+20).map(async p=>{await db.doc("prets/"+p.id).update({retour:"",statut:"en_cours",retourPar:"",refEntree:"",entreeRendu:"",entreeRecu:"",entreeObs:""});await db.doc("docs/"+p.docId).update({statut:"en_pret"})}));jr("Annulation d’entrée",ref+" · "+L.length+accNb(L.length," document(s)"))}catch(e){fail(e)}
 }
 async function back(id){
   const p=prets.find(x=>x.id===id);if(!p)return;

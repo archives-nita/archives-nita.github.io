@@ -95,9 +95,9 @@ function gedList(){
   const flat=ws.length||tr||G.typ,ds=flat?[]:G.D.filter(d=>(d.parent||null)===G.dos).sort((a,b)=>NCOL.compare(a.nom,b.nom));
   const cnt=id=>G.F.filter(f=>f.dossier===id&&f.courant&&f.statut!=="corbeille").length+G.D.filter(d=>d.parent===id).length;
   let h="";
-  if(ws.length||G.typ)h+=`<div class="mu" style="margin:4px 0"><b>${fs.length}</b> document(s) trouvé(s) dans tout l’espace</div>`;
-  if(tr)h+=`<div class="mu" style="margin:4px 0">Corbeille : ${fs.length} document(s). Un document reste ici jusqu’à sa restauration ou sa suppression définitive par l’administrateur.</div>`;
-  if(ds.length)h+=`<div class="gfolds">${ds.map(d=>`<button class="gfold" data-g="dos" data-id="${esc(d.id)}"><span class="gfi" aria-hidden="true"></span><span><b>${esc(d.nom)}</b><br><span class="mu">${cnt(d.id)} élément(s)</span></span></button>`).join("")}</div>`;
+  if(ws.length||G.typ)h+=`<div class="mu" style="margin:4px 0"><b>${fs.length}</b> document${pls(fs.length)} trouvé${pls(fs.length)} dans tout l’espace</div>`;
+  if(tr)h+=`<div class="mu" style="margin:4px 0">Corbeille : ${fs.length} document${pls(fs.length)}. Un document reste ici jusqu’à sa restauration ou sa suppression définitive par l’administrateur.</div>`;
+  if(ds.length)h+=`<div class="gfolds">${ds.map(d=>`<button class="gfold" data-g="dos" data-id="${esc(d.id)}"><span class="gfi" aria-hidden="true"></span><span><b>${esc(d.nom)}</b><br><span class="mu">${nbAcc(cnt(d.id)," élément(s)")}</span></span></button>`).join("")}</div>`;
   h+=fs.slice(0,G.lim).map(f=>gedCard(f,!!flat)).join("");
   if(fs.length>G.lim)h+=`<div class="row"><button data-g="more">Afficher la suite (${fs.length-G.lim} autres)</button></div>`;
   if(!ds.length&&!fs.length)h+=`<div class="card gempty"><b>${ws.length||G.typ?"Aucun document ne correspond.":tr?"La corbeille est vide.":"Ce dossier est vide."}</b>${!flat&&gW()?`<div class="mu">Touchez « + Déposer des fichiers », ou glissez ici des fichiers ou un dossier entier.${gniv(G.srv)==="deposant"?" Vous ne voyez dans cet espace que vos propres dépôts.":""}</div>`:""}</div>`;
@@ -109,7 +109,7 @@ function gedDocs(){
   if(!mine.length)return typeof empty==="function"?empty("ged","Aucun espace ne vous est encore ouvert.","Demandez à l’administrateur de vous donner un accès à l’espace de votre service."):`<div class="card"><b>Aucun espace ne vous est encore ouvert.</b><div class="mu">Demandez à l’administrateur de vous donner un accès à l’espace de votre service.</div></div>`;
   const dn=s=>s.direction||"Sans direction",dirs=[...new Set(mine.map(dn))].sort(ocmp),cs=gsrv(G.srv),nd=id=>+(G.res[id]||{}).docs||0,tot=Object.values(G.res).reduce((n,r)=>n+(+r.octets||0),0);
   const nav=`<aside class="gnav"><div class="gnt">Directions et services</div>${dirs.map(d=>{const ss=mine.filter(s=>dn(s)===d);return `<details data-gd="${esc(d)}" ${d===dn(cs)||G.open[d]?"open":""}><summary><span>${esc(d)}</span><span class="gct">${ss.reduce((k,s)=>k+nd(s.id),0)}</span></summary>${ss.map(s=>`<button class="gsv ${s.id===G.srv?"on":""}" data-g="srv" data-id="${esc(s.id)}"><span>${esc(s.nom)}</span><span class="gct">${nd(s.id)}</span></button>`).join("")}</details>`}).join("")}
-  ${ixHTML()}<div class="gquota"><div class="mu">Espace utilisé</div><b>${gsz(tot)}</b> <span class="mu">· ${Object.values(G.res).reduce((n,r)=>n+(+r.docs||0),0).toLocaleString("fr-FR")} document(s)</span></div></aside>`;
+  ${ixHTML()}<div class="gquota"><div class="mu">Espace utilisé</div><b>${gsz(tot)}</b> <span class="mu">· ${nbAcc(Object.values(G.res).reduce((n,r)=>n+(+r.docs||0),0).toLocaleString("fr-FR")," document(s)")}</span></div></aside>`;
   const sel=`<select id="gsel" class="gsel" aria-label="Choisir un espace">${dirs.map(d=>`<optgroup label="${esc(d)}">${mine.filter(s=>dn(s)===d).map(s=>`<option value="${esc(s.id)}" ${s.id===G.srv?"selected":""}>${esc(s.nom)} (${nd(s.id)})</option>`).join("")}</optgroup>`).join("")}</select>`;
   if(G.sload)return `<div class="gwrap">${nav}<div class="gcol">${sel}<div class="sk" style="height:76px"></div><div class="sk" style="height:76px"></div><div class="sk" style="height:76px"></div><div class="sk" style="height:76px"></div></div></div>`;
   const cur=G.F.filter(f=>f.courant&&f.statut!=="corbeille"),sz=G.F.reduce((n,f)=>n+(+f.taille||0),0),nt=G.F.filter(f=>f.statut==="corbeille").length,bc=gpath(G.dos);
@@ -291,7 +291,7 @@ async function ixLancer(auto){
       if(x&&(x.etat==="fini"||x.etat==="vide"))continue;
       if(x&&x.etat==="en_cours"&&x.par&&x.par!==P.id&&Date.now()-Date.parse(x.maj_le||0)<IXA.bail)continue;
       try{await ixFichier(f,x);faits++}catch(e){IX.err++;try{await ixSave(f,[],{etat:"erreur",erreur:String(e.message||e).slice(0,300)})}catch(z){}}}
-    IX.msg=IX.stop?"Indexation mise en pause : elle reprendra où elle s’est arrêtée.":todo.length?"Indexation terminée"+(IX.err?" ("+IX.err+" document(s) en erreur)":"")+".":"Tous les documents sont déjà indexés.";
+    IX.msg=IX.stop?"Indexation mise en pause : elle reprendra où elle s’est arrêtée.":todo.length?"Indexation terminée"+(IX.err?" ("+IX.err+accNb(IX.err," document(s) en erreur)"):"")+".":"Tous les documents sont déjà indexés.";
   }catch(e){IX.msg="Indexation impossible : "+(e.message||e)}
   IX.run=false;ocrStop();await ixEtat(true);ixPaint()}
 /* un seul onglet lit à la fois sur cet ordinateur (les autres onglets attendent) */
@@ -309,7 +309,7 @@ async function ixAutoGo(){
 function ixHTML(){
   if(!P.admin&&!P.arch)return "";
   const e=IX.etat;if(!e&&!IX.t)ixEtat().then(()=>ixPaint());
-  return `<div class="gquota" id="gix"><div class="mu">Recherche dans le contenu</div>${e?`<b>${(+e.finis).toLocaleString("fr-FR")} / ${(+e.fichiers).toLocaleString("fr-FR")}</b> <span class="mu">document(s) indexé(s) · ${(+e.pages).toLocaleString("fr-FR")} page(s)</span>`:'<span class="mu">…</span>'}
+  return `<div class="gquota" id="gix"><div class="mu">Recherche dans le contenu</div>${e?`<b>${(+e.finis).toLocaleString("fr-FR")} / ${nbAcc((+e.fichiers).toLocaleString("fr-FR"),"</b> <span class='mu'>document(s) indexé(s)")} · ${nbAcc((+e.pages).toLocaleString("fr-FR")," page(s)")}</span>`:'<span class="mu">…</span>'}
   ${IX.msg?`<div class="mu" style="font-size:12px;margin-top:4px">${esc(IX.msg)}</div>`:""}
   <div class="acts" style="margin-top:6px">${IX.run?'<button class="sm" data-g="ixstop">Mettre en pause</button>':'<button class="sm" data-g="ixgo">Indexer les documents</button>'}</div>
   <div class="mu" style="font-size:12px;margin-top:4px">Sur ordinateur, la lecture reprend seule en arrière-plan quand l’application est ouverte, là où elle s’était arrêtée. Elle se met en pause pendant un dépôt ou une consultation ; une page illisible est sautée au bout de 2 min 30 et notée.</div></div>`}
@@ -375,7 +375,7 @@ async function sySync(geste){
       await sySet("etat",k,etat)}
     if(verses||maj){try{await gedSrvLoad(srv);gUse()}catch(e){}}
     cfg.derniere=new Date().toISOString();cfg.verses=(cfg.verses||0)+verses+maj;await sySet("dossiers",k,cfg);
-    SY.msg=(verses||maj||refus)?`Synchronisé : ${verses} nouveau(x) document(s), ${maj} mise(s) à jour`+(refus?`, ${refus} refusé(s) (format ou sécurité)`:"")+".":"Synchronisé : aucun changement.";
+    SY.msg=(verses||maj||refus)?`Synchronisé : ${verses} nouveau(x) document${pls(verses)}, ${maj} mise${pls(maj)} à jour`+(refus?`, ${refus} refusé${pls(refus)} (format ou sécurité)`:"")+".":"Synchronisé : aucun changement.";
     if(verses||maj){await gAfter();if(!IXA.coupe)setTimeout(()=>ixVerrou(()=>ixLancer(true)),1500)}
   }catch(e){SY.msg="Synchronisation impossible : "+(e.message||e)}
   SY.run=false;syPaint()}
@@ -386,7 +386,7 @@ function syHTML(){
   if(!SY.auto.has(k)&&syOK()){SY.auto.add(k);setTimeout(()=>sySync(false),800)}
   return `<div class="card" id="gsync" style="padding:10px 14px"><div class="top stk"><span><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-3px;margin-right:4px"><path d="M20 11a8 8 0 0 0-14.3-4.9L4 8M4 4v4h4M4 13a8 8 0 0 0 14.3 4.9L20 16m0 4v-4h-4"/></svg><b>Dossier synchronisé</b> : « ${esc(c.nom)} » → ${c.dossierNom?esc(c.dossierNom):"racine de l’espace"}</span>
   <span class="acts" style="margin:0">${SY.perm?'<button class="sm pri" data-g="syok">Autoriser l’accès</button>':`<button class="sm" data-g="sygo"${SY.run?" disabled":""}>${SY.run?"Synchronisation…":"Synchroniser"}</button>`}<button class="sm" data-g="sydel">Retirer</button></span></div>
-  <div class="mu" style="font-size:12px">${esc(SY.msg||(c.derniere?"Dernière synchronisation : "+gdt(c.derniere):""))}${c.verses?" · "+c.verses+" document(s) versé(s) depuis ce dossier":""}</div>
+  <div class="mu" style="font-size:12px">${esc(SY.msg||(c.derniere?"Dernière synchronisation : "+gdt(c.derniere):""))}${c.verses?" · "+c.verses+accNb(c.verses," document(s) versé(s) depuis ce dossier"):""}</div>
   <div class="mu" style="font-size:12px">Les fichiers ajoutés ou modifiés dans ce dossier de l’ordinateur sont versés dans la GED à chaque ouverture de cet espace (application ouverte, Chrome ou Edge).</div></div>`}
 function syPaint(){const e=$("#gsync");if(e)e.outerHTML=syHTML()}
 
@@ -434,7 +434,7 @@ async function gedZip(){
   if(!fs.length)return toast("Aucun document à télécharger dans ce dossier.");
   if(tot>300*1048576)return toast("Ce dossier fait "+gsz(tot)+" : le ZIP est limité à 300 Mo. Ouvrez un sous-dossier et téléchargez-le séparément.");
   const base=root?(G.D.find(d=>d.id===root)||{}).nom:cs.nom;
-  if(!await ask("Télécharger "+fs.length+" document(s) ("+gsz(tot)+") de « "+base+" » dans un fichier ZIP ? Chaque téléchargement sera inscrit au journal de la GED.","Télécharger"))return;
+  if(!await ask("Télécharger "+fs.length+accNb(fs.length," document(s) (")+gsz(tot)+") de « "+base+" » dans un fichier ZIP ? Chaque téléchargement sera inscrit au journal de la GED.","Télécharger"))return;
   const rel=id=>{const o=[];let d=G.D.find(x=>x.id===id),n=0;while(d&&d.id!==root&&n++<30){o.unshift(d.nom);d=G.D.find(x=>x.id===d.parent)}return o};
   const clean=x=>String(x||"").replace(/[\\/:*?"<>|]+/g,"_").trim()||"sans nom",seen=new Set(),items=[];let i=0;
   try{for(const f of fs){i++;toast("Préparation du ZIP : "+i+" / "+fs.length+"…");
@@ -534,7 +534,7 @@ function gedJrnView(){
     res=`<h3 style="margin:14px 0 6px">${esc(C.per.label)}</h3><div class="kpis"><div class="kpi"><b>${C.docs.length}</b><span class="mu">Documents</span></div><div class="kpi"><b>${nd}</b><span class="mu">Dépôts</span></div><div class="kpi"><b>${nm}</b><span class="mu">Modifications</span></div><div class="kpi"><b>${nc}</b><span class="mu">Consultations</span></div></div>
     ${R.act?"":`<div class="card" style="overflow:auto"><b>Synthèse par direction et service</b><table class="gtb"><tr><th>Direction › Service</th><th>Documents</th><th>Déposés</th><th>Modifiés</th><th>Volume</th></tr>${C.syn.filter(x=>x.n||x.dep||x.mod||C.sc.length<=12).map(x=>`<tr><td>${esc((x.s.direction||"–")+" › "+x.s.nom)}</td><td>${x.n}</td><td>${x.dep}</td><td>${x.mod}</td><td>${gsz(x.sz)}</td></tr>`).join("")||'<tr><td colspan="5" class="mu">Aucun espace.</td></tr>'}</table></div>
     <div class="card" style="overflow:auto"><b>Documents ${R.tous?"":"déposés ou modifiés pendant la période "}(${C.list.length})</b><table class="gtb"><tr><th>Document</th><th>Service</th><th>Déposé</th><th>Dernière modification</th></tr>${C.list.slice(0,200).map(x=>`<tr><td>${esc(x.f.nom)}${x.f.version>1?" · v"+x.f.version:""}</td><td>${esc(gsrv(x.f.service_id).nom)}</td><td>${gdt(x.i.dep.t)}<br><span class="mu">${esc(x.i.dep.nom||"")}</span></td><td>${esc(gModTxt(x))}</td></tr>`).join("")||'<tr><td colspan="4" class="mu">Aucun document sur cette période.</td></tr>'}</table>${C.list.length>200?'<div class="mu">Les 200 premiers sont affichés ; le PDF contient la liste complète.</div>':""}</div>`}
-    <div class="card" style="overflow:auto"><b>Journal de la période${ja?" – "+esc(ja.toLowerCase()):""} (${C.jr.length} action(s))</b><table class="gtb"><tr><th>Date</th><th>Utilisateur</th><th>Action</th><th>Document</th></tr>${C.jr.slice(0,200).map(j=>`<tr><td style="white-space:nowrap">${gdt(j.t)}</td><td>${esc(j.nom||"–")}</td><td>${esc(gLib(j))}</td><td>${esc(j.detail||"")}<br><span class="mu">${esc(gsrv(j.service_id).nom)}</span></td></tr>`).join("")||'<tr><td colspan="4" class="mu">Aucune action sur cette période.</td></tr>'}</table>${C.jr.length>200?'<div class="mu">Les 200 dernières actions sont affichées ; le PDF contient tout.</div>':""}</div>`}
+    <div class="card" style="overflow:auto"><b>Journal de la période${ja?" – "+esc(ja.toLowerCase()):""} (${C.jr.length} action${pls(C.jr.length)})</b><table class="gtb"><tr><th>Date</th><th>Utilisateur</th><th>Action</th><th>Document</th></tr>${C.jr.slice(0,200).map(j=>`<tr><td style="white-space:nowrap">${gdt(j.t)}</td><td>${esc(j.nom||"–")}</td><td>${esc(gLib(j))}</td><td>${esc(j.detail||"")}<br><span class="mu">${esc(gsrv(j.service_id).nom)}</span></td></tr>`).join("")||'<tr><td colspan="4" class="mu">Aucune action sur cette période.</td></tr>'}</table>${C.jr.length>200?'<div class="mu">Les 200 dernières actions sont affichées ; le PDF contient tout.</div>':""}</div>`}
   return `<div class="card"><b>Journal et rapports de la GED</b><div class="mu">Rapport des documents par direction et service, avec le déposant, la dernière modification de chaque fichier et son auteur. Le journal ne peut être ni modifié ni effacé.</div>
   <div class="gflt"><div><label for="gr_dir">Direction</label><select id="gr_dir" data-gr="dir"><option value="">Toutes les directions</option>${dirs.map(d=>`<option ${R.dir===d?"selected":""}>${esc(d)}</option>`).join("")}</select></div>
   <div><label for="gr_srv">Service</label><select id="gr_srv" data-gr="srv"><option value="">Tous les services</option>${ss.map(s=>`<option value="${esc(s.id)}" ${R.srv===s.id?"selected":""}>${esc(s.nom)}</option>`).join("")}</select></div>
@@ -549,7 +549,7 @@ function gedRepPdf(){
   C.list.forEach(x=>{const s=gsrv(x.f.service_id),b=(s.direction||"–")+"  ›  "+s.nom;if(b!==k){rows.push({band:b});k=b}n++;
     rows.push([String(n),x.f.nom+(x.f.version>1?" (v"+x.f.version+")":""),gdt(x.i.dep.t)+(x.i.dep.nom?" · "+x.i.dep.nom:""),gModTxt(x),x.f.gel?"Gelé":x.f.statut==="archive"?"Archive":x.f.confidentiel?"Actif · confidentiel":"Actif"])});
   const JA=G.R.data.jr,ja=R.act?(GACTF.find(o=>o[0]===R.act)||["",""])[1]:"";
-  const secJ={titre:"Journal de la période ("+C.jr.length+" action(s)"+(ja?", "+ja.toLowerCase():R.cons?"":", hors consultations")+")",cols:[{w:78},{w:105},{w:95},{w:237.28}],head:["Date","Utilisateur","Action","Document · service"],rows:C.jr.map(j=>[gdt(j.t),j.nom||"–",gLib(j),(j.detail||"")+" · "+gsrv(j.service_id).nom])};
+  const secJ={titre:"Journal de la période ("+C.jr.length+accNb(C.jr.length," action(s)")+(ja?", "+ja.toLowerCase():R.cons?"":", hors consultations")+")",cols:[{w:78},{w:105},{w:95},{w:237.28}],head:["Date","Utilisateur","Action","Document · service"],rows:C.jr.map(j=>[gdt(j.t),j.nom||"–",gLib(j),(j.detail||"")+" · "+gsrv(j.service_id).nom])};
   if(R.act){   // 4.91 : rapport réduit au journal filtré
     const bj=pdfBuild({titre:"GED – EXTRAIT DU JOURNAL",ref:"GED-JOURNAL-"+C.per.ref,logo:pdfLogo(),types:[],items:[],recapType:"",
       meta:[["Période",C.per.label],["Direction",R.dir||"Toutes"],["Service",sv],["Type d’action",ja],["Actions retenues",String(C.jr.length)],["Utilisateurs distincts",String(new Set(C.jr.map(j=>j.nom||"")).size)],["Documents concernés",String(new Set(C.jr.map(j=>j.fichier)).size)],["Établi par",P.name||"–"]],
@@ -637,7 +637,7 @@ document.addEventListener("change",e=>{const t=e.target;if(!t)return;if(t.id==="
 function gedDepotDlg(prev,dir,drop){
   G.drop=drop||null;GSC.pages=[];const nd=drop?new Set(drop.map(x=>x.rel.join("/")).filter(Boolean)).size:0;
   gDlg(`<h2>${prev?"Nouvelle version":dir||drop?"Déposer un dossier entier":"Déposer des documents"}</h2><div class="mu">${prev?"Remplace « "+esc(prev.nom)+" » (v"+prev.version+"). L’ancienne version reste consultable dans l’historique.":"Espace : "+esc(gsrv(G.srv).nom)+(G.dos?" › "+esc(gpath(G.dos).map(d=>d.nom).join(" › ")):"")}</div>
-  ${drop?`<p><b>${drop.length}</b> fichier(s) dans <b>${nd}</b> dossier(s) prêts à être déposés. Les dossiers et sous-dossiers seront recréés à l’identique.</p>`:dir?`<label for="g_files">Dossier à déposer</label><input id="g_files" type="file" webkitdirectory multiple><div class="mu">Choisissez un dossier : tous ses fichiers sont déposés, et ses sous-dossiers sont recréés à l’identique dans la GED.</div>`:`<label for="g_files">${prev?"Fichier":"Fichiers (plusieurs possibles)"}</label><input id="g_files" type="file" ${prev?"":"multiple"} accept=".pdf,.png,.jpg,.jpeg,.webp,.txt,.csv,.doc,.docx,.xls,.xlsx,.ppt,.pptx">${prev?"":gScanHTML()}`}
+  ${drop?`<p><b>${drop.length}</b> fichier${pls(drop.length)} dans <b>${nd}</b> dossier${pls(nd)} prêts à être déposés. Les dossiers et sous-dossiers seront recréés à l’identique.</p>`:dir?`<label for="g_files">Dossier à déposer</label><input id="g_files" type="file" webkitdirectory multiple><div class="mu">Choisissez un dossier : tous ses fichiers sont déposés, et ses sous-dossiers sont recréés à l’identique dans la GED.</div>`:`<label for="g_files">${prev?"Fichier":"Fichiers (plusieurs possibles)"}</label><input id="g_files" type="file" ${prev?"":"multiple"} accept=".pdf,.png,.jpg,.jpeg,.webp,.txt,.csv,.doc,.docx,.xls,.xlsx,.ppt,.pptx">${prev?"":gScanHTML()}`}
 <div id="g_res"></div>
   <div class="mu">PDF, images, Word, Excel, PowerPoint, texte · jusqu’à 1 Go par fichier sur ordinateur (200 Mo sur téléphone), jusqu’à 20 000 fichiers pour un dossier entier (envoyés par lots de 500). Le PDF est recommandé pour les documents à conserver longtemps.</div>
   ${prev?"":`<label for="g_desc">Description (facultatif)</label><input id="g_desc" maxlength="300"><label for="g_an">Année du document (facultatif)</label><input id="g_an" type="number" min="1900" max="2100" value="${esc(new Date().getFullYear())}">${gCatSel("")}
@@ -765,11 +765,11 @@ function gAnalyse(items,prev){
     A.ok.push(x);A.octets+=f.size}
   return A}
 function gAnalyseHTML(A){
-  const lots=Math.ceil(A.ok.length/GLOT),li=(L,f)=>L.slice(0,25).map(f).join("")+(L.length>25?`<li class="mu">… et ${L.length-25} autre(s)</li>`:"");
-  return `<div class="gres" role="status"><div class="gres-k"><span><b>${A.ok.length}</b> à envoyer</span><span><b>${gsz(A.octets)}</b></span>${A.deja.length?`<span class="ok"><b>${A.deja.length}</b> déjà déposé(s)</span>`:""}${A.refus.length?`<span class="er"><b>${A.refus.length}</b> refusé(s)</span>`:""}${A.doub.length?`<span class="wa"><b>${A.doub.length}</b> doublon(s) possible(s)</span>`:""}</div>
-  ${A.deja.length?`<div class="mu">Reprise : ${A.deja.length} fichier(s) sont déjà dans la GED au même endroit (même nom, même taille), par exemple lors d’un envoi interrompu : ils ne seront pas renvoyés.</div>`:""}
+  const lots=Math.ceil(A.ok.length/GLOT),li=(L,f)=>L.slice(0,25).map(f).join("")+(L.length>25?`<li class="mu">… et ${nbAcc(L.length-25," autre(s)")}</li>`:"");
+  return `<div class="gres" role="status"><div class="gres-k"><span><b>${A.ok.length}</b> à envoyer</span><span><b>${gsz(A.octets)}</b></span>${A.deja.length?`<span class="ok"><b>${A.deja.length}</b> déjà déposé${pls(A.deja.length)}</span>`:""}${A.refus.length?`<span class="er"><b>${A.refus.length}</b> refusé${pls(A.refus.length)}</span>`:""}${A.doub.length?`<span class="wa"><b>${A.doub.length}</b> doublon${pls(A.doub.length)} possible${pls(A.doub.length)}</span>`:""}</div>
+  ${A.deja.length?`<div class="mu">Reprise : ${A.deja.length} fichier${pls(A.deja.length)} ${A.deja.length>1?"sont":"est"} déjà dans la GED au même endroit (même nom, même taille), par exemple lors d’un envoi interrompu : ils ne seront pas renvoyés.</div>`:""}
   ${lots>1?`<div class="mu">Envoi découpé automatiquement en ${lots} lots de ${GLOT} fichiers au plus.</div>`:""}
-  ${A.sys?`<div class="mu">${A.sys} fichier(s) système ignoré(s) (Thumbs.db, fichiers temporaires…).</div>`:""}
+  ${A.sys?`<div class="mu">${A.sys} fichier${pls(A.sys)} système ignoré${pls(A.sys)} (Thumbs.db, fichiers temporaires…).</div>`:""}
   ${A.refus.length?`<details class="gres-d"><summary>Fichiers refusés et pourquoi (${A.refus.length})</summary><ul>${li(A.refus,r=>`<li><b>${esc(r.lab)}</b> : ${esc(r.why)}</li>`)}</ul></details>`:""}
   ${A.doub.length?`<details class="gres-d"><summary>Doublons possibles (${A.doub.length})</summary><div class="mu">Même nom et même taille. L’empreinte est vérifiée à l’envoi : un fichier strictement identique n’est jamais déposé deux fois.</div><ul>${li(A.doub,d=>`<li><b>${esc(d.lab)}</b> · ${esc(d.av)}</li>`)}</ul></details>`:""}
   ${A.n&&!A.ok.length?`<div class="mu" style="color:var(--er)"><b>Aucun fichier à envoyer.</b></div>`:""}</div>`}
@@ -782,8 +782,8 @@ function gAnalyseMaj(){const out=$("#g_res");if(!out)return;const inp=$("#g_file
   const b=$("[data-g='depot-go'],[data-g='ver-go']");if(b){b.textContent=G.ana.ok.length?"Déposer "+(G.ana.ok.length>1?G.ana.ok.length+" fichiers":"le fichier"):"Déposer";b.disabled=!G.ana.ok.length}}
 /* progression : une ligne lisible et une barre */
 function gProg(S){const out=$("#g_prog");if(!out)return;const fait=S.ok+S.err+S.dup,pc=S.tot?Math.floor((fait+S.part)/S.tot*100):0;
-  let reste="";if(fait>=3&&S.t0){const v=(Date.now()-S.t0)/Math.max(1,fait+S.part),r=Math.round(v*(S.tot-fait-S.part)/60000);reste=r<1?" · moins d’une minute restante":" · environ "+r+" min restante(s)"}
-  out.innerHTML=`<progress max="100" value="${pc}" style="width:100%" aria-label="Progression du dépôt"></progress><div><b>${fait} / ${S.tot}</b> traité(s)${S.lots>1?" · lot "+S.lot+" / "+S.lots:""}${S.enc?" · "+S.enc+" en cours":""}${S.err?" · "+S.err+" refusé(s)":""}${reste}</div>${S.msg?`<div class="mu gprog-l">${esc(S.msg)}</div>`:""}`}
+  let reste="";if(fait>=3&&S.t0){const v=(Date.now()-S.t0)/Math.max(1,fait+S.part),r=Math.round(v*(S.tot-fait-S.part)/60000);reste=r<1?" · moins d’une minute restante":" · environ "+r+accNb(r," min restante(s)")}
+  out.innerHTML=`<progress max="100" value="${pc}" style="width:100%" aria-label="Progression du dépôt"></progress><div><b>${fait} / ${S.tot}</b> traité${pls(S.tot)}${S.lots>1?" · lot "+S.lot+" / "+S.lots:""}${S.enc?" · "+S.enc+" en cours":""}${S.err?" · "+S.err+accNb(S.err," refusé(s)"):""}${reste}</div>${S.msg?`<div class="mu gprog-l">${esc(S.msg)}</div>`:""}`}
 async function gedUpload0(items,meta,prev,opt){
   const sb=gsb(),errs=[],dirs={},rows=[],shas=new Set();let skip=0,anc=0,deja=0;
   /* analyse : fichiers système, type, taille, et (dépôt de dossier) fichiers déjà présents au même endroit */
@@ -1303,7 +1303,7 @@ async function gedAct(g,id){
   if(g==="scan-g"){const i=+id;if(i>0){const t=GSC.pages[i];GSC.pages[i]=GSC.pages[i-1];GSC.pages[i-1]=t;gScanPaint()}return}
   if(g==="depot-go"||g==="ver-go"){
     const inp=$("#g_files"),files=G.drop&&g==="depot-go"?G.drop:[...((inp&&inp.files)||[])].map(x=>({f:x,rel:(x.webkitRelativePath||"").split("/").slice(0,-1)}));
-    if(g==="depot-go"&&!G.drop&&GSC.pages.length){const pg=$("#g_prog");if(pg)pg.textContent="Préparation du PDF numérisé ("+GSC.pages.length+" page(s))…";try{files.push({f:await gScanPdf(),rel:[]})}catch(e){return toast("Numérisation impossible : "+((e&&e.message)||e))}}
+    if(g==="depot-go"&&!G.drop&&GSC.pages.length){const pg=$("#g_prog");if(pg)pg.textContent="Préparation du PDF numérisé ("+GSC.pages.length+accNb(GSC.pages.length," page(s))…");try{files.push({f:await gScanPdf(),rel:[]})}catch(e){return toast("Numérisation impossible : "+((e&&e.message)||e))}}
     if(!files.length)return toast("Choisissez au moins un fichier.");
     if(files.length>GDEPMAX)return toast("Trop de fichiers à la fois ("+files.length+") : au-delà de "+GDEPMAX.toLocaleString("fr-FR")+", déposez les sous-dossiers un par un.");
     const an=$("#g_an")?+$("#g_an").value||null:null;if(an&&(an<1900||an>2100))return toast("Année invalide.");
@@ -1312,10 +1312,10 @@ async function gedAct(g,id){
     document.querySelectorAll("#dlg input,#dlg select").forEach(x=>x.disabled=true);
     let r;try{r=await gedUpload(files,{description:($("#g_desc")||{}).value||"",annee:an,cat:($("#g_cat")||{}).value||"",confidentiel:!!($("#g_conf")&&$("#g_conf").checked)},g==="ver-go"?f:null,{reprise:g==="depot-go"})}
     finally{G.drop=null;G.ana=null}
-    await gAfter();if(r.ok&&!gTel()&&!IXA.coupe)setTimeout(()=>ixVerrou(()=>ixLancer(true)),1500);const plus=(r.deja?" · "+r.deja+" déjà déposé(s), non renvoyé(s)":"")+(r.nd?" · "+r.nd+" dossier(s) créé(s)":"")+(r.skip?" · "+r.skip+" fichier(s) système ignoré(s)":"")+(r.anc?" · "+r.anc+" fichier(s) en ancien format Office : n’activez jamais les macros à l’ouverture":"");
-    const arr=r.arret?`<p class="mu"><b>Dépôt interrompu : ${r.arret} fichier(s) non envoyé(s).</b> Pour reprendre, déposez à nouveau le même dossier au même endroit : les fichiers déjà déposés ne seront pas renvoyés.</p>`:"";
-    if(r.errs.length||r.arret)gDlg(`<h2>${r.arret?"Dépôt interrompu":"Dépôt terminé"}</h2><p><b>${r.ok}</b> document(s) déposé(s), <b>${r.errs.length}</b> refusé(s)${esc(plus)}.</p>${arr}${r.errs.slice(0,200).map(x=>`<div class="mu">• ${esc(x)}</div>`).join("")}${r.errs.length>200?`<div class="mu">… et ${r.errs.length-200} autre(s)</div>`:""}<div class="acts"><button class="pri" data-a="close">Fermer</button></div>`);
-    else{gClose();toast(r.ok+" document(s) déposé(s)"+plus+".")}
+    await gAfter();if(r.ok&&!gTel()&&!IXA.coupe)setTimeout(()=>ixVerrou(()=>ixLancer(true)),1500);const plus=(r.deja?" · "+r.deja+accNb(r.deja," déjà déposé(s), non renvoyé(s)"):"")+(r.nd?" · "+r.nd+accNb(r.nd," dossier(s) créé(s)"):"")+(r.skip?" · "+r.skip+accNb(r.skip," fichier(s) système ignoré(s)"):"")+(r.anc?" · "+r.anc+accNb(r.anc," fichier(s) en ancien format Office : n’activez jamais les macros à l’ouverture"):"");
+    const arr=r.arret?`<p class="mu"><b>Dépôt interrompu : ${r.arret} fichier${pls(r.arret)} non envoyé${pls(r.arret)}.</b> Pour reprendre, déposez à nouveau le même dossier au même endroit : les fichiers déjà déposés ne seront pas renvoyés.</p>`:"";
+    if(r.errs.length||r.arret)gDlg(`<h2>${r.arret?"Dépôt interrompu":"Dépôt terminé"}</h2><p><b>${r.ok}</b> document${pls(r.ok)} déposé${pls(r.ok)}, <b>${r.errs.length}</b> refusé${pls(r.errs.length)}${esc(plus)}.</p>${arr}${r.errs.slice(0,200).map(x=>`<div class="mu">• ${esc(x)}</div>`).join("")}${r.errs.length>200?`<div class="mu">… et ${nbAcc(r.errs.length-200," autre(s)")}</div>`:""}<div class="acts"><button class="pri" data-a="close">Fermer</button></div>`);
+    else{gClose();toast(r.ok+accNb(r.ok," document(s) déposé(s)")+plus+".")}
     return;
   }
   if(g==="depot-stop"){G.stop=true;const b=$("[data-g='depot-stop']");if(b){b.disabled=true;b.textContent="Arrêt après les fichiers en cours…"}return}
@@ -1372,7 +1372,7 @@ document.addEventListener("toggle",e=>{const t=e.target;if(t&&t.dataset&&t.datas
   const ens=[...(e.dataTransfer.items||[])].map(i=>i.webkitGetAsEntry?i.webkitGetAsEntry():null).filter(Boolean);
   if(ens.some(x=>x.isDirectory)){const out=[];toast("Lecture du dossier…");(async()=>{for(const en of ens)await gWalk(en,[],out)})().then(()=>{if(out.length)gedDepotDlg(null,true,out);else toast("Le dossier est vide.")},x=>toast("Lecture du dossier impossible : "+((x&&x.message)||x)));return}
   if(e.dataTransfer.files.length){gedDepotDlg(null);try{$("#g_files").files=e.dataTransfer.files;gAnalyseMaj()}catch(x){}}}));
-document.addEventListener("change",e=>{const t=e.target;if(t.id==="g_files"&&$("#g_res")){G.drop=null;if(t.webkitdirectory&&$("#g_prog")){const fs=[...t.files],nd=new Set(fs.map(x=>(x.webkitRelativePath||"").split("/").slice(0,-1).join("/")).filter(Boolean)).size;$("#g_prog").textContent=fs.length?fs.length+" fichier(s) dans "+nd+" dossier(s).":"Ce dossier ne contient aucun fichier."}gAnalyseMaj()}});
+document.addEventListener("change",e=>{const t=e.target;if(t.id==="g_files"&&$("#g_res")){G.drop=null;if(t.webkitdirectory&&$("#g_prog")){const fs=[...t.files],nd=new Set(fs.map(x=>(x.webkitRelativePath||"").split("/").slice(0,-1).join("/")).filter(Boolean)).size;$("#g_prog").textContent=fs.length?fs.length+accNb(fs.length," fichier(s) dans ")+nd+accNb(nd," dossier(s)."):"Ce dossier ne contient aucun fichier."}gAnalyseMaj()}});
 if(window.PLATFORM_SB){const n=document.getElementById("nged");if(n)n.style.display="";setTimeout(()=>{if(P.id)gedNews()},4000)}
 
 /* ===== 5.29 – 5.31 : Transmettre un document de la GED à un ou plusieurs collègues, et suivre chaque envoi =====
@@ -1440,7 +1440,7 @@ function gTrOuvrir(f,dos){
   const k=f._dos?"DOS":gkind(f),s=gsrv(f.service_id);
   gDlg(`<div class="gtr" aria-labelledby="gtr_t">
     <div class="gtr-hd"><span class="gtr-ic">${gTrIco.send}</span><div><h2 id="gtr_t">${f._dos?"Transmettre le dossier":"Transmettre à des collègues"}</h2><p class="mu">Ils pourront ouvrir <b>${f._dos?"les documents de ce dossier":"ce seul document"}</b> avec leur compte, où qu’ils soient. Ils n’auront pas accès au reste de votre espace.</p></div></div>
-    <div class="gtr-doc"><span class="gk gk-${k}">${f._dos?gTrIco.folder:k}</span><div class="gtr-docm"><b>${esc(f.nom)}</b><div class="mu">${f._dos?`${f._n} document(s), sous-dossiers compris · `:""}${gsz(f.taille)} · ${esc(s.nom||"Espace")}</div></div>${f.confidentiel?`<span class="b er">${f._dos?"Contient du confidentiel":"Confidentiel"}</span>`:""}</div>
+    <div class="gtr-doc"><span class="gk gk-${k}">${f._dos?gTrIco.folder:k}</span><div class="gtr-docm"><b>${esc(f.nom)}</b><div class="mu">${f._dos?`${f._n} document${pls(f._n)}, sous-dossiers compris · `:""}${gsz(f.taille)} · ${esc(s.nom||"Espace")}</div></div>${f.confidentiel?`<span class="b er">${f._dos?"Contient du confidentiel":"Confidentiel"}</span>`:""}</div>
     <label for="gtr_q">Destinataires <span class="mu" id="gtr_nb">(${GTMAX} au plus)</span></label>
     <div class="gtr-dest" id="gtr_dest" aria-live="polite"></div>
     <div class="gtr-qw" id="gtr_qw"><span class="gtr-qi">${gTrIco.search}</span><input id="gtr_q" type="search" autocomplete="off" spellcheck="false" placeholder="Nom ou prénom du collègue" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="gtr_res" maxlength="60">
@@ -1583,7 +1583,7 @@ function gTrCarte(x){
     ${x.message?`<blockquote class="gx-msg">${esc(x.message)}</blockquote>`:""}
     ${x.sens!=="recu"&&x.statut!=="refuse"?gTrSuivi(x):""}${x.sens==="recu"&&x.confirmation_requise?`<div class="gx-cf${x.confirme_le?" ok":""}">${gTrIco.sign}${x.confirme_le?"Prise de connaissance confirmée "+esc(gTrCourt(x.confirme_le)):"Confirmation de lecture demandée par l’expéditeur"}</div>`:""}
     ${x.en_cours?`<div class="gx-bar" role="img" aria-label="Temps d’accès restant : ${pc} %"><i style="width:${pc}%"></i></div>`:""}
-    <div class="gx-meta">${x.sens==="recu"&&x.ouvert_le?`<span class="gx-vu ok">${gTrIco.eye}Ouvert ${esc(gTrCourt(x.ouvert_le))}</span>`:""}${x.confidentiel?`<span class="b er">Confidentiel</span>`:""}${x.relances?`<span class="mu">${x.relances} rappel(s) envoyé(s)</span>`:""}${x.statut==="refuse"&&x.motif?`<span class="mu">Motif : ${esc(x.motif)}</span>`:""}${x.retire_nom?`<span class="mu">Retiré par ${esc(x.retire_nom)}</span>`:""}${x.sens!=="a_valider"&&x.traite_nom&&x.confidentiel&&x.statut!=="attente"?`<span class="mu">Accord : ${esc(x.traite_nom)}</span>`:""}</div>
+    <div class="gx-meta">${x.sens==="recu"&&x.ouvert_le?`<span class="gx-vu ok">${gTrIco.eye}Ouvert ${esc(gTrCourt(x.ouvert_le))}</span>`:""}${x.confidentiel?`<span class="b er">Confidentiel</span>`:""}${x.relances?`<span class="mu">${x.relances} rappel${pls(x.relances)} envoyé${pls(x.relances)}</span>`:""}${x.statut==="refuse"&&x.motif?`<span class="mu">Motif : ${esc(x.motif)}</span>`:""}${x.retire_nom?`<span class="mu">Retiré par ${esc(x.retire_nom)}</span>`:""}${x.sens!=="a_valider"&&x.traite_nom&&x.confidentiel&&x.statut!=="attente"?`<span class="mu">Accord : ${esc(x.traite_nom)}</span>`:""}</div>
     ${acts?`<div class="acts gx-acts">${acts}</div>`:""}
   </article>`;
 }
@@ -1607,7 +1607,7 @@ function gTrJournal(){
       <div class="kpi"><b>${n}</b><span class="mu">Documents transmis${cq?` · ${cok}/${cq} lectures confirmées`:""}</span></div>
       <div class="kpi"><b>${pct} %</b><span class="mu">Ouvertes par le destinataire</span><i class="gx-kb" style="--p:${pct}%"></i></div>
       <button class="kpi" data-g="xtrjs" data-id="non_ouvert"><b style="color:${non?"var(--wa)":"inherit"}">${non}</b><span class="mu">En cours, pas encore ouvertes</span></button>
-      <button class="kpi" data-g="xtrjs" data-id="attente"><b style="color:${att?"var(--or)":"inherit"}">${att}</b><span class="mu">En attente d’accord${conf?` · ${conf} confidentielle(s)`:""}</span></button></div>
+      <button class="kpi" data-g="xtrjs" data-id="attente"><b style="color:${att?"var(--or)":"inherit"}">${att}</b><span class="mu">En attente d’accord${conf?` · ${conf} confidentielle${pls(conf)}`:""}</span></button></div>
     <div class="gx-jf"><div class="gx-seg sm" role="radiogroup" aria-label="Période">${per.map(([k,l])=>`<button role="radio" aria-checked="${GT.jp===k}" class="${GT.jp===k?"on":""}" data-g="xtrjp" data-id="${k}">${l}</button>`).join("")}</div>
       <select id="gx_js" aria-label="État"><option value="">Tous les états</option>${Object.entries(GTJE).map(([k,l])=>`<option value="${k}" ${GT.js===k?"selected":""}>${l}</option>`).join("")}</select>
       <label class="gx-q"><span class="sr">Rechercher dans le journal</span>${gTrIco.search}<input id="gx_jq" type="search" placeholder="Document, expéditeur, destinataire…" value="${esc(GT.jq)}" autocomplete="off"></label>
@@ -1618,10 +1618,10 @@ function gTrJListe(V){
   if(!V.length)return '<div class="card gx-vide"><b>Aucune transmission</b><div class="mu">Aucun échange ne correspond à ces filtres.</div></div>';
   return `<div class="gx-tw"><table class="gx-t"><thead><tr><th scope="col">Date</th><th scope="col">Document</th><th scope="col">De → À</th><th scope="col">Suivi</th><th scope="col">État</th></tr></thead><tbody>${V.slice(0,500).map(x=>`<tr>
     <td data-l="Date">${esc(gTrDate(x.cree_le))}</td>
-    <td data-l="Document"><b>${esc(x.fichier_nom)}</b>${x.confidentiel?' <span class="b er">Confidentiel</span>':""}<div class="mu">${x.lot?`${gTrIco.folder} Dossier « ${esc(x.lot_nom||"")} » · `:""}${esc(gsrv(x.service_id).nom||"")}${+x.msg_nb?` · ${x.msg_nb} message(s)`:""}</div></td>
+    <td data-l="Document"><b>${esc(x.fichier_nom)}</b>${x.confidentiel?' <span class="b er">Confidentiel</span>':""}<div class="mu">${x.lot?`${gTrIco.folder} Dossier « ${esc(x.lot_nom||"")} » · `:""}${esc(gsrv(x.service_id).nom||"")}${+x.msg_nb?` · ${x.msg_nb} message${pls(x.msg_nb)}`:""}</div></td>
     <td data-l="De → À">${esc(x.de_nom||"")} <span class="mu">→</span> <b>${esc(x.a_nom||"")}</b>${x.message?`<div class="mu">« ${esc(x.message)} »</div>`:""}</td>
     <td data-l="Suivi">${x.statut==="refuse"?`<span class="mu">${esc(x.motif||"")}</span>`:gTrSuivi(Object.assign({},x,{mime:""}),true)}</td>
-    <td data-l="État"><span class="gx-pill ${({ouvert:"ok",non_ouvert:"wa",attente:"wa",retire:"er",refuse:"er"})[gTrJEtat(x)]||""}">${GTJE[gTrJEtat(x)]}</span>${x.relances?`<div class="mu">${x.relances} rappel(s)</div>`:""}</td></tr>`).join("")}</tbody></table></div>${V.length>500?`<p class="mu">500 premières lignes affichées ; l’export contient les ${V.length}.</p>`:""}`;
+    <td data-l="État"><span class="gx-pill ${({ouvert:"ok",non_ouvert:"wa",attente:"wa",retire:"er",refuse:"er"})[gTrJEtat(x)]||""}">${GTJE[gTrJEtat(x)]}</span>${x.relances?`<div class="mu">${x.relances} rappel${pls(x.relances)}</div>`:""}</td></tr>`).join("")}</tbody></table></div>${V.length>500?`<p class="mu">500 premières lignes affichées ; l’export contient les ${V.length}.</p>`:""}`;
 }
 function gTrCSV(){
   const V=(GT.J||[]).filter(x=>(!GT.js||gTrJEtat(x)===GT.js)&&gTrCherche(x,GT.jq)),d=t=>t?new Date(t).toLocaleString("fr-FR"):"",c=v=>{v=String(v==null?"":v);if(/^[=+\-@]/.test(v))v="'"+v;return /[;"\n\r]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
@@ -1644,7 +1644,7 @@ function gTrDash(){
     env.slice(0,Math.max(0,4-Math.min(2,av.length)-Math.min(3,rn.length))).map(x=>ligne(x,x.ouvert_le?`<span class="gx-pill ok">Ouvert</span>`:x.statut==="attente"?`<span class="gx-pill wa">Accord</span>`:`<span class="gx-pill wa">Non ouvert</span>`)));
   return `<section class="card gxd" aria-labelledby="gxd_t">
     <div class="gxd-h"><span class="gtr-ic sm">${gTrIco.send}</span><div><h3 id="gxd_t">Échanges de documents</h3><div class="gxd-c">
-      ${rn.length?`<span class="gx-pill or">${rn.length} reçu(s) à ouvrir</span>`:""}${av.length?`<span class="gx-pill wa">${av.length} à valider</span>`:""}${ac?`<span class="gx-pill or">${ac} lecture(s) à confirmer</span>`:""}${nl?`<button class="gx-pill ac" data-g="xtrvoir" data-id="${L.some(x=>x.sens==="recu"&&+x.msg_non_lus)?"recu":"envoye"}">${gTrIco.chat}${nl} message(s) non lu(s)</button>`:""}${env.length?`<span class="gx-pill">${env.length} envoi(s) en cours${en.length?` · ${en.length} non ouvert(s)`:""}</span>`:""}</div></div>
+      ${rn.length?`<span class="gx-pill or">${rn.length} reçu${pls(rn.length)} à ouvrir</span>`:""}${av.length?`<span class="gx-pill wa">${av.length} à valider</span>`:""}${ac?`<span class="gx-pill or">${ac} lecture${pls(ac)} à confirmer</span>`:""}${nl?`<button class="gx-pill ac" data-g="xtrvoir" data-id="${L.some(x=>x.sens==="recu"&&+x.msg_non_lus)?"recu":"envoye"}">${gTrIco.chat}${nl} message${pls(nl)} non lu${pls(nl)}</button>`:""}${env.length?`<span class="gx-pill">${env.length} envoi${pls(env.length)} en cours${en.length?` · ${en.length} non ouvert${pls(en.length)}`:""}</span>`:""}</div></div>
       <button class="sm gxd-all" data-g="xtrvoir" data-id="${av.length?"a_valider":rn.length?"recu":"envoye"}">Tout voir</button></div>
     ${rows.join("")||'<p class="mu">Rien en attente.</p>'}</section>`;
 }
@@ -1662,12 +1662,12 @@ async function gTrAct(g,id){
   if(g==="xtrmsg")return gTrFil(id);
   if(g==="xtrmsgenv"){const t=$("#gfil_t2"),v=((t||{}).value||"").trim();if(!v)return t&&t.focus();const b=document.querySelector(".gfil-env");if(b)b.disabled=true;
     const {error}=await gsb().rpc("ged_echange_ecrire",{p_fil:id,p_texte:v});if(b)b.disabled=false;if(error)return toast("Message non envoyé : "+error.message);if(t){t.value="";t.focus()}await gTrFilCharger(id);return}
-  if(g==="xtrconf"){const {data,error}=await gsb().rpc("ged_transmission_confirmer",{p_fil:id});if(error)return toast(error.message);toast("Prise de connaissance confirmée"+(data&&data.restants?` · ${data.restants} document(s) restent à ouvrir puis confirmer`:"")+" : l’expéditeur est prévenu.");return gTrLoad(true)}
+  if(g==="xtrconf"){const {data,error}=await gsb().rpc("ged_transmission_confirmer",{p_fil:id});if(error)return toast(error.message);toast("Prise de connaissance confirmée"+(data&&data.restants?` · ${data.restants} document${pls(data.restants)} ${data.restants>1?"restent":"reste"} à ouvrir puis confirmer`:"")+" : l’expéditeur est prévenu.");return gTrLoad(true)}
   if(g==="xtrlot"){const [a,lot]=id.split("|"),x=(GT.L||[]).find(y=>y.lot===lot);if(!x)return;
     if(a==="retirer"&&!await ask(`Retirer l’accès de ${x.a_nom} à tout le dossier « ${x.lot_nom} » ?\n\nIl ne pourra plus ouvrir aucun de ses documents. L’action est inscrite au journal.`,"Retirer l’accès"))return;
     const {data,error}=await gsb().rpc("ged_lot_agir",{p_lot:lot,p_action:a,p_jours:7});if(error)return toast(error.message);
-    toast(a==="retirer"?"Accès au dossier retiré.":a==="prolonger"?"Accès au dossier prolongé de 7 jours : votre collègue est prévenu.":"Rappel envoyé par e-mail et sur son téléphone.");return gTrLoad(true)}
-  if(g==="xtrlok"){const {data,error}=await gsb().rpc("ged_transmission_traiter_lot",{p_lot:id,p_accorder:true,p_motif:""});if(error)return toast("Validation impossible : "+error.message);toast(`${(data&&data.traites)||0} document(s) acceptés : le collègue est prévenu.`);return gTrLoad(true)}
+    toast(a==="retirer"?"Accès au dossier retiré.":a==="prolonger"?"Accès au dossier prolongé de 7 jours : votre collègue est prévenu."+(data&&data.refuses?" "+nbAcc(data.refuses," document(s) sont exclus : confidentiels ou hors de vos droits."):""):"Rappel envoyé par e-mail et sur son téléphone.");return gTrLoad(true)}
+  if(g==="xtrlok"){const {data,error}=await gsb().rpc("ged_transmission_traiter_lot",{p_lot:id,p_accorder:true,p_motif:""});if(error)return toast("Validation impossible : "+error.message);toast(`${nbAcc((data&&data.traites)||0," document(s)")} acceptés : le collègue est prévenu.`);return gTrLoad(true)}
   if(g==="xtrlkogo"){const m=(($("#gx_m")||{}).value||"").trim();if(m.length<3)return toast("Indiquez le motif du refus (3 caractères au moins).");
     const {error}=await gsb().rpc("ged_transmission_traiter_lot",{p_lot:id,p_accorder:false,p_motif:m});if(error)return toast("Refus impossible : "+error.message);GT.refus="";toast("Transmission refusée : l’expéditeur est prévenu.");return gTrLoad(true)}
   if(g==="xtrj"){GT.jours=+id||7;document.querySelectorAll(".gtr-seg button").forEach(b=>{const on=+b.dataset.id===GT.jours;b.classList.toggle("on",on);b.setAttribute("aria-checked",on)});const i=$("#gtr_info");if(i&&GT.f)i.innerHTML=gTrInfo(GT.f);return}
@@ -1696,7 +1696,7 @@ document.addEventListener("input",e=>{const t=e.target;
 document.addEventListener("change",e=>{if(e.target.id==="gx_js"){GT.js=e.target.value;render()}});
 
 /* ---- 5.31 : carte d'un dossier transmis ---- */
-const gTrDiscBtn=x=>`<button class="sm gx-dis" data-g="xtrmsg" data-id="${esc(x.fil||x.id)}" title="Discuter avec ${esc(x.sens==="recu"?x.de_nom:x.a_nom)} au sujet de cet échange">${gTrIco.chat}<span>Discussion${+x.msg_nb?` (${x.msg_nb})`:""}</span>${+x.msg_non_lus?`<i class="gx-nl" aria-label="${x.msg_non_lus} non lu(s)">${x.msg_non_lus}</i>`:""}</button>`;
+const gTrDiscBtn=x=>`<button class="sm gx-dis" data-g="xtrmsg" data-id="${esc(x.fil||x.id)}" title="Discuter avec ${esc(x.sens==="recu"?x.de_nom:x.a_nom)} au sujet de cet échange">${gTrIco.chat}<span>Discussion${+x.msg_nb?` (${x.msg_nb})`:""}</span>${+x.msg_non_lus?`<i class="gx-nl" aria-label="${x.msg_non_lus} non lu${pls(x.msg_non_lus)}">${x.msg_non_lus}</i>`:""}</button>`;
 function gTrAgrege(R){const x=R[0],n=R.length,ouv=R.filter(r=>r.ouvert_le),cq=R.filter(r=>r.confirmation_requise),cok=cq.filter(r=>r.confirme_le),enc=R.filter(r=>r.en_cours),att=R.filter(r=>r.statut==="attente");
   const mn=a=>a.length?a.reduce((m,v)=>v<m?v:m):null,mx=a=>a.length?a.reduce((m,v)=>v>m?v:m):null;
   return Object.assign({},x,{statut:enc.length?"accorde":att.length?"attente":x.statut,en_cours:enc.length>0,expire_le:mx(R.map(r=>r.expire_le).filter(Boolean))||x.expire_le,
@@ -1723,12 +1723,12 @@ function gTrCarteLot(it){
   const neuf=a.sens==="recu"&&a.en_cours&&nonOuv;
   return `<article class="card gx-c gx-lot${a.en_cours?" on":""}${a.statut==="attente"?" att":""}${neuf?" neuf":""}">
     <div class="gx-top"><span class="gk gk-DOS">${gTrIco.folder}</span><div class="gx-m"><b class="gx-nom">${neuf?'<i class="gx-new" aria-label="Nouveau"></i>':""}Dossier « ${esc(a.lot_nom||"")} »</b>
-      <div class="gx-qui">${gTrAv(qui,"sm")}<span>${a.sens==="recu"?"De":a.sens==="envoye"?"À":""} <b>${esc(qui)}</b> · ${n} document(s) · ${esc(gTrCourt(a.cree_le))} · ${gsz(a.taille)}</span></div></div>${gTrEtat(a)}</div>
+      <div class="gx-qui">${gTrAv(qui,"sm")}<span>${a.sens==="recu"?"De":a.sens==="envoye"?"À":""} <b>${esc(qui)}</b> · ${n} document${pls(n)} · ${esc(gTrCourt(a.cree_le))} · ${gsz(a.taille)}</span></div></div>${gTrEtat(a)}</div>
     ${a.message?`<blockquote class="gx-msg">${esc(a.message)}</blockquote>`:""}
     ${a.sens!=="recu"&&a.statut!=="refuse"?gTrSuivi(a):""}
     ${a.en_cours?`<div class="gx-bar" role="img" aria-label="Temps d’accès restant : ${pc} %"><i style="width:${pc}%"></i></div>`:""}
-    <details class="gx-ld"${a.sens==="recu"&&neuf?" open":""}><summary>${n} document(s) du dossier · ${R.filter(r=>r.ouvert_le).length} ouvert(s)${a.confirmation_requise?` · ${R.filter(r=>r.confirme_le).length} confirmé(s)`:""}</summary><ul>${liste}</ul></details>
-    <div class="gx-meta">${a.confidentiel?`<span class="b er">Contient du confidentiel</span>`:""}${a.relances?`<span class="mu">${a.relances} rappel(s) envoyé(s)</span>`:""}</div>
+    <details class="gx-ld"${a.sens==="recu"&&neuf?" open":""}><summary>${n} document${pls(n)} du dossier · ${nbAcc(R.filter(r=>r.ouvert_le).length," ouvert(s)")}${a.confirmation_requise?` · ${nbAcc(R.filter(r=>r.confirme_le).length," confirmé(s)")}`:""}</summary><ul>${liste}</ul></details>
+    <div class="gx-meta">${a.confidentiel?`<span class="b er">Contient du confidentiel</span>`:""}${a.relances?`<span class="mu">${a.relances} rappel${pls(a.relances)} envoyé${pls(a.relances)}</span>`:""}</div>
     ${acts?`<div class="acts gx-acts">${acts}</div>`:""}
   </article>`;
 }

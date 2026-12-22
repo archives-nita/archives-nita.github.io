@@ -50,7 +50,7 @@ document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest
 document.addEventListener("click",async e=>{
   const b=e.target.closest("[data-a]");if(!b)return;
   const a=b.dataset.a,v=b.dataset.v;
-  if(a==="tab"){const ch=tab!==v;tab=v;renderNow();if(ch){window.scrollTo(0,0);if(!matchMedia("(prefers-reduced-motion: reduce)").matches){const ap=$("#app");ap.classList.remove("fade");void ap.offsetWidth;ap.classList.add("fade")}}}
+  if(a==="tab"){const ch=tab!==v;tab=v;renderNow();if(ch){window.scrollTo(0,0);if(!matchMedia("(prefers-reduced-motion: reduce)").matches){const ap=$("#app");ap.classList.remove("fade");void ap.offsetWidth;ap.classList.add("fade");clearTimeout(window.__fadT);window.__fadT=setTimeout(()=>ap.classList.remove("fade"),700)   /* 5.41 : animation jouée une fois, au changement d’onglet ; plus rejouée à chaque actualisation des données */}}}
   else if(a==="more")listMore()
   else if(a==="cmdk"){if(window.cmdOpen)cmdOpen()}
   else if(a==="ivue"){IVUE=v==="cartes"?"cartes":"tab";try{localStorage.setItem("arch_ivue",IVUE)}catch(e){}lim=LIM0;render()}
@@ -97,7 +97,7 @@ document.addEventListener("click",async e=>{
   else if(a==="cutm"){const m=membres.find(x=>x.uid===v),moi=v===P.id,nm=clNom(m||{uid:v});
     if(!(await ask(moi?"Fermer toutes vos autres sessions (autres téléphones et ordinateurs) ? Cet appareil reste connecté.":"Couper toutes les sessions de « "+nm+" » ? La personne est déconnectée immédiatement sur tous ses appareils et devra se reconnecter. Elle est prévenue par e-mail.",moi?"Fermer":"Couper")))return;
     try{const sb=gsb();if(!sb)return toast("Service indisponible pour le moment.");const {data,error}=await sb.rpc("couper_sessions",{p_uid:v});if(error)throw error;const n=(data&&data.sessions)||0;
-      toast(n?n+" session(s) fermée(s)"+(moi?" sur vos autres appareils.":" : "+nm+" est déconnecté(e) partout."):"Aucune autre session ouverte.")}catch(e){fail(e)}}
+      toast(n?n+accNb(n," session(s) fermée(s)")+(moi?" sur vos autres appareils.":" : "+nm+" est déconnecté(e) partout."):"Aucune autre session ouverte.")}catch(e){fail(e)}}
   else if(a==="actm"){const on=b.dataset.on==="1",m=membres.find(x=>x.uid===v);
     if(on){if(!(await ask("Réactiver ce compte ? La personne pourra de nouveau se connecter et recevra un e-mail pour choisir un nouveau mot de passe.","Réactiver")))return;
       try{const {data,error}=await gsb().rpc("compte_reactiver",{p_uid:v});if(error)throw error;if(m)m.actif=true;jr("Compte réactivé",clNom(m||{uid:v}));

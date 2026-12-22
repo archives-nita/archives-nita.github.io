@@ -119,7 +119,7 @@ async function crs_charger(force){if(!force&&CRS_C.lus&&Date.now()-CRS_C.t<12000
   crs_majCarte()})().finally(()=>{CRS_C.enc=null})}
 function crs_nLus(){const L=crs_mesFiches();return L.filter(x=>CRS_C.lus&&CRS_C.lus[x.id]).length}
 function crs_carteHTML(){const L=crs_mesFiches(),n=crs_nLus(),pc=Math.round(n/Math.max(1,L.length)*100);
-  return `<div class="card crs"><div class="crsh"><span class="crsi">${CRS_I(CRS_ICO.livre)}</span><div><b>Petits cours d’archivage</b><div class="mu">${L.length} fiche(s) d’une minute pour bien archiver${CRS_C.lus?" · "+n+" lue(s) sur "+L.length:""}</div></div></div>
+  return `<div class="card crs"><div class="crsh"><span class="crsi">${CRS_I(CRS_ICO.livre)}</span><div><b>Petits cours d’archivage</b><div class="mu">${L.length} fiche${pls(L.length)} d’une minute pour bien archiver${CRS_C.lus?" · "+n+accNb(n," lue(s) sur ")+L.length:""}</div></div></div>
   ${CRS_C.lus?`<div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pc}" aria-label="Fiches lues"><i style="width:${pc}%"></i></div>`:""}
   <div class="acts"><button class="sm pri" data-a="cours">${n&&n<L.length?"Continuer":n===L.length&&n?"Revoir les fiches":"Commencer"}</button>${P.admin||P.owner||P.arch||P.obs?'<button class="sm" data-a="crssuivi">Suivi des lectures</button>':""}</div></div>`}
 function crs_majCarte(){const o=document.getElementById("crswrap");if(o)o.innerHTML=crs_carteHTML()}
@@ -133,7 +133,7 @@ function crs_fiche(id){const x=CRS_F.find(y=>y.id===id);if(!x)return crs_liste()
   <ol class="crsp">${x.pts.map(p=>`<li>${esc(p)}</li>`).join("")}</ol>
   <div class="crsy"><b>Pourquoi c’est utile</b><div>${esc(x.pq)}</div></div>
   <h3 style="margin-top:14px">Vérifiez-vous</h3>${x.q.map((q,i)=>`<fieldset class="crsq"><legend>${esc(q[0])}</legend>${q[1].map((r,j)=>`<label><input type="radio" name="crq${i}" value="${j}"> ${esc(r)}</label>`).join("")}<div class="crsr" id="crr${i}" aria-live="polite"></div></fieldset>`).join("")}
-  ${l?`<p class="mu">Déjà lue le ${esc(String(l.le||"").slice(0,10).split("-").reverse().join("/"))}${l.total?" · "+l.score+"/"+l.total+" bonne(s) réponse(s)":""}.</p>`:""}
+  ${l?`<p class="mu">Déjà lue le ${esc(String(l.le||"").slice(0,10).split("-").reverse().join("/"))}${l.total?" · "+l.score+"/"+l.total+accNb(l.total," bonne(s) réponse(s)"):""}.</p>`:""}
   <div class="acts"><button class="pri" data-a="crslu" data-v="${esc(x.id)}">J’ai lu ✓</button><button data-a="crspdf" data-v="${esc(x.id)}">PDF à imprimer</button><button data-a="cours">Toutes les fiches</button><button data-a="close">Fermer</button></div>`;
   if(!d.open)d.showModal();d.scrollTop=0}
 let crsOcc=false;
@@ -143,7 +143,7 @@ async function crs_marquer(id,b){const x=CRS_F.find(y=>y.id===id);if(!x||crsOcc)
   let sc=null;if(nr){sc=0;x.q.forEach((q,i)=>{const ok=rep[i]===q[2];if(ok)sc++;const o=$("#crr"+i);if(o){o.className="crsr "+(ok?"ok":"ko");o.textContent=ok?"Bonne réponse.":"Réponse attendue : "+q[1][q[2]]}})}
   crsOcc=true;if(b)b.disabled=true;
   try{const {data,error}=await gsb().rpc("cours_marquer",{p_cours:x.id,p_score:sc,p_total:nr?x.q.length:null});if(error)throw error;CRS_C.lus=data||CRS_C.lus;CRS_C.t=Date.now();crs_majCarte();
-    toast(sc===null?"Fiche marquée comme lue.":"Fiche lue : "+sc+" bonne(s) réponse(s) sur "+x.q.length+".");
+    toast(sc===null?"Fiche marquée comme lue.":"Fiche lue : "+sc+accNb(sc," bonne(s) réponse(s) sur ")+x.q.length+".");
     if(b){b.textContent="Lu ✓";b.classList.remove("pri")}}
   catch(e){toast((e&&e.message)||"Enregistrement impossible pour le moment.")}finally{crsOcc=false;if(b)b.disabled=false}}
 function crs_pdf(id){const x=CRS_F.find(y=>y.id===id);if(!x)return;
@@ -159,7 +159,7 @@ async function crs_suivi(){const d=$("#dlg");d.innerHTML=`<h2>Suivi des lectures
   const pour=r=>{const fn={admin:null,archiviste:"arch",observateur:"obs",responsable:"resp",demandeur:"dem",lecteur:""}[r.role];return CRS_F.filter(x=>fn===null||x.p.includes("tous")||(fn&&x.p.includes(fn))||(r.role==="responsable"&&x.p.includes("dem")))};
   const rows=L.map(r=>{const fs=pour(r),n=fs.filter(x=>r.cours&&r.cours[x.id]).length;return {nom:[r.prenom,r.nom].filter(Boolean).join(" ")||"–",role:r.role,n,t:fs.length}}).sort((a,b)=>a.n/a.t-b.n/b.t||String(a.nom).localeCompare(b.nom,"fr"));
   const tot=rows.reduce((s,r)=>s+r.n,0),max=rows.reduce((s,r)=>s+r.t,0),fini=rows.filter(r=>r.n===r.t).length;
-  const o=$("#crss");if(o)o.innerHTML=`<p class="mu">${fini} personne(s) sur ${rows.length} ont lu toutes leurs fiches · ${tot} lecture(s) sur ${max}.</p><div class="crst">${rows.map(r=>`<div class="crsrw"><span>${esc(r.nom)}<small class="mu"> · ${esc(r.role)}</small></span><b>${r.n}/${r.t}</b></div><div class="bar"><i style="width:${Math.round(r.n/Math.max(1,r.t)*100)}%"></i></div>`).join("")}</div>`}
+  const o=$("#crss");if(o)o.innerHTML=`<p class="mu">${fini} personne${pls(fini)} sur ${rows.length} ont lu toutes leurs fiches · ${tot} lecture${pls(tot)} sur ${max}.</p><div class="crst">${rows.map(r=>`<div class="crsrw"><span>${esc(r.nom)}<small class="mu"> · ${esc(r.role)}</small></span><b>${r.n}/${r.t}</b></div><div class="bar"><i style="width:${Math.round(r.n/Math.max(1,r.t)*100)}%"></i></div>`).join("")}</div>`}
 window.crsCarteHTML=()=>{if(!CRS_C.lus)crs_charger();return crs_carteHTML()};
 window.crsAct=(a,v,b)=>{if(a==="cours"){if(!CRS_C.lus)crs_charger();return crs_liste()}if(a==="crsf")return crs_fiche(v);if(a==="crslu")return crs_marquer(v,b);if(a==="crspdf")return crs_pdf(v);if(a==="crssuivi")return crs_suivi()};
 window.crsFiches=CRS_F;
