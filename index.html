@@ -5,7 +5,7 @@
   Tous droits réservés. Ce code est publié uniquement pour l'hébergement de l'application.
   Toute reproduction, modification, réutilisation ou diffusion, totale ou partielle, est interdite sans autorisation écrite de NITA SA.
 -->
-<!-- Repère de version lu par la vérification des mises à jour (identique à js/noyau.js) : const APP_VER="21 déc. 2026 – Ouverture plus rapide sur un appareil déjà accepté, feuille de style allégée 5.39" -->
+<!-- Repère de version lu par la vérification des mises à jour (identique à js/noyau.js) : const APP_VER="22 déc. 2026 – Ouverture rapide aussi après le code de double vérification, appareil enregistré après le code 5.40" -->
 <html lang="fr"><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js https://cdn.jsdelivr.net/npm/@e965/xlsx@0.20.3/dist/xlsx.full.min.js https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js https://cdn.jsdelivr.net/gh/cozmo/jsQR@8e6a036beafa7053dd44b1b76ac578d22b1b3311/dist/jsQR.js https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/legacy/build/pdf.min.mjs https://cdn.jsdelivr.net/npm/tesseract.js@7.0.0/dist/tesseract.min.js 'wasm-unsafe-eval' blob:; style-src 'self' 'unsafe-inline'; font-src 'self' https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/standard_fonts/ data:; img-src 'self' data: blob:; connect-src 'self' https://api.pwnedpasswords.com https://cdn.jsdelivr.net/npm/@e965/xlsx@0.20.3/dist/xlsx.full.min.js https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/ https://cdn.jsdelivr.net/npm/tesseract.js@7.0.0/dist/worker.min.js https://cdn.jsdelivr.net/npm/tesseract.js-core@7.0.0/ https://cdn.jsdelivr.net/npm/@tesseract.js-data/fra@1.0.0/ https://yyuvzfibbpexundcxsrb.supabase.co wss://yyuvzfibbpexundcxsrb.supabase.co https://f92edec61ff92d382d5b06cca034e830.r2.cloudflarestorage.com data: blob:; frame-src blob: https://f92edec61ff92d382d5b06cca034e830.r2.cloudflarestorage.com; worker-src 'self' blob:; object-src blob:; media-src blob:; manifest-src 'self' data:; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
@@ -50,13 +50,13 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js" integrity="sha384-FwcSWLQVADltHPNUvAcFYVAWQOxfo21+ooyn1d4/w2k41CctUzs4Fn9o3nO11RE7" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 
 
-<script src="js/noyau.js?v=a7fe3f078b" integrity="sha384-JuDe661UHupHMTpVBtTnnE14156a4ce2mR0uSzu/J0OenAZgk5Zg4mDrU3XwvWPX"></script><script src="js/archives.js?v=a25b60bda1" integrity="sha384-WJdXRhd/dDVhiUXRXy5B1fED3ckCiIbviMgubqnlVFez7TV8xS3Y36I5IqLnOada"></script><script src="js/admin.js?v=8cbb1bc43a" integrity="sha384-To3eo4PKD3JcVe8fWmZcWaBY9orT+1t7vzZ/mhvfat+S4VyycvLNPxP95W3yJBdx"></script><script src="js/lancement.js?v=5adb14129c" integrity="sha384-/Kf9tCAy6E4EJIKhLaoiw75dsuHxlQJkeiNIMN/mC1wU8uLM1f3pq1GO+bhO/Ppr"></script>
+<script src="js/noyau.js?v=545e7ae8ba" integrity="sha384-/y6W2wBJ4LDAcP6bOyZ1fPkLWlOE2WMSROn/ob4OiDCeYxkkKqtfgDGWMqRyinVf"></script><script src="js/archives.js?v=a25b60bda1" integrity="sha384-WJdXRhd/dDVhiUXRXy5B1fED3ckCiIbviMgubqnlVFez7TV8xS3Y36I5IqLnOada"></script><script src="js/admin.js?v=8cbb1bc43a" integrity="sha384-To3eo4PKD3JcVe8fWmZcWaBY9orT+1t7vzZ/mhvfat+S4VyycvLNPxP95W3yJBdx"></script><script src="js/lancement.js?v=5adb14129c" integrity="sha384-/Kf9tCAy6E4EJIKhLaoiw75dsuHxlQJkeiNIMN/mC1wU8uLM1f3pq1GO+bhO/Ppr"></script>
 <link rel="nita-module" data-mod="ged" href="js/ged.js?v=d262f411f7" integrity="sha384-dwown0mXNad7qAudzdENegtmJeBgxnVMyw7Z7T212P8hFc6x+Moa3+pz3R5mzWQ1">
 <link rel="nita-module" data-mod="outils" href="js/outils.js?v=3604cad5d4" integrity="sha384-1s8/vNlY/2WvIeHUeq9TRaLPTD0RFK2LIbU4phVQOCos2nwPTl64tbj9JX7blc2b">
 <link rel="nita-module" data-mod="recus" href="js/recus.js?v=2231975aa9" integrity="sha384-o5J4mta6Jy9y7u2YiSO+K2j1zhGF0RseySF+HrGTbnapqsZo5L6o1EH6RNu92sOO">
 <link rel="nita-module" data-mod="cours" href="js/cours.js?v=5a8b8ecdb3" integrity="sha384-9HKzRKWU+lemq+XoV5RnXxeYap1ExbBzDKUkZxR1Qodzvk6HAspWPA1IiLBZXWMc">
 <link rel="nita-module" data-mod="lettres" href="js/lettres.js?v=1bb4ebd78e" integrity="sha384-xVcvi++QqZGlfrHLefvNO4K1cH6VibgajE9bHodpCU4xDvfoR45EDyKQ4CE8E2pd">
-<script src="js/complements.js?v=68e5404535" integrity="sha384-6mLAIQQMjpIHkzv7Cr7lQZWrCF4NHl3AwI+1YQVz1rvrW4Ldbic7lfqGkDikH5PQ"></script>
+<script src="js/complements.js?v=da1d86fd64" integrity="sha384-O+3Z116txJCz51/vELmqQiFj5/gal+PTZypB/g0w3fr7ezLjdF2F6rWIDw85gUZg"></script>
 
 
 

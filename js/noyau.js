@@ -560,7 +560,11 @@ try{
   };
 
   /* ---------- Démarrage ---------- */
-  const DEV_OK="nita_dev_ok";   // 5.39 : appareil déjà accepté pour ce compte (valeur = identifiant du compte, aucune donnée)
+  const DEV_OK="nita_dev_ok";   // 5.39 : appareil déjà accepté pour ce compte ; 5.40 : valeur = empreinte SHA-256 (compte + appareil), rien de lisible
+  /* 5.40 : empreinte du couple compte + appareil (aucun identifiant en clair sur l'appareil) */
+  async function cleDev(uid){try{const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode("nita-dev|"+uid+"|"+devId()));return [...new Uint8Array(b)].slice(0,16).map(x=>x.toString(16).padStart(2,"0")).join("")}catch(e){return null}}
+  /* 5.40 : la session attend-elle encore le code de double vérification ? (lu sur l'appareil, sans requête) */
+  async function codeAttendu(){try{const {data}=await sb.auth.mfa.getAuthenticatorAssuranceLevel();return !!(data&&data.currentLevel==="aal1"&&data.nextLevel==="aal2")}catch(e){return false}}
   const lireMoi=u=>sb.from("members").select("role,nom,prenom,actif").eq("user_id",u.id).maybeSingle();
   async function loadMe(session,dejaLancee,dejaPref){
     if(!dejaPref)prefetch(PREF_ALL);
@@ -716,22 +720,37 @@ try{
     /* 5.34 : la lecture de son propre compte part en même temps que l'enregistrement de l'appareil (elle n'en dépend pas) ;
        le préchargement des données, lui, attend l'appareil quand celui-ci est nouveau (verrou d'appareil de l'observateur ; voir 5.39) */
     let moiP=null;if(session){moiP=Promise.resolve(lireMoi(session.user));moiP.catch(()=>{})}   // Promise.resolve : la requête ne part qu'une fois
-    /* 5.39 : sur un appareil déjà accepté pour ce compte (repère local nita_dev_ok = identifiant du compte), le préchargement part
-       en même temps que l'enregistrement de l'appareil au lieu de l'attendre (droits inchangés : le serveur reconnaît déjà l'appareil).
-       Appareil nouveau ou refusé : comportement d'avant (le préchargement attend appareil_vu). Appareil refusé : repère effacé. */
-    let devOk=false;if(session){try{devOk=localStorage.getItem(DEV_OK)===session.user.id}catch(e){}}
-    const prefTot=!!(window.PLATFORM_SB&&session&&devOk);if(prefTot)prefetch(PREF_ALL);
-    if(window.PLATFORM_SB&&session){try{
-      const _av=await sb.rpc("appareil_vu",{p_appareil:devId(),p_libelle:devLib()});
-      if(!_av.error){try{sessionStorage.setItem("nita_dev","1")}catch(e){}
-        if(_av.data&&_av.data.autorise===false){try{localStorage.removeItem(DEV_OK)}catch(e){}for(const k in PREF)delete PREF[k];blockedView("Cet appareil n’est pas autorisé pour ce compte. Pour l’utiliser, demandez à l’administrateur de l’ajouter aux appareils autorisés (écran Équipe).");readyRes(null);return}
-        try{localStorage.setItem(DEV_OK,session.user.id)}catch(e){}}
-    }catch(e){}}
+    /* 5.39 : sur un appareil déjà accepté pour ce compte (repère local nita_dev_ok), le préchargement part en même temps que
+       l'enregistrement de l'appareil au lieu de l'attendre (droits inchangés : le serveur reconnaît déjà l'appareil).
+       Appareil nouveau ou refusé : le préchargement attend appareil_vu ; appareil refusé : repère effacé.
+       5.40 : repère = empreinte (compte + appareil), gardé à la déconnexion ; si la session attend encore le code de double
+       vérification (administrateur, archiviste), rien n'est envoyé avant le code (le serveur le refuserait) : l'appareil est
+       enregistré et le repère posé juste après le code. */
+    const devKey=session?await cleDev(session.user.id):null;
+    let devOk=false;if(devKey){try{devOk=localStorage.getItem(DEV_OK)===devKey}catch(e){}}
+    const attendCode=!!(window.PLATFORM_SB&&session&&await codeAttendu());
+    const enregistrer=async()=>{   // renvoie false si l'appareil est refusé (écran de blocage affiché)
+      try{
+        const _av=await sb.rpc("appareil_vu",{p_appareil:devId(),p_libelle:devLib()});
+        if(!_av.error){try{sessionStorage.setItem("nita_dev","1")}catch(e){}
+          if(_av.data&&_av.data.autorise===false){try{localStorage.removeItem(DEV_OK)}catch(e){}for(const k in PREF)delete PREF[k];blockedView("Cet appareil n’est pas autorisé pour ce compte. Pour l’utiliser, demandez à l’administrateur de l’ajouter aux appareils autorisés (écran Équipe).");readyRes(null);return false}
+          if(devKey)try{localStorage.setItem(DEV_OK,devKey)}catch(e){}}
+      }catch(e){}
+      return true};
+    const prefTot=!!(window.PLATFORM_SB&&session&&devOk&&!attendCode);if(prefTot)prefetch(PREF_ALL);
+    if(window.PLATFORM_SB&&session&&!attendCode){if(!(await enregistrer()))return}
     try{
-      if(!(await loadMe(session,moiP,prefTot))){blockedView("Votre compte existe mais n'a pas encore de rôle ou a été désactivé. Contactez l'administrateur.");readyRes(null);return}
+      if(!(await loadMe(session,moiP,prefTot||attendCode))){blockedView("Votre compte existe mais n'a pas encore de rôle ou a été désactivé. Contactez l'administrateur.");readyRes(null);return}
     }catch(e){blockedView("Impossible de vérifier votre compte : "+(e&&e.message||e));readyRes(null);return}
-    try{if(await mfaGate()){for(const k in PREF)delete PREF[k];prefetch(PREF_ALL)}}
+    let codeFait=false;
+    try{codeFait=await mfaGate()}
     catch(e){blockedView("Double vérification impossible : "+(e&&e.message||e));readyRes(null);return}
+    if(attendCode){   // 5.40 : après le code, mêmes règles qu'à l'ouverture
+      for(const k in PREF)delete PREF[k];
+      if(devOk)prefetch(PREF_ALL);
+      if(!(await enregistrer()))return;
+      if(!devOk)prefetch(PREF_ALL);
+    }else if(codeFait){for(const k in PREF)delete PREF[k];prefetch(PREF_ALL)}
     if(!ME.nom||!ME.prenom){try{await identityView()}catch(e){}}
     DB=makeDB();hideOverlay();addLogout();idleGuard();readyRes(true);setTimeout(()=>maintVerif(),1200);logConnexion();setTimeout(()=>{try{window.dispatchEvent(new Event("nita-pret"))}catch(e){}},0);
   }
@@ -787,7 +806,7 @@ const plus=n=>{const d=new Date();d.setDate(d.getDate()+n);return ymd(d)};
 async function freeNum(c,p,a){const sb=window.GEDSB&&window.GEDSB();if(!sb)throw new Error("Connexion au serveur indisponible : réessayez.");const {data,error}=await sb.rpc("numero_suivant",{p_prefixe:p});if(error)throw error;if(typeof data!=="string"||!data.startsWith(p+"-"))throw new Error("Numéro non attribué par le serveur : réessayez.");return data}
 const fmt=d=>d?esc(String(d).split("-").reverse().join("/")):"–";
 const TYPES=["Chrono","Carton","Chemise","Volume relié"],MODES=["Consultation sur place","Prêt interne","Remise au service"];
-const APP_VER="21 déc. 2026 – Ouverture plus rapide sur un appareil déjà accepté, feuille de style allégée 5.39";
+const APP_VER="22 déc. 2026 – Ouverture rapide aussi après le code de double vérification, appareil enregistré après le code 5.40";
 document.addEventListener("wheel",e=>{const n=e.target.closest&&e.target.closest(".secnav,.gtabs");if(!n||n.scrollWidth<=n.clientWidth+1||Math.abs(e.deltaX)>Math.abs(e.deltaY))return;n.scrollLeft+=e.deltaY;e.preventDefault()},{passive:false});
 let db=null,docs=[],prets=[],membres=[],destr=[],demandes=[],lots=[],versements=[],controles=[],user=null,P={id:null,name:"",email:"",owner:false,admin:false,write:true},tab="dash",f={q:"",dir:"",an:"",typ:"",s:"",st:""};
 try{const o=new URLSearchParams(location.search).get("ouvrir");if(["dash","team","adm","pret","inv","ged"].includes(o)){tab=o;if(o==="ged")try{sessionStorage.setItem("nita_gedvue","echanges")}catch(e){}history.replaceState(null,"",location.pathname+location.hash)}}catch(e){}

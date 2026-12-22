@@ -73,12 +73,13 @@ try{
 try{
 /* ---- Sécurité de l'appareil, compte personnel, connexion et confidentialité ---- */
 (function(){
-  /* Effacement des données locales à la déconnexion (sauf appareil personnel déclaré) */
+  /* Effacement des données locales à la déconnexion (sauf appareil personnel déclaré).
+     5.40 : le repère « appareil déjà accepté » (nita_dev_ok, simple empreinte) est gardé ; l'ancien repère 5.39 (identifiant du compte) est effacé */
   window.localWipe=async function(){
     let perso=false;try{perso=localStorage.getItem("arch_perso")==="1"}catch(e){}
     try{sessionStorage.clear()}catch(e){}
     if(perso)return;
-    try{["bonMail","arch_visiteur","bk","nita_dev_ok"].forEach(k=>localStorage.removeItem(k));Object.keys(localStorage).filter(k=>/^ged_vu_/.test(k)).forEach(k=>localStorage.removeItem(k))}catch(e){}
+    try{["bonMail","arch_visiteur","bk"].forEach(k=>localStorage.removeItem(k));if(/-/.test(localStorage.getItem("nita_dev_ok")||""))localStorage.removeItem("nita_dev_ok");Object.keys(localStorage).filter(k=>/^ged_vu_/.test(k)).forEach(k=>localStorage.removeItem(k))}catch(e){}
     try{await new Promise(r=>{const q=indexedDB.deleteDatabase("archives-bk");q.onsuccess=q.onerror=q.onblocked=()=>r();setTimeout(r,1500)})}catch(e){}
     /* le cache de l'application (code public, sans données) est conservé : la page suivante s'ouvre instantanément */
   };
