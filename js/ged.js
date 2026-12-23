@@ -214,7 +214,7 @@ async function ixSave(f,rows,maj){const sb=gsb();
    - un seul lecteur à la fois : un seul onglet par ordinateur, et un document lu par un autre ordinateur n'est pas repris. */
 const IXA={tmax:150000,minuteur:null,coupe:false,rt:null,cle:"nita_ix_page",bail:10*60000};
 const ixDort=ms=>new Promise(z=>setTimeout(z,ms));
-const ixOccupe=()=>{if(window.__envoi||gDlEnCours)return true;const d=document.getElementById("dlg");return !!(d&&d.open&&d.querySelector("#gpvw,#g_ld,.gwrap,iframe"))};
+const ixOccupe=()=>{if(window.__envoi||gDlEnCours)return true;const d=document.getElementById("dlg");return !!(d&&d.open&&d.querySelector("#gpvw,#g_ld,.gprt,iframe"))};
 function ocrStop(){const o=_ocr;_ocr=null;if(o)o.then(w=>w.terminate()).catch(()=>{})}
 function ixDelai(pr,annuler){let t;return Promise.race([pr,new Promise((_,ko)=>{t=setTimeout(()=>{try{annuler()}catch(e){}ko(Object.assign(new Error("page trop longue à lire (plus de 2 min 30)"),{delai:true}))},IXA.tmax)})]).finally(()=>clearTimeout(t))}
 const ixRepere=v=>{try{if(v)localStorage.setItem(IXA.cle,JSON.stringify(v));else localStorage.removeItem(IXA.cle)}catch(e){}};
@@ -570,14 +570,15 @@ function gedRepPdf(){
    2) masque le document dès que l'application n'est plus au premier plan (sélecteur d'applications, autre fenêtre, outil de capture) ;
    3) sur ordinateur, détecte les touches de capture (Impr. écran, Windows + Maj + S, Cmd + Maj + 3/4/5), masque le document,
       vide le presse-papiers et consigne la tentative dans le journal de la GED ; 4) bloque clic droit, glisser, copier et impression. */
+/* 5.42 : le cadre s’appelle « gprt » ; il portait le nom de la mise en page de la GED (« gwrap »), ce qui enfermait le document dans une colonne de 280 px sur ordinateur */
 let GPROT=null;
 function gProteger(f){
   const L=$("#dlg");if(!L||!L.open)return;GPROT=f||null;document.body.classList.add("gprot");
   const me=(window.SBME&&window.SBME())||{},nom=((me.prenom||"")+" "+(me.nom||"")).trim()||me.email||"",quand=new Date().toLocaleString("fr-FR",{dateStyle:"short",timeStyle:"short"});
   const txt=esc([nom,me.email||"",quand,"CONFIDENTIEL – NITA SA"].filter(Boolean).join(" · "));
   L.querySelectorAll("iframe,#gpvw,#cvw,img,pre").forEach(el=>{
-    if(el.closest(".gwrap")||el.closest(".gwm"))return;
-    const w=document.createElement("div");w.className="gwrap";el.parentNode.insertBefore(w,el);w.appendChild(el);
+    if(el.closest(".gprt")||el.closest(".gwm"))return;
+    const w=document.createElement("div");w.className="gprt";el.parentNode.insertBefore(w,el);w.appendChild(el);
     const m=document.createElement("div");m.className="gwm";m.setAttribute("aria-hidden","true");m.innerHTML=`<div class="gwmi">${Array(80).fill(`<span>${txt}</span>`).join("")}</div>`;w.appendChild(m);
     const v=document.createElement("div");v.className="gvoile";v.setAttribute("aria-hidden","true");v.textContent="Document masqué : revenez sur l’application pour continuer la lecture.";w.appendChild(v)});
   L.addEventListener("close",()=>{document.body.classList.remove("gprot","gcache");GPROT=null},{once:true});
@@ -596,7 +597,7 @@ document.addEventListener("keydown",e=>{if(!document.body.classList.contains("gp
   if(e.key==="PrintScreen"||(e.metaKey&&e.shiftKey)||(e.shiftKey&&e.key==="Meta")||(e.metaKey&&e.key==="Shift")){if(e.key==="PrintScreen"||/^[345sS]$/.test(e.key))gCapture();else gCacher(2500)}
   if((e.ctrlKey||e.metaKey)&&/^[psc]$/i.test(e.key)&&!e.shiftKey){e.preventDefault();toast("Impression, enregistrement et copie des documents de la GED désactivés.")}},true);
 document.addEventListener("keyup",e=>{if(e.key==="PrintScreen")gCapture()},true);
-["contextmenu","dragstart","selectstart","copy"].forEach(ev=>document.addEventListener(ev,e=>{if(document.body.classList.contains("gprot")&&e.target.closest&&e.target.closest("#dlg .gwrap"))e.preventDefault()},true));
+["contextmenu","dragstart","selectstart","copy"].forEach(ev=>document.addEventListener(ev,e=>{if(document.body.classList.contains("gprot")&&e.target.closest&&e.target.closest("#dlg .gprt"))e.preventDefault()},true));
 function gClose(){const L=$("#dlg");if(L.open)L.close();L.classList.remove("wide")}
 const gCatSel=v=>`<label for="g_cat">Catégorie de conservation</label><select id="g_cat"><option value="">Non classé</option>${CAL.map(c=>`<option value="${esc(c[0])}" ${c[0]===v?"selected":""}>${esc(c[0]+" – "+c[1])} (${c[2]?c[2]+" ans":"sans limite"})</option>`).join("")}</select>`;
 /* 5.11 : numérisation au téléphone directement dans la GED – plusieurs photos → un seul PDF, recadrage automatique

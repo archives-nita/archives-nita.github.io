@@ -812,7 +812,7 @@ function pls(v){const n=nbDe(v);return isNaN(n)?"(s)":Math.abs(n)>1?"s":""}
 function accNb(v,t){const n=nbDe(v);if(isNaN(n))return t;t=t.replace(/\(s\)/g,Math.abs(n)>1?"s":"").replace(/\(nt\)/g,Math.abs(n)>1?"nt":"");
   return Math.abs(n)>1?t:t.replace(" ne sont plus disponibles"," n’est plus disponible").replace(" seront mises à jour"," sera mise à jour").replace(" sont exclus : confidentiels"," est exclu : confidentiel").replace(/ sont /g," est ").replace(/ arrivent /g," arrive ").replace(/ restent /g," reste ")}
 function nbAcc(v,t){return v+accNb(v,t)}
-const APP_VER="22 déc. 2026 – Audit complet : sécurité des transmissions, recherche par pertinence, menus et formulaires plus clairs 5.41";
+const APP_VER="23 déc. 2026 – Documents en pleine largeur sur ordinateur, boutons de la GED lisibles sur téléphone 5.42";
 document.addEventListener("wheel",e=>{const n=e.target.closest&&e.target.closest(".secnav,.gtabs");if(!n||n.scrollWidth<=n.clientWidth+1||Math.abs(e.deltaX)>Math.abs(e.deltaY))return;n.scrollLeft+=e.deltaY;e.preventDefault()},{passive:false});
 let db=null,docs=[],prets=[],membres=[],destr=[],demandes=[],lots=[],versements=[],controles=[],user=null,P={id:null,name:"",email:"",owner:false,admin:false,write:true},tab="dash",f={q:"",dir:"",an:"",typ:"",s:"",st:""};
 try{const o=new URLSearchParams(location.search).get("ouvrir");if(["dash","team","adm","pret","inv","ged","recherche"].includes(o)){if(o==="recherche"){window.__rechOuv=1;tab="dash"}else tab=o;if(o==="ged")try{sessionStorage.setItem("nita_gedvue","echanges")}catch(e){}history.replaceState(null,"",location.pathname+location.hash)}}catch(e){}
