@@ -250,7 +250,7 @@ function cons(){
   <h2 style="margin-top:16px">Registre des destructions</h2>${done.map(destCard).join("")||'<div class="vide"><span class="vdi" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg></span><div><div>Aucune destruction enregistrée.</div></div></div>'}${ctlList()}`;
 }
 /* 4.96 : entrées d’une liste qui bloquent la destruction (gel posé après la création de la liste, ou document en sortie) */
-const destBloq=x=>(x.items||[]).map(i=>docs.find(d=>d.id===i.id)).filter(d=>d&&d.statut!=="detruit"&&(d.gel||d.statut==="en_pret"));
+const destBloq=x=>(x.items||[]).map(i=>orgx().I.get(i.id)).filter(d=>d&&d.statut!=="detruit"&&(d.gel||d.statut==="en_pret"));
 async function destRetirer(id){
   const x=destr.find(y=>y.id===id),bl=x?destBloq(x):[];if(!bl.length)return;
   if(!await ask("Retirer de la liste "+x.num+" les "+bl.length+accNb(bl.length," entrée(s) gelée(s) ou en sortie ? Elles pourront figurer dans une liste ultérieure."),"Retirer"))return;
@@ -1390,11 +1390,20 @@ async function copieView(fid){
   }catch(e){toast('Aperçu impossible : '+((e&&e.message)||e))}
 }
 let refDir=[],refSrv=[];
-const orgDirs=()=>[...new Set([...refDir.map(x=>x.nom),...docs.map(d=>d.direction)])].filter(Boolean).sort(ocmp);
-const orgSrvs=dir=>[...new Set([...refSrv.filter(x=>!dir||x.direction===dir).map(x=>x.nom),...docs.filter(x=>!dir||x.direction===dir).map(x=>x.service)])].filter(Boolean).sort(ocmp);
+/* 5.43 : directions, services, nombres d’entrées et fiches par identifiant relevés en un seul passage, gardés le temps d’un affichage
+   (Équipe et Conservation relisaient tout l’inventaire pour chaque compte ou chaque document : 10 s avec 36 000 entrées) */
+let ORGX=null;function orgx(){if(ORGX)return ORGX;const S=new Map(),N=new Map(),I=new Map(),p=(m,k)=>m.set(k,(m.get(k)||0)+1);
+  const voir=(d,s)=>{let x=S.get(d);if(!x)S.set(d,x=new Set());if(s)x.add(s)};refDir.forEach(x=>voir(x.nom));refSrv.forEach(x=>voir(x.direction,x.nom));
+  for(const x of docs){voir(x.direction,x.service);p(N,x.direction+"");p(N,x.direction+"\u0001"+x.service);I.set(x.id,x)}
+  const dirs=[...new Set([...refDir.map(x=>x.nom),...docs.map(d=>d.direction)])].filter(Boolean).sort(ocmp);
+  const srv=new Map(),tous=()=>[...new Set([...S.values()].flatMap(x=>[...x]))].filter(Boolean).sort(ocmp);
+  ORGX={dirs,I,n:(d,s)=>N.get(s===undefined?d+"":d+"\u0001"+s)||0,srvs:d=>{const k=d||"";let v=srv.get(k);if(!v)srv.set(k,v=d?[...(S.get(d)||[])].filter(Boolean).sort(ocmp):tous());return v}};
+  Promise.resolve().then(()=>{ORGX=null});return ORGX}
+const orgDirs=()=>orgx().dirs.slice();
+const orgSrvs=dir=>orgx().srvs(dir).slice();
 function srvList(dir){const o=$("#dl_srv");if(!o)return;const l=dir&&orgSrvs(dir).length?orgSrvs(dir):orgSrvs();o.innerHTML=l.map(x=>`<option value="${esc(x)}">`).join("")}
 function orgHTML(){
-  const cnt=(d,s)=>docs.filter(x=>x.direction===d&&(s===undefined||x.service===s)).length;
+  const cnt=(d,s)=>orgx().n(d,s);
   return `<div class="adm"><h2 style="margin-top:16px">Organisation</h2><p class="mu">Directions et services proposés dans les formulaires, classés par ordre alphabétique. Vous pouvez en ajouter, les renommer, les supprimer (quand ils sont vides) ou transférer un service, avec toutes ses entrées, vers une autre direction.</p><div class="row"><button class="pri" data-a="odir">+ Nouvelle direction</button></div><div id="omsg" class="mu"></div>`
   +orgDirs().map(d=>{const ss=orgSrvs(d),rd=refDir.find(x=>x.nom===d);return `<div class="card"><div class="top"><b>${esc(d)}</b><span class="mu">${nbAcc(cnt(d)," entrée(s)")}</span></div>${ss.map(s=>{const rs=refSrv.find(x=>x.direction===d&&x.nom===s);return `<div class="mu">• ${esc(s)} · ${nbAcc(cnt(d,s)," entrée(s)")} <button class="sm" data-a="oren" data-v="${esc(d)}" data-s="${esc(s)}">Renommer</button> <button class="sm" data-a="otr" data-v="${esc(d)}" data-s="${esc(s)}">Transférer</button>${rs&&!cnt(d,s)?` <button class="sm" data-a="osdel" data-v="${esc(rs.id)}">Supprimer</button>`:""}</div>`}).join("")||'<div class="mu">Aucun service.</div>'}<div class="acts"><button class="sm" data-a="osrv" data-v="${esc(d)}">+ Service</button><button class="sm" data-a="oren" data-v="${esc(d)}">Renommer</button>${rd&&!ss.length&&!cnt(d)?`<button class="sm" data-a="oddel" data-v="${esc(rd.id)}">Supprimer la direction</button>`:""}</div></div>`}).join("")+`</div>`;
 }
@@ -1473,7 +1482,7 @@ function repPrets(){
 function locHTML(){
   const m={};docs.filter(d=>d.statut!=="detruit").forEach(d=>{const k=d.empl||"";m[k]=m[k]||{e:0,u:0};m[k].e++;m[k].u+=+d.nb||0});
   const l=Object.entries(m).sort((a,b)=>cmp(a[0]||"￿",b[0]||"￿"));
-  return `<div class="adm"><h2 style="margin-top:16px">Emplacements</h2><p class="mu">Où sont rangées vos archives. « Renommer » corrige le nom d’un emplacement sans déplacer les documents ; « Déplacer » range ailleurs tout ou partie de ses entrées.</p>`+(l.map(([k,g])=>`<div class="card"><div class="top"><b>${esc(k||"Non renseigné")}</b><span class="mu">${g.e} entrée${pls(g.e)} · ${g.u} unité${pls(g.u)}</span></div>${k?`<div class="acts"><button class="sm" data-a="olocren" data-v="${esc(k)}">Renommer</button><button class="sm" data-a="oloc" data-v="${esc(k)}">Déplacer</button><button class="sm" data-a="oloclist" data-v="${esc(k)}">Liste à imprimer</button></div>`:""}</div>`).join("")||'<div class="vide"><span class="vdi" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg></span><div><div>Aucune entrée.</div></div></div>')+`</div>`;
+  return `<div class="adm"><h2 style="margin-top:16px">Emplacements</h2><p class="mu">Où sont rangées vos archives. « Renommer » corrige le nom d’un emplacement sans déplacer les documents ; « Déplacer » range ailleurs tout ou partie de ses entrées.</p>`+(pgRend("lieux",l,([k,g])=>`<div class="card"><div class="top"><b>${esc(k||"Non renseigné")}</b><span class="mu">${g.e} entrée${pls(g.e)} · ${g.u} unité${pls(g.u)}</span></div>${k?`<div class="acts"><button class="sm" data-a="olocren" data-v="${esc(k)}">Renommer</button><button class="sm" data-a="oloc" data-v="${esc(k)}">Déplacer</button><button class="sm" data-a="oloclist" data-v="${esc(k)}">Liste à imprimer</button></div>`:""}</div>`,20)||'<div class="vide"><span class="vdi" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg></span><div><div>Aucune entrée.</div></div></div>')+`</div>`;
 }
 /* 4.98 : renommer un emplacement = corriger son nom sur toutes ses entrées (pas un déplacement physique : l’historique des déplacements n’est pas modifié) */
 async function locRename(old){

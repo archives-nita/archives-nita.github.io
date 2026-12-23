@@ -222,12 +222,12 @@ async function sauver(silence){const e=LT.ed;if(!e||LT.occ)return null;LT.occ=tr
 async function numeroter(){const e=LT.ed;if(!e)return;if(!String(e.objet||"").trim())return toast("Indiquez l’objet.");
   if(!confirm("Numéroter ce document ?\n\nLe numéro est définitif et le document ne pourra plus être modifié (seulement annulé)."))return;
   const l=await sauver(true);if(!l)return;
-  try{const {data,error}=await gsb().rpc("lettre_numeroter",{p_id:l.id});if(error)throw error;const i=LT.liste.findIndex(x=>x.id===data.id);if(i>=0)LT.liste[i]=data;
+  try{const {data,error}=await gsb().rpc("lettre_numeroter",{p_id:l.id});if(error)throw error;if(!data)throw new Error("réponse incomplète du serveur, réessayez.");const i=LT.liste.findIndex(x=>x.id===data.id);if(i>=0)LT.liste[i]=data;
     LT.ed=null;ltRr();toast("Numéro attribué : "+data.numero);await pdfDe(data);
     const j=LT.liste.findIndex(x=>x.id===data.id);if(j>=0)LT.liste[j]=data;ltRr()}catch(x){toast((x&&x.message)||"Numérotation impossible.")}}
 async function statut(id,s){let motif=null;if(s==="annulee"){motif=prompt("Motif de l’annulation (obligatoire) :","");if(motif==null)return}
   else if(!confirm(s==="signee"?"Marquer ce document comme signé ?":"Marquer ce document comme envoyé ?"))return;
-  try{const {data,error}=await gsb().rpc("lettre_statut",{p_id:id,p_statut:s,p_motif:motif});if(error)throw error;const i=LT.liste.findIndex(x=>x.id===id);if(i>=0)LT.liste[i]=data;ltRr();toast("Statut mis à jour.")}
+  try{const {data,error}=await gsb().rpc("lettre_statut",{p_id:id,p_statut:s,p_motif:motif});if(error)throw error;const i=LT.liste.findIndex(x=>x.id===id);if(i>=0&&data)LT.liste[i]=data;ltRr();toast("Statut mis à jour.")}
   catch(x){toast((x&&x.message)||"Mise à jour impossible.")}}
 async function supprimer(id){if(!confirm("Supprimer ce brouillon ?"))return;
   try{const {error}=await gsb().from("lettres").delete().eq("id",id);if(error)throw error;LT.liste=LT.liste.filter(x=>x.id!==id);if(LT.ed&&LT.ed.id===id)LT.ed=null;ltRr()}catch(x){toast("Suppression impossible.")}}
@@ -259,7 +259,7 @@ async function origOk(id,b){const l=(LT.liste||[]).find(x=>x.id===id);if(!l||LT.
   try{let gid=null;if(f){msg("Dépôt de la copie signée dans la GED…");const row=await deposerScan(f,l);gid=row.id;msg("Copie de conservation PDF/A…");try{await gPdfAMake(row,true)}catch(e){}}
     const o=await gsb().rpc("lettre_original",{p_id:id,p_ged:gid,p_lieu:lieu});if(o.error)throw o.error;let r=o.data;
     if(signer){const s=await gsb().rpc("lettre_statut",{p_id:id,p_statut:"signee",p_motif:null});if(s.error)throw s.error;r=s.data}
-    const i=LT.liste.findIndex(x=>x.id===id);if(i>=0)LT.liste[i]=r;const d=$("#dlg");if(d.open)d.close();toast(f?"Original signé conservé dans la GED.":"Emplacement de l’original enregistré.");ltRr()}
+    const i=LT.liste.findIndex(x=>x.id===id);if(i>=0&&r)LT.liste[i]=r;const d=$("#dlg");if(d.open)d.close();toast(f?"Original signé conservé dans la GED.":"Emplacement de l’original enregistré.");ltRr()}
   catch(x){msg("");toast((x&&x.message)||"Enregistrement impossible.")}finally{LT.occ=false;if(b)b.disabled=false}}
 async function origVoir(gid){try{await gedPret();const {data,error}=await gsb().from("ged_fichiers").select(GCOLS).eq("id",gid).single();if(error||!data)throw error||0;await gedOpen(data)}catch(e){toast("Original signé introuvable dans la GED (droits ou suppression).")}}
 /* ---------- affichage (5.20 : interface modernisée) ---------- */

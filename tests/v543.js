@@ -1,0 +1,73 @@
+// 5.43 : rien de coupé sur aucun écran (tableaux en fiches, flèches sur les barres), double appui, enregistrements simultanés, calculs rapides avec beaucoup de données.
+const { launch } = require('./harness');
+const fs = require('fs'), path = require('path');
+let pass = 0, fail = 0; const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? '  ok  ' : 'ECHEC ') + m) };
+const H = { 'content-type': 'application/json', 'access-control-allow-origin': '*' }, RACINE = path.resolve(__dirname, '..');
+const zones = Array.from({ length: 28 }, (_, i) => ({ id: 'z' + String(i + 1).padStart(2, '0'), data: { num: String(i + 1).padStart(2, '0'), nom: i === 1 ? 'Harobanda Nordiré (Harobanda Douane)' : 'Zone ' + (i + 1), groupe: 'Niamey', tel: '+227 90 00 00 00', actif: true, note: '' } }));
+const auj = new Date().toISOString().slice(0, 10);
+const cartons = Array.from({ length: 80 }, (_, i) => ({ id: 'c' + i, data: { m: 1 + i % 12, cat: 'RC1', lot: 1 + (i / 12 | 0), empl: 'Étagère 11', type: i % 2 ? 'Envoi' : 'Retrait', zone: 'z01', annee: 2022, saisie: i < 8 ? auj : '' } }));
+const auth = Array.from({ length: 23 }, (_, i) => ({ code: 'ABCD-EFGH-JKLM-' + String(1000 + i), type: 'Rapport', titre: 'RAPPORT MENSUEL DU TRAITEMENT DES REÇUS', ref: 'RTR-2026-12-28', emis_le: '23/12/2026 12:40', emis_par: 'Prénom Nom Composé', complet: true, revoque: i === 3, nb_verif: 0 }));
+const ouvrir = async o => { const h = await launch(Object.assign({ root: RACINE, mfa: 'aal2', role: 'admin', nDocs: 60, data: { rc_zones: zones, rc_cartons: cartons, rc_sacs: [] }, rpc: { authentifications_liste: () => auth } }, o));
+  await h.page.route(/\/functions\/v1\/reseau/, r => r.fulfill({ status: 200, headers: H, body: '{"vpn":false}' }));
+  await h.page.goto(h.origin + '/'); await h.page.waitForFunction(() => window.SBME && window.SBME(), null, { timeout: 30000 }).catch(() => { }); await h.page.waitForTimeout(1500); return h };
+const onglet = async (p, v) => { await p.evaluate(v => document.querySelector('nav button[data-v="' + v + '"]').click(), v); await p.waitForTimeout(700) };
+const vis = `(()=>{const W=innerWidth;return n=>{const r=n.getBoundingClientRect();return r.width>1&&r.left>=-1&&r.right<=W+1}})()`;
+
+(async () => {
+  // 0. Feuille de style : le survol est réservé aux appareils à souris (sinon un bouton touché reste allumé)
+  { const css = fs.readFileSync(path.join(RACINE, 'css/app.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, ''), pile = [], hors = [];
+    for (const m of css.matchAll(/([^{}]*)([{}])/g)) { const t = m[1].trim(); if (m[2] === '{') { if (/:hover/.test(t) && !t.startsWith('@') && !pile.some(x => /hover:\s*hover/.test(x))) hors.push(t.slice(0, 60)); pile.push(t) } else pile.pop() }
+    ok(!hors.length, 'effets de survol réservés à la souris ' + hors.slice(0, 3).join(' | ')) }
+  // 1. Téléphone : documents authentifiés (capture du 23/12/2026)
+  { const h = await ouvrir({ mobile: true, viewport: { width: 430, height: 873 } }), p = h.page; await onglet(p, 'adm'); await p.waitForFunction(() => document.querySelector('[data-a="aurev"]'), null, { timeout: 10000 }).catch(() => { }); await p.waitForTimeout(400);
+    const a = await p.evaluate(v => { const V = eval(v), B = [...document.querySelectorAll('[data-a="aurev"]')], T = document.querySelector('.tb'); return { n: B.length, tous: B.every(V), txt: [...T.querySelectorAll('td')].every(V), fiche: T.classList.contains('tk'), lib: T.querySelector('td:nth-child(3)').dataset.l } }, vis);
+    ok(a.n === 9 && a.tous, 'téléphone : bouton « Annuler » visible et atteignable sur chaque document (' + a.n + ' de la 1re page)'); ok(a.txt && a.fiche && a.lib === 'Émis', 'téléphone : chaque ligne du tableau devient une fiche avec ses intitulés');
+    ok(await p.evaluate(() => { const s = document.querySelector('.pg[data-pgz="au"] select'); return s.value === '10' && s.selectedOptions[0].textContent === '10 par page' }), 'le nombre de lignes par page affiché est le vrai');
+    await p.setViewportSize({ width: 1400, height: 900 }); await p.waitForTimeout(500); ok(await p.evaluate(() => !document.querySelector('.tb').classList.contains('tk')), 'écran large : le même tableau redevient un tableau');
+    await p.setViewportSize({ width: 430, height: 873 });
+    // 2. Barre des rubriques de Reçus (2e capture)
+    await onglet(p, 'recus'); await p.waitForFunction(() => document.querySelector('.rcnav'), null, { timeout: 10000 }).catch(() => { }); await p.waitForTimeout(500);
+    const fl = () => p.evaluate(() => { const n = document.querySelector('.rcnav'), v = q => { const b = n.querySelector(q); return !!b && getComputedStyle(b).display !== 'none' }, on = n.querySelector('.on').getBoundingClientRect(), r = n.getBoundingClientRect(); return { g: v('.flh.g'), d: v('.flh.d'), on: on.left >= r.left - 1 && on.right <= r.right + 1, x: n.scrollLeft } });
+    let f = await fl(); ok(f.d && !f.g, 'Reçus : flèche à droite quand il y a d’autres rubriques, pas de flèche inutile à gauche');
+    await p.click('.rcnav .flh.d'); await p.waitForTimeout(700); f = await fl(); ok(f.x > 60 && f.g, 'Reçus : toucher la flèche fait avancer la barre, la flèche de gauche apparaît');
+    await p.evaluate(() => document.querySelector('.rcnav button[data-v="rap"]').click()); await p.waitForTimeout(500); f = await fl(); ok(f.on && f.g && !f.d, 'Reçus : la rubrique ouverte (« Rapports ») est toujours visible');
+    // 3. Double appui sur « PDF avec code d’authenticité » : un seul code
+    h.MF.log.length = 0; const codes = []; await p.route(/rpc\/authentifier_reserver/, async r => { codes.push(1); await new Promise(z => setTimeout(z, 300)); return r.fulfill({ status: 200, headers: H, body: '"AAAA-BBBB-CCCC-' + codes.length + '"' }) });
+    await p.evaluate(() => { window.libQ = async () => { }; window.qrcode = () => ({ addData() { }, make() { }, getModuleCount: () => 5, isDark: () => true }) });
+    await p.evaluate(() => { const b = document.querySelector('[data-rc="rpdf"]'); b.click(); setTimeout(() => { const c = document.querySelector('[data-rc="rpdf"]'); if (c) c.click() }, 120) }); await p.waitForTimeout(1500);
+    ok(codes.length === 1, 'double appui sur « PDF » : un seul rapport authentifié (' + codes.length + ')'); await p.evaluate(() => document.querySelectorAll('dialog[open]').forEach(d => d.close()));
+    // Vrais appuis du doigt : la garde ne joue que sur les boutons qui enregistrent ou produisent un document
+    { await onglet(p, 'recus'); await p.evaluate(() => document.querySelector('.rcnav button[data-v="rap"]').click()); await p.waitForTimeout(400); await p.evaluate(() => { window.__n = 0 });
+      const b = p.locator('[data-rc="rpdf"]').first(); await b.evaluate(x => x.scrollIntoView({ block: 'center' })); await p.waitForTimeout(500); const r = await b.boundingBox(); await p.evaluate(() => { const x = document.querySelector('[data-rc="rpdf"]'); x.replaceWith(x.cloneNode(true)); window.stop0 = e => { if (e.target.closest('[data-rc="rpdf"]')) { window.__n++; e.stopImmediatePropagation() } }; window.__n = 0; document.querySelector('[data-rc="rpdf"]').addEventListener('click', window.stop0, true) });
+      await p.touchscreen.tap(r.x + r.width / 2, r.y + r.height / 2); await p.waitForTimeout(80); await p.touchscreen.tap(r.x + r.width / 2, r.y + r.height / 2); await p.waitForTimeout(500); const n1 = await p.evaluate(() => window.__n); await p.touchscreen.tap(r.x + r.width / 2, r.y + r.height / 2); await p.waitForTimeout(200); const n2 = await p.evaluate(() => window.__n);
+      ok(n1 === 1 && n2 === 2, 'deux appuis du doigt trop rapprochés comptent une fois, un appui voulu ensuite compte (' + n1 + ', ' + n2 + ')') }
+    { await onglet(p, 'adm'); await p.waitForFunction(() => document.querySelector('[data-pgv="next"]'), null, { timeout: 10000 }).catch(() => { }); const b = p.locator('.tb.tk ~ * [data-pgv="next"], [data-pgv="next"]').first(); await b.scrollIntoViewIfNeeded(); await p.waitForTimeout(400); const lit = () => p.evaluate(() => [...document.querySelectorAll('[data-pgv="next"]')].map(x => x.parentElement.textContent.replace(/\s+/g, ' ').trim()).join(' / ')), a0 = await lit(), k = await b.getAttribute('data-pgk'), q = () => p.locator('[data-pgk="' + k + '"][data-pgv="next"]').first(); const r0 = await q().boundingBox(); await p.touchscreen.tap(r0.x + 20, r0.y + 12); await p.waitForTimeout(120); const a1 = await lit(); await q().scrollIntoViewIfNeeded(); const r1 = await q().boundingBox(); await p.touchscreen.tap(r1.x + 20, r1.y + 12); await p.waitForTimeout(300); const a2 = await lit();
+      ok(a0 !== a1 && a1 !== a2, 'pages : deux appuis rapides sur « Suivante › » avancent de deux pages (' + [a0, a1, a2].map(x => x.replace(/ ?(‹ Précédente|Suivante ›) ?/g, '')).join(' → ') + ')') }
+    ok(!h.errors.filter(e => /pageerror/.test(e)).length, 'téléphone : aucune erreur JavaScript ' + h.errors.filter(e => /pageerror/.test(e)).slice(0, 2)); await h.close() }
+  // 4. Aucun écran plus large que l'appareil, aucun texte ni bouton hors de l'écran
+  for (const [W, HH] of [[320, 640], [360, 740], [390, 800], [768, 1024], [1024, 768]]) { const h = await ouvrir({ mobile: true, viewport: { width: W, height: HH } }), p = h.page, ko = [];
+    for (const v of ['dash', 'inv', 'vers', 'ged', 'pret', 'cons', 'recus', 'lettres', 'isad', 'rap', 'team', 'adm']) { await onglet(p, v); const x = await p.evaluate(W => { const o = []; if (innerWidth > W + 1) o.push('page de ' + innerWidth + ' px'); document.querySelectorAll('#app button,#app td,#app b,#app select').forEach(e => { const r = e.getBoundingClientRect(); if (r.width < 2 || r.right <= W + 1) return; let q = e.parentElement; while (q && q.id !== 'app') { if (/auto|scroll/.test(getComputedStyle(q).overflowX)) return; q = q.parentElement } o.push(e.textContent.trim().slice(0, 20)) }); return o.slice(0, 2) }, W); if (x.length) ko.push(v + ' : ' + x.join(', ')) }
+    ok(!ko.length, W + ' px : rien ne dépasse sur les 12 écrans ' + ko.join(' | ')); await h.close() }
+  // 5. Deux postes en même temps : cote et numéro de carton pris entre-temps
+  { const h = await ouvrir({ mobile: false, viewport: { width: 1366, height: 768 } }), p = h.page; let refus = 1; const env = [];
+    await p.route(/\/rest\/v1\/documents(\?|$)/, r => { const q = r.request(), u = q.url(); if (q.method() === 'POST') { env.push(JSON.parse(q.postData()).data || {}); if (refus-- > 0) return r.fulfill({ status: 409, headers: H, body: JSON.stringify({ code: '23505', message: 'duplicate key value violates unique constraint "documents_cote_unique"' }) }); return r.fulfill({ status: 201, headers: H, body: '[]' }) }
+      if (/like/.test(u)) return r.fulfill({ status: 200, headers: H, body: JSON.stringify([{ c: env[0].cote }]) }); if (/lot%3Adata|lot:data/.test(u)) return r.fulfill({ status: 200, headers: H, body: '[{"lot":7}]' }); return r.fallback() });
+    const fin = await p.evaluate(async () => { const c = []; const w = db.collection('docs').doc(); try { await w.set({ intitule: 'x', cote: 'ZZ-2026-001' }); return 'accepté' } catch (e) { return e.code + ' ' + e.message } });
+    ok(/^23505 cette cote est déjà utilisée/.test(fin), 'cote déjà prise : message clair en français (' + fin + ')');
+    refus = 1; env.length = 0; await onglet(p, 'inv'); await p.evaluate(() => openDoc()); await p.waitForTimeout(400);
+    await p.evaluate(() => { const s = (q, v) => { const e = document.querySelector(q); if (e) { e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })) } }; s('#f_intitule', 'Pièces de caisse essai simultané'); s('#f_direction', docs[0].direction); s('#f_service', docs[0].service); s('#f_annee', '2025') });
+    await p.evaluate(() => { saveDoc() }); await p.waitForTimeout(1200);
+    const n = x => +String(x || '').split('-').pop(), E = env.filter(x => x.cote); ok(E.length === 2 && n(E[1].cote) === n(E[0].cote) + 1, 'nouvelle entrée : cote prise par un autre poste, la suivante est utilisée sans rien ressaisir (' + E.map(x => x.cote).join(' puis ') + ')');
+    let r2 = 1; const lots = []; await p.route(/rpc\/lot_ecrire/, r => { const o = JSON.parse(r.request().postData()).p_ops || []; lots.push(o.map(x => (x.o || x.data || x.d || {}).lot)); return r2-- > 0 ? r.fulfill({ status: 409, headers: H, body: '{"code":"23505","message":"duplicate key value violates unique constraint \\"documents_carton_unique\\""}' }) : r.fulfill({ status: 200, headers: H, body: '1' }) });
+    await onglet(p, 'recus'); await p.waitForTimeout(500); await p.evaluate(() => document.querySelector('.rcnav button[data-v="reg"]').click()); await p.waitForTimeout(200); await p.evaluate(() => document.querySelector('[data-rc="cnew"]').click()); await p.waitForTimeout(200); await p.evaluate(() => document.querySelector('[data-rc="csave"]').click()); await p.waitForTimeout(900);
+    ok(lots.length === 2 && lots[1][0] === 8, 'carton : numéro pris par un autre poste, le numéro suivant du serveur est utilisé ' + JSON.stringify(lots)); await h.close() }
+  // 6. Dix fois plus de données : Équipe et Conservation restent rapides
+  { const membres = Array.from({ length: 160 }, (_, i) => ({ user_id: 'u' + i, role: 'responsable', nom: 'NOM' + i, prenom: 'Agent', actif: true, perim_dir: 'Direction Finance et Comptabilité', perim_srv: null }));
+    const h = await launch({ root: RACINE, mfa: 'aal2', role: 'admin', nDocs: 18000, mobile: false }), p = h.page;
+    await p.route(/\/rest\/v1\/members/, r => { const q = r.request(); if (q.method() !== 'GET' || (q.headers()['accept'] || '').includes('vnd.pgrst.object') || /user_id=eq/.test(q.url())) return r.fallback(); return r.fulfill({ status: 200, headers: H, body: JSON.stringify(membres) }) });
+    await p.goto(h.origin + '/'); await p.waitForFunction(() => typeof docs !== 'undefined' && docs.length >= 18000, null, { timeout: 60000 }).catch(() => { }); await p.waitForTimeout(1500);
+    const t = v => p.evaluate(async v => { const a = performance.now(); document.querySelector('nav button[data-v="' + v + '"]').click(); await new Promise(r => requestAnimationFrame(() => setTimeout(r, 0))); return Math.round(performance.now() - a) }, v);
+    const e = await t('team'); await p.waitForTimeout(500); const n = await p.evaluate(() => document.querySelectorAll('select[data-role]').length); const c = await t('cons');
+    ok(e < 900 && c < 900, '18 000 documents et 160 comptes : Équipe ' + e + ' ms, Conservation ' + c + ' ms'); ok(n === 20, 'Équipe affichée par pages de 20 comptes (' + n + ')'); await h.close() }
+  console.log(`\n${pass} réussis, ${fail} en échec`); process.exit(fail ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(1) });

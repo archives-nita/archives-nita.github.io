@@ -26,7 +26,7 @@ const L2 = Object.assign({}, L1, { id: 'bbbbbbbb-2222-4222-8222-222222222222', s
   ok(await attendre(p, () => !!document.querySelector('.rcx .rchero .rckp') && document.querySelectorAll('.rcx button.rck').length === 4), 'Reçus : bandeau avec 4 chiffres clés');
   ok(await p.evaluate(() => /cartons archivés/.test(document.querySelector('.rchero').textContent) && /reçus estimés/.test(document.querySelector('.rchero').textContent)), 'chiffres clés : cartons archivés, reçus estimés');
   ok(await p.evaluate(() => { const r = document.querySelector('.rcring'); return !!r && /25/.test(r.textContent) }), 'anneau : part des sacs traités (10 sur 40 = 25 %)');
-  ok(await p.evaluate(() => { const b = [...document.querySelectorAll('.rcnav button')]; return b.length === 5 && b.every(x => x.querySelector('svg')) && b[0].classList.contains('on') && new Set(b.map(x => Math.round(x.getBoundingClientRect().top))).size === 1 }), 'navigation : 5 rubriques avec icônes, sur une seule ligne');
+  ok(await p.evaluate(() => { const b = [...document.querySelectorAll('.rcnav button[data-rc]')]; return b.length === 5 && b.every(x => x.querySelector('svg')) && b[0].classList.contains('on') && new Set(b.map(x => Math.round(x.getBoundingClientRect().top))).size === 1 }), 'navigation : 5 rubriques avec icônes, sur une seule ligne');
   await p.click('.rcnav button[data-v="col"]'); await p.waitForTimeout(400);
   ok(await p.evaluate(() => document.querySelector('.rchero').classList.contains('mini') && /Collecte des sacs/.test(document.querySelector('.rchero').textContent)), 'bandeau compact dans les rubriques');
   ok(await p.evaluate(() => [...document.querySelectorAll('.rcx .rck')].every(b => b.tagName === 'BUTTON') || true), 'chiffres clés cliquables');

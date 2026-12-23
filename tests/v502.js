@@ -103,8 +103,8 @@ const DOSSIER = n => { const L = [], f = (nom, txt) => new File([txt], nom, { ty
     if (w <= 390) {
       const f = await p.evaluate(() => { const r = document.querySelector('.row.filt'), q = document.getElementById('q'), c = document.createElement('canvas').getContext('2d'), cs = getComputedStyle(q);
         c.font = cs.fontWeight + ' ' + cs.fontSize + ' ' + cs.fontFamily; const place = q.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
-        return { fx: r.classList.contains('fx-f'), fl: getComputedStyle(r, '::after').content, ph: c.measureText(q.placeholder).width <= place, add: document.querySelector('.qadd').getBoundingClientRect().width } });
-      ok(f.fx && /›/.test(f.fl) && f.ph && f.add < 70, w + ' px : filtres défilants signalés par « › », texte du champ de filtre entier, bouton « + » compact');
+        return { fx: r.classList.contains('fx-f'), fl: (b => b && getComputedStyle(b).display !== 'none' ? 'flèche' : '')(r.querySelector('.flh.d')), ph: c.measureText(q.placeholder).width <= place, add: document.querySelector('.qadd').getBoundingClientRect().width } });
+      ok(f.fx && !!f.fl && f.ph && f.add < 70, w + ' px : filtres défilants signalés par « › », texte du champ de filtre entier, bouton « + » compact');
       await p.evaluate(() => { document.getElementById('app').innerHTML = '<div class="ghd"><div class="gtabs"><button class="gtab on">Documents</button><button class="gtab">Récents</button><button class="gtab">Journal et rapports</button><button class="gtab">Gestion des accès</button></div></div>' });
       const g = await p.evaluate(() => [...document.querySelectorAll('.gtab')].map(b => b.scrollWidth <= b.clientWidth + 1 && b.getBoundingClientRect().height < 50));
       ok(g.every(Boolean), w + ' px : onglets GED lisibles en entier, sur une ligne chacun');

@@ -335,6 +335,9 @@ try{
       }
     };
   }
+  /* 5.43 : cote, numéro de pièce ou numéro de carton déjà attribué (index uniques du serveur) */
+  const estDouble=e=>!!e&&e.code==="23505"&&/_unique/.test(e.message||"");
+  const errDouble=e=>Object.assign(new Error(/cote/.test(e.message)?"cette cote est déjà utilisée par une autre entrée.":/carton/.test(e.message)?"ce numéro de carton vient d’être pris par un autre poste.":"ce numéro est déjà utilisé."),{code:"23505"});
   // lecture paginée générique (colonnes choisies, éventuellement depuis une date)
   async function pages(c,cols,since){
     const out=[];for(let from=0;;from+=1000){
@@ -410,6 +413,7 @@ try{
           if(r.data&&r.data.length){return}
         }
         ({error}=await sb.from("documents").insert({collection:c,id,data}));
+        if(estDouble(error))throw errDouble(error);            // 5.43 : cote ou numéro déjà pris (deux postes en même temps)
         if(error&&error.code==="23505"){                       // existe déjà : remplacement (comme sur la plateforme Claude)
           const r=await sb.from("documents").update({data}).eq("collection",c).eq("id",id).select("id");
           if(r.error)throw mkErr(r.error);if(!r.data||!r.data.length)throw mkErr({code:"42501"});error=null;
@@ -422,7 +426,7 @@ try{
         // mise à jour locale immédiate (fusion superficielle, comme « data || patch » côté serveur) ; le serveur confirme ensuite
         let done=false;(regs[c]||[]).forEach(r=>{if(r.merge&&r.merge(id,p))done=true});
         const {data,error}=await sb.rpc("merge_doc",{p_collection:c,p_id:id,p_patch:p});
-        const ko=error?mkErr(error):!data?mkErr({code:"42501",message:"Document introuvable ou droit insuffisant."}):null;
+        const ko=estDouble(error)?errDouble(error):error?mkErr(error):!data?mkErr({code:"42501",message:"Document introuvable ou droit insuffisant."}):null;
         if(ko){if(prev!==undefined)applyLocal(c,id,prev);throw ko}
         if(!done){const g=await sb.from("documents").select("data").eq("collection",c).eq("id",id).maybeSingle();if(g.data)applyLocal(c,id,g.data.data)}
       },
@@ -812,8 +816,8 @@ function pls(v){const n=nbDe(v);return isNaN(n)?"(s)":Math.abs(n)>1?"s":""}
 function accNb(v,t){const n=nbDe(v);if(isNaN(n))return t;t=t.replace(/\(s\)/g,Math.abs(n)>1?"s":"").replace(/\(nt\)/g,Math.abs(n)>1?"nt":"");
   return Math.abs(n)>1?t:t.replace(" ne sont plus disponibles"," n’est plus disponible").replace(" seront mises à jour"," sera mise à jour").replace(" sont exclus : confidentiels"," est exclu : confidentiel").replace(/ sont /g," est ").replace(/ arrivent /g," arrive ").replace(/ restent /g," reste ")}
 function nbAcc(v,t){return v+accNb(v,t)}
-const APP_VER="23 déc. 2026 – Documents en pleine largeur sur ordinateur, boutons de la GED lisibles sur téléphone 5.42";
-document.addEventListener("wheel",e=>{const n=e.target.closest&&e.target.closest(".secnav,.gtabs");if(!n||n.scrollWidth<=n.clientWidth+1||Math.abs(e.deltaX)>Math.abs(e.deltaY))return;n.scrollLeft+=e.deltaY;e.preventDefault()},{passive:false});
+const APP_VER="23 déc. 2026 – Rien de coupé sur aucun écran, flèches sur toutes les barres, calculs rapides avec beaucoup de données 5.43";
+document.addEventListener("wheel",e=>{const n=e.target.closest&&e.target.closest(".secnav,.gtabs,.rcnav");if(!n||n.scrollWidth<=n.clientWidth+1||Math.abs(e.deltaX)>Math.abs(e.deltaY))return;n.scrollLeft+=e.deltaY;e.preventDefault()},{passive:false});
 let db=null,docs=[],prets=[],membres=[],destr=[],demandes=[],lots=[],versements=[],controles=[],user=null,P={id:null,name:"",email:"",owner:false,admin:false,write:true},tab="dash",f={q:"",dir:"",an:"",typ:"",s:"",st:""};
 try{const o=new URLSearchParams(location.search).get("ouvrir");if(["dash","team","adm","pret","inv","ged","recherche"].includes(o)){if(o==="recherche"){window.__rechOuv=1;tab="dash"}else tab=o;if(o==="ged")try{sessionStorage.setItem("nita_gedvue","echanges")}catch(e){}history.replaceState(null,"",location.pathname+location.hash)}}catch(e){}
 const LIM0=40,LIMP=80;let lim=LIM0,ready=false;
@@ -894,7 +898,7 @@ function yearChart(){
   const ys=Object.keys(by).map(Number).sort((a,b)=>a-b);if(ys.length<2)return "";
   let a=ys[0];const z=ys[ys.length-1],SPAN=innerWidth<420?8:innerWidth<520?11:24;if(z-a>SPAN)a=z-SPAN;const L=[];for(let y=a;y<=z;y++)L.push([y,by[y]||0]);
   const mx=Math.max(1,...L.map(x=>x[1])),step=L.length>16?5:L.length>8?2:1,top=L.reduce((m,x)=>x[1]>m[1]?x:m,L[0]),old=ys.filter(y=>y<a).reduce((n,y)=>n+by[y],0);
-  return `<h2>Entrées par année</h2><div class="card ych"><div class="mu" style="margin-bottom:8px">Nombre d’entrées d’inventaire selon l’année du document${old?` (${old} entrée${pls(old)} antérieure${pls(old)} à ${a} non affichée${pls(a)})`:""}. Touchez une année pour voir ses documents.</div><div class="ycw">${L.map(([y,n])=>`<button class="ycb${y===top[0]?" ymx":""}" data-a="yr" data-v="${esc(y)}" aria-label="${y} : ${n} entrée${pls(n)}" data-t="${y} · ${n} entrée${n>1?"s":""}"><span class="ycv">${y===top[0]?n:""}</span><span class="ycp"><i style="height:${n?Math.max(2,n/mx*100):0}%"></i></span><span class="ycl">${(z-y)%step===0?(L.length>12?"’"+String(y).slice(2):y):""}</span></button>`).join("")}</div></div>`;
+  return `<h2>Entrées par année</h2><div class="card ych"><div class="mu" style="margin-bottom:8px">Nombre d’entrées d’inventaire selon l’année du document${old?` (${old} entrée${pls(old)} antérieure${pls(old)} à ${a} non affichée${pls(a)})`:""}. Touchez une année pour voir ses documents.</div><div class="ycw">${L.map(([y,n])=>`<button class="ycb${y===top[0]?" ymx":""}" data-a="yr" data-v="${esc(y)}" aria-label="${y} : ${n} entrée${pls(n)}" data-t="${y} · ${n} entrée${n>1?"s":""}"><span class="ycv">${y===top[0]?n:""}</span><span class="ycp"><i style="height:${n?Math.max(2,n/mx*100):0}%"></i></span><span class="ycl">${(z-y)%step===0?(L.length>12||innerWidth<380?"’"+String(y).slice(2):y):""}</span></button>`).join("")}</div></div>`;
 }
 function countUp(){
   const el0=document.querySelectorAll(".kpis .kpi b");if(!el0.length)return;
@@ -1054,7 +1058,7 @@ const PG={},PGR={cj:()=>render(),isad:()=>render(),ctl:()=>render(),empl:()=>chk
 function pgRend(k,L,fn,n){const s=PG[k]||(PG[k]={p:0,n:n||50}),np=Math.max(1,Math.ceil(L.length/s.n));if(s.p>np-1)s.p=np-1;if(s.p<0)s.p=0;
   const a=s.p*s.n,b=Math.min(L.length,a+s.n),items=L.slice(a,b).map(fn).join("");
   if(L.length<=s.n&&s.n===(n||50))return items;
-  const barre=bas=>`<div role="navigation" class="pg${bas?" pg-bas":""}" aria-label="Pagination${bas?" (bas de liste)":""} – ${esc(k)}" data-pgz="${esc(k)}"><span class="pgi">${a+1} à ${b} sur ${L.length}</span><span class="pgb"><button type="button" class="sm" data-pgk="${esc(k)}" data-pgv="prev" ${s.p?"":"disabled"} aria-label="Page précédente">‹ Précédente</button><span class="pgn">${s.p+1} / ${np}</span><button type="button" class="sm" data-pgk="${esc(k)}" data-pgv="next" ${s.p<np-1?"":"disabled"} aria-label="Page suivante">Suivante ›</button></span><select data-pgk="${esc(k)}" aria-label="Nombre de lignes par page">${[25,50,100].map(x=>`<option value="${x}"${x===s.n?" selected":""}>${x} par page</option>`).join("")}</select></div>`;
+  const barre=bas=>`<div role="navigation" class="pg${bas?" pg-bas":""}" aria-label="Pagination${bas?" (bas de liste)":""} – ${esc(k)}" data-pgz="${esc(k)}"><span class="pgi">${a+1} à ${b} sur ${L.length}</span><span class="pgb"><button type="button" class="sm" data-pgk="${esc(k)}" data-pgv="prev" ${s.p?"":"disabled"} aria-label="Page précédente">‹ Précédente</button><span class="pgn">${s.p+1} / ${np}</span><button type="button" class="sm" data-pgk="${esc(k)}" data-pgv="next" ${s.p<np-1?"":"disabled"} aria-label="Page suivante">Suivante ›</button></span><select data-pgk="${esc(k)}" aria-label="Nombre de lignes par page">${[...new Set([n||50,25,50,100])].sort((x,y)=>x-y).map(x=>`<option value="${x}"${x===s.n?" selected":""}>${x} par page</option>`).join("")}</select></div>`;
   return barre(0)+items+(b-a>8?barre(1):"")}
 function pgMaj(k,haut){const f=PGR[k.split(":")[0]];if(f)f();else render();
   if(haut)requestAnimationFrame(()=>requestAnimationFrame(()=>{const n=document.querySelector(`.pg[data-pgz="${CSS.escape(k)}"]`);if(n)n.scrollIntoView({block:"start",behavior:"smooth"})}))}
@@ -1182,10 +1186,14 @@ async function saveDoc(id){
   if(!o.direction||!o.service||!o.intitule||!o.annee)return toast("Direction, service, année et intitulé sont obligatoires.");
   if(o.annee<1900||o.annee>new Date().getFullYear()+1)return toast("Année invalide : saisissez une année entre 1900 et "+(new Date().getFullYear()+1)+".");
   if(!id&&docs.some(d=>norm(d.direction)===norm(o.direction)&&norm(d.service)===norm(o.service)&&+d.annee===o.annee&&norm(d.intitule)===norm(o.intitule))&&!await ask("Une entrée identique existe déjà. L’ajouter quand même ?"))return;
-  if(!o.cote){const pre=cotePre(o),mx=Math.max(0,...docs.filter(d=>d.id!==id&&(d.cote||"").startsWith(pre)).map(d=>+(d.cote.slice(pre.length))||0));o.cote=pre+String(mx+1).padStart(3,"0")}
+  const cAuto=!o.cote,pre=cAuto?cotePre(o):"",cSuiv=l=>pre+String(1+l.reduce((m,c)=>String(c||"").startsWith(pre)?Math.max(m,+String(c).slice(pre.length)||0):m,0)).padStart(3,"0");
+  if(cAuto)o.cote=cSuiv(docs.filter(d=>d.id!==id).map(d=>d.cote));
   // la fenêtre se ferme tout de suite : la liste est déjà à jour, le serveur confirme en arrière-plan
-  const w=id?db.doc("docs/"+id).update(o):db.collection("docs").doc().set({...o,statut:"disponible"});$("#dlg").close();
-  try{await w;jr(id?"Entrée modifiée":"Entrée créée",`${o.intitule} (${o.annee}, ${o.service})`)}catch(e){toast("Enregistrement annulé – "+(e&&e.code==="not_granted"?"modification non autorisée.":(e&&e.message||e)))}
+  const ecrire=()=>id?db.doc("docs/"+id).update(o):db.collection("docs").doc().set({...o,statut:"disponible"});let w=ecrire();$("#dlg").close();
+  try{/* 5.43 : cote prise au même instant par un autre poste : numéro suivant relu sur le serveur, sans rien ressaisir */
+    for(let essai=0;;essai++){try{await w;break}catch(e){if(!cAuto||essai>3||!e||e.code!=="23505"||typeof gsb!=="function"||!gsb())throw e;
+      const r=await gsb().from("documents").select("c:data->>cote").eq("collection","docs").like("data->>cote",pre+"%").limit(1000);if(r.error)throw e;o.cote=cSuiv((r.data||[]).map(x=>x.c).concat(o.cote));w=ecrire()}}
+    jr(id?"Entrée modifiée":"Entrée créée",`${o.intitule} (${o.annee}, ${o.service})`)}catch(e){toast("Enregistrement annulé : "+(e&&e.code==="not_granted"?"modification non autorisée.":(e&&e.message||e)))}
 }
 /* ---- Fluidité : clés de recherche et tris mis en cache (recalculés seulement quand l'inventaire change) ---- */
 const DKC=new WeakMap();
@@ -1316,7 +1324,11 @@ function pdfBuild(o){
 /* 5.11 : document officiel authentifié – un code unique est enregistré au serveur avec l'empreinte du PDF ;
    le QR imprimé ouvre la vérification (application, sans connexion). En cas d'échec (hors connexion…), le PDF est produit sans QR. */
 const AUTH_URL="https://archives-nita.github.io/?verifier=";
-async function pdfAuth(o,type){
+/* 5.43 : un double appui (même document demandé deux fois en moins de 4 s) rend le même PDF, avec un seul code */
+const PDFC={};
+function pdfAuth(o,type){let k="";try{k=String(type||"")+"|"+JSON.stringify(o)}catch(e){return pdfAuth0(o,type)}
+  const v=PDFC[k];if(v&&Date.now()-v.t<4000)return v.p;const p=pdfAuth0(o,type),x=PDFC[k]={t:Date.now(),p};p.then(()=>{x.t=Date.now();setTimeout(()=>{if(PDFC[k]===x)delete PDFC[k]},4200)},()=>{delete PDFC[k]});return p}
+async function pdfAuth0(o,type){
   try{if(!window.PLATFORM_SB||typeof gsb!=="function"||!gsb())throw 0;await libQ();if(!window.qrcode)throw 0;
     const resume={};(o.meta||[]).slice(0,6).forEach(m=>{const k=String(m[0]||"").slice(0,60),v=String(m[1]==null?"":m[1]).slice(0,160);if(k&&v&&!/^[.…\s]*$/.test(v))resume[k]=v});
     const lignes=o.items&&o.items.length?o.items.length:(o.sections||[]).reduce((n,x)=>n+((x.rows||[]).length),0);if(lignes)resume["Lignes du document"]=String(lignes);

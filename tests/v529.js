@@ -42,7 +42,7 @@ async function ouvrir(root, o) {
   ok(/const APP_VER="[^"]*5\.(29|[3-9]\d)[a-z]?"/.test(noyau), 'version 5.29 ou suivante dans js/noyau.js');
   ok(/rpc\("ged_transmettre(_v2)?"/.test(ged) && /rpc\("collegues_chercher"/.test(ged) && /rpc\("ged_(transmissions|echanges(_v2)?)"\)/.test(ged), 'la page passe par les fonctions serveur (droits et journal vérifiés par la base)');
   ok(/page toujours à jour \(demandée au réseau\)/.test(fs.readFileSync(path.join(root, 'js/complements.js'), 'utf8')) && !/ouverture instantanée/.test(fs.readFileSync(path.join(root, 'js/complements.js'), 'utf8')), 'diagnostic : libellé du service worker à jour (page demandée au réseau depuis la 5.27)');
-  ok(/prefers-reduced-motion:reduce\)\{\.gx-dot/.test(css) && /var\(--or\)/.test(css.split('5.29 – Transmettre')[1] || ''), 'design : couleurs NITA, mouvements coupés si l’appareil le demande');
+  ok(/prefers-reduced-motion:reduce\)\{\.gx-dot/.test(css) && /\.gx-n\{[^}]*var\(--or\)/.test(css), 'design : couleurs NITA, mouvements coupés si l’appareil le demande');
 
   // 1. ordinateur, administrateur : fenêtre « Transmettre »
   { const { h, p, appels } = await ouvrir(root, {});

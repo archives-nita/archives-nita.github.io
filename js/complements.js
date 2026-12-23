@@ -420,19 +420,37 @@ try{
 }catch(e){setTimeout(()=>{throw e})}
 /* ---- ancien script intégré n°12 ---- */
 try{
-/* ---- 4.73 – Design : fondu sur les barres horizontales qui défilent, et onglet courant du sommaire des sections ---- */
+/* ---- 4.73, 5.43 – Barres horizontales (flèches, onglet ouvert visible), tableaux en fiches, onglet courant du sommaire ---- */
 (function(){
-  const SEL=".secnav,.row.tools,.row.filt";
-  const maj=el=>{const d=el.scrollLeft>4,f=el.scrollLeft+el.clientWidth<el.scrollWidth-4;el.classList.toggle("fx-d",d);el.classList.toggle("fx-f",f)};
-  const lier=el=>{if(el.__fx)return;el.__fx=1;el.addEventListener("scroll",()=>maj(el),{passive:true})};
-  const tout=()=>document.querySelectorAll(SEL).forEach(el=>{lier(el);maj(el)});
+  /* 5.43 : toute barre qui défile montre une flèche à droite ou à gauche quand il y a une suite ; l’onglet ouvert est toujours amené à l’écran */
+  const SEL=".secnav,.rcnav,.gtabs,.row.tools,.row.filt,.row.seg",MEM={};
+  const fleche=(c,sens)=>`<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${sens<0?"M15 5l-7 7 7 7":"M9 5l7 7-7 7"}"/></svg>`;
+  const glisse=(el,sens)=>el.scrollBy({left:sens*Math.max(140,el.clientWidth*.7),behavior:matchMedia("(prefers-reduced-motion:reduce)").matches?"auto":"smooth"});
+  const maj=el=>{const d=el.scrollLeft>4,f=el.scrollLeft+el.clientWidth<el.scrollWidth-4;el.classList.toggle("fx-d",d);el.classList.toggle("fx-f",f);
+    if((d||f)&&!el.classList.contains("secnav")&&!el.querySelector(":scope>.flh"))for(const s of [-1,1]){const b=document.createElement("button");b.type="button";b.className="flh "+(s<0?"g":"d");b.tabIndex=-1;b.setAttribute("aria-hidden","true");b.innerHTML=fleche("",s);b.addEventListener("click",e=>{e.stopPropagation();e.preventDefault();glisse(el,s)});s<0?el.prepend(b):el.append(b)}};
+  const actif=el=>el.querySelector(":scope>.cur,:scope>.on,:scope>[aria-pressed=true],:scope>[aria-selected=true]");
+  const voir=(el,b)=>{if(!b||el.scrollWidth<=el.clientWidth+4)return;const a=el.getBoundingClientRect(),r=b.getBoundingClientRect();if(r.left<a.left+40||r.right>a.right-40)el.scrollLeft+=r.left-a.left-(a.width-r.width)/2};
+  const cle=el=>(typeof tab!=="undefined"?tab:"")+"|"+el.className.replace(/\s*fx-[df]/g,"");
+  const lier=el=>{if(el.__fx){if(el.__sw!==el.scrollWidth&&!el.__main){el.__sw=el.scrollWidth;voir(el,actif(el))}return}
+    el.__fx=1;el.__sw=el.scrollWidth;const k=cle(el),b=actif(el),nom=b?b.textContent.trim():"",m=MEM[k];if(m&&m.nom===nom)el.scrollLeft=m.x;else voir(el,b);
+    for(const v of ["pointerdown","wheel","touchstart"])el.addEventListener(v,()=>{el.__main=1},{passive:true});
+    el.addEventListener("scroll",()=>{const c=actif(el);MEM[k]={nom:c?c.textContent.trim():"",x:el.scrollLeft};maj(el)},{passive:true})};
+  /* Tableaux : s’ils ne tiennent pas dans la largeur, chaque ligne devient une fiche ; une grille (mois par année) garde son défilement, avec deux flèches */
+  const tableau=t=>{const c=t.parentElement;if(!c||!c.clientWidth)return;const W=c.clientWidth,n=t.rows.length;if(t.__w===W&&t.__n===n)return;t.__w=W;t.__n=n;
+    c.classList.remove("tk");const large=t.scrollWidth>W+1||t.offsetWidth>W+1;
+    if(t.classList.contains("rccov")){let b=c.previousElementSibling;if(!(b&&b.classList.contains("flt")))b=null;if(!large){if(b)b.remove();return}
+      if(!b){b=document.createElement("div");b.className="flt";b.innerHTML=`<span>Suite du tableau</span><button type="button" class="flh2" aria-label="Voir les colonnes précédentes">${fleche("",-1)}</button><button type="button" class="flh2" aria-label="Voir les colonnes suivantes">${fleche("",1)}</button>`;c.before(b);const [g,d]=b.querySelectorAll("button"),et=()=>{g.disabled=c.scrollLeft<4;d.disabled=c.scrollLeft+c.clientWidth>c.scrollWidth-4};g.onclick=()=>glisse(c,-1);d.onclick=()=>glisse(c,1);c.addEventListener("scroll",et,{passive:true});et()}return}
+    if(!large)return;const H=t.tHead&&t.tHead.rows[0]?[...t.tHead.rows[0].cells].map(x=>x.textContent.trim()):[];if(!H.length)return;
+    t.setAttribute("role","table");for(const l of t.rows){l.setAttribute("role","row");if(l.parentElement===t.tHead)continue;[...l.cells].forEach((x,i)=>{x.setAttribute("role","cell");x.dataset.l=H[i]||"";x.classList.toggle("tl",x.textContent.trim().length>30)})}
+    c.classList.add("tk")};
+  const tout=()=>{document.querySelectorAll(SEL).forEach(el=>{lier(el);maj(el)});document.querySelectorAll(".tb>table,.rcsc>table").forEach(tableau)};
   let raf=0;const plus=()=>{if(!raf)raf=requestAnimationFrame(()=>{raf=0;tout()})};
-  const app=document.getElementById("app");if(app&&window.MutationObserver)new MutationObserver(plus).observe(app,{childList:true,subtree:true});
-  addEventListener("resize",plus);setTimeout(tout,600);
-  let t=0;addEventListener("scroll",()=>{if(t)return;t=setTimeout(()=>{t=0;const n=document.querySelector("#app > .secnav");if(!n)return;
-    const bs=[...n.querySelectorAll("button")];let cur=null;
-    for(const b of bs){const h=b.dataset.cible&&document.getElementById(b.dataset.cible);if(h&&h.getBoundingClientRect().top<160)cur=b}
-    bs.forEach(b=>b.classList.toggle("cur",b===cur))},120)},{passive:true});
+  if(window.MutationObserver)for(const id of ["app","dlg"]){const e=document.getElementById(id);if(e)new MutationObserver(plus).observe(e,{childList:true,subtree:true})}
+  addEventListener("resize",plus);setTimeout(tout,600);if(document.fonts&&document.fonts.ready)document.fonts.ready.then(plus).catch(()=>{});
+  let t=0,prec=null;addEventListener("scroll",()=>{if(t)return;t=setTimeout(()=>{t=0;const n=document.querySelector("#app > .secnav");if(!n)return;
+    const bs=[...n.querySelectorAll("button[data-cible]")];let cur=null;
+    for(const b of bs){const h=document.getElementById(b.dataset.cible);if(h&&h.getBoundingClientRect().top<160)cur=b}
+    bs.forEach(b=>b.classList.toggle("cur",b===cur));if(cur!==prec){prec=cur;voir(n,cur)}},120)},{passive:true});
 })();
 /* ---- Navigation dans les longues pages : sommaire des sections ---- */
 (function(){
@@ -501,3 +519,7 @@ document.getElementById("dlg")&&document.getElementById("dlg").addEventListener(
   const app=document.getElementById("app");if(app&&window.MutationObserver)new MutationObserver(()=>{const fb=document.getElementById("fab");if(fb&&fb.style.visibility!=="hidden")plus()}).observe(app,{childList:true,subtree:true});plus()})();
 
 }catch(e){setTimeout(()=>{throw e})}
+/* ---- 5.43 – Double appui : le même bouton touché deux fois en moins de 0,45 s n’agit qu’une fois, seulement s’il enregistre, envoie ou produit un document (pages, filtres, zoom et « + ligne » restent libres) ---- */
+(function(){let k0="",t0=0;
+  addEventListener("click",e=>{if(!e.isTrusted||!e.target.closest)return;const b=e.target.closest("button");if(!b||b.matches("[aria-pressed],[aria-expanded],[aria-selected],[data-pgk],[data-a=ligadd],[data-a=dpadd]")||b.closest("nav,.secnav")||!(b.matches("[type=submit]")||/^\W*(pdf|excel|csv|rapport|imprimer|t[ée]l[ée]charger|exporter|enregistrer|envoyer|transmettre|cr[ée]er|valider|confirmer|accepter|approuver|refuser|annuler|supprimer|relancer|prolonger|demander|publier|d[ée]poser|importer|ajouter|marquer|clore|cl[ôo]turer|rendre|retour(ner)?\b|r[ée]tablir|restaurer|diffuser|tester|lancer|g[ée]n[ée]rer|num[ée]roter|r[ée]pondre|signaler|appliquer|transf[ée]rer|proposer|autoriser|accorder|d[ée]livrer|bon d|partager|joindre|entrer|oui)/i.test(b.textContent)))return;
+    const t=performance.now(),k=JSON.stringify(b.dataset)+"|"+b.id+"|"+b.textContent.trim();if(k.length>6&&k===k0&&t-t0<450){e.stopImmediatePropagation();e.preventDefault();return}k0=k;t0=t},true)})();
