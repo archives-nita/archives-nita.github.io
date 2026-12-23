@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.nitatransfert.archives",
+      "sha256_cert_fingerprints": [
+        "83:43:37:F0:04:AC:3C:F2:7D:3C:DD:26:DE:A8:44:33:56:3B:DC:CE:33:9D:40:FC:54:3A:73:E1:70:7C:E8:4F"
+      ]
+    }
+  }
+]
