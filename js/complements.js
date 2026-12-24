@@ -444,6 +444,10 @@ try{
     t.setAttribute("role","table");for(const l of t.rows){l.setAttribute("role","row");if(l.parentElement===t.tHead)continue;[...l.cells].forEach((x,i)=>{x.setAttribute("role","cell");x.dataset.l=H[i]||"";x.classList.toggle("tl",x.textContent.trim().length>30)})}
     c.classList.add("tk")};
   const tout=()=>{document.querySelectorAll(SEL).forEach(el=>{lier(el);maj(el)});document.querySelectorAll(".tb>table,.rcsc>table").forEach(tableau)};
+  /* 5.44 : au clavier, le bouton choisi vient entre les deux flèches (marge : scroll-padding de la feuille de style) ; le navigateur ne le fait pas s’il est déjà en partie visible. Jamais au doigt ni à la souris : la barre bougerait sous l’appui */
+  let appui=-1e4;addEventListener("pointerdown",()=>{appui=performance.now()},{passive:true,capture:true});
+  document.addEventListener("focusin",e=>{const b=e.target,el=b.closest&&b.closest(SEL);if(!el||b.matches(".flh,.snf")||performance.now()-appui<700||el.scrollWidth<=el.clientWidth+4)return;el.__main=1;
+    const v=()=>{if(document.activeElement===b)b.scrollIntoView({block:"nearest",inline:"nearest"})};v();requestAnimationFrame(()=>requestAnimationFrame(v))}); /* 2e passage : une flèche qui apparaît décale les boutons */
   let raf=0;const plus=()=>{if(!raf)raf=requestAnimationFrame(()=>{raf=0;tout()})};
   if(window.MutationObserver)for(const id of ["app","dlg"]){const e=document.getElementById(id);if(e)new MutationObserver(plus).observe(e,{childList:true,subtree:true})}
   addEventListener("resize",plus);setTimeout(tout,600);if(document.fonts&&document.fonts.ready)document.fonts.ready.then(plus).catch(()=>{});

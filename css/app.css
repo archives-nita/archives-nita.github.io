@@ -1174,6 +1174,8 @@ dialog input+.row,dialog select+.row{margin-top:8px}
 .flh{position:sticky;z-index:3;display:none!important;align-items:center;justify-content:center;flex:0 0 34px!important;width:34px;min-width:34px!important;min-height:0!important;height:auto;align-self:stretch;padding:0!important;color:var(--ac)!important;background:var(--cd)!important;border:1px solid var(--bd)!important;border-radius:10px!important;box-shadow:0 1px 8px rgba(16,24,64,.2)!important}
 .flh.g{left:0;margin-right:-38px!important}.flh.d{right:0;margin-left:-38px!important}
 .fx-d>.flh.g,.fx-f>.flh.d{display:inline-flex!important}
+/* 5.44 : au clavier, un bouton choisi avec Tab s’arrête à côté des flèches fixes (34 px), jamais dessous (WCAG 2.2, 2.4.11 et 2.4.12) */
+.secnav,.rcnav,.gtabs,.row.tools,.row.filt,.row.seg{scroll-padding-inline:42px}
 .fx-f:has(>.flh),.fx-d:has(>.flh){-webkit-mask-image:none!important;mask-image:none!important}
 .flt{display:flex;align-items:center;justify-content:flex-end;gap:8px;margin:4px 0 6px;font-size:13px;color:var(--mu)}
 .flt button{display:inline-flex;align-items:center;justify-content:center;width:40px;min-width:40px;min-height:36px;padding:0;color:var(--ac)}.flt button:disabled{opacity:.35}
