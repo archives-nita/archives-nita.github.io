@@ -816,14 +816,14 @@ function pls(v){const n=nbDe(v);return isNaN(n)?"(s)":Math.abs(n)>1?"s":""}
 function accNb(v,t){const n=nbDe(v);if(isNaN(n))return t;t=t.replace(/\(s\)/g,Math.abs(n)>1?"s":"").replace(/\(nt\)/g,Math.abs(n)>1?"nt":"");
   return Math.abs(n)>1?t:t.replace(" ne sont plus disponibles"," n’est plus disponible").replace(" seront mises à jour"," sera mise à jour").replace(" sont exclus : confidentiels"," est exclu : confidentiel").replace(/ sont /g," est ").replace(/ arrivent /g," arrive ").replace(/ restent /g," reste ")}
 function nbAcc(v,t){return v+accNb(v,t)}
-const APP_VER="24 déc. 2026 – Flèches des barres et boutons « Annuler » plus clairs au clavier et au lecteur d’écran 5.44";
+const APP_VER="28 déc. 2026 – Saisie jamais interrompue, affichage plus fluide, messages toujours visibles 5.45";
 document.addEventListener("wheel",e=>{const n=e.target.closest&&e.target.closest(".secnav,.gtabs,.rcnav");if(!n||n.scrollWidth<=n.clientWidth+1||Math.abs(e.deltaX)>Math.abs(e.deltaY))return;n.scrollLeft+=e.deltaY;e.preventDefault()},{passive:false});
 let db=null,docs=[],prets=[],membres=[],destr=[],demandes=[],lots=[],versements=[],controles=[],user=null,P={id:null,name:"",email:"",owner:false,admin:false,write:true},tab="dash",f={q:"",dir:"",an:"",typ:"",s:"",st:""};
 try{const o=new URLSearchParams(location.search).get("ouvrir");if(["dash","team","adm","pret","inv","ged","recherche"].includes(o)){if(o==="recherche"){window.__rechOuv=1;tab="dash"}else tab=o;if(o==="ged")try{sessionStorage.setItem("nita_gedvue","echanges")}catch(e){}history.replaceState(null,"",location.pathname+location.hash)}}catch(e){}
 const LIM0=40,LIMP=80;let lim=LIM0,ready=false;
 const GOT=new Set(),T_OUV=Date.now();
 const dashPret=()=>ready&&(["prets","demandes","destructions","controles","versements"].every(k=>GOT.has(k))||Date.now()-T_OUV>5000);
-setTimeout(()=>{if(tab==="dash")render()},5100);
+setTimeout(()=>{if(tab==="dash")renderFond()},5100);
 
 const NUM=v=>Number.isFinite(+v)?+v:0,ID=v=>String(v??"").replace(/[<>"'&`\\\s]/g,"");
 const fixDoc=o=>{o.annee=NUM(o.annee);o.nb=NUM(o.nb);if(o.moves)o.moves=Array.isArray(o.moves)?o.moves.slice(-50).map(m=>({t:String(m&&m.t||'').slice(0,25),de:String(m&&m.de||'').slice(0,120),vers:String(m&&m.vers||'').slice(0,120),nom:String(m&&m.nom||'').slice(0,80)})):[];return o};
@@ -834,7 +834,10 @@ const fixCtl=o=>{o.items=(o.items||[]).map(i=>[ID(i[0]),i[1],i[2]]);const r={};f
 const fixVers=o=>{o.lignes=(o.lignes||[]).map(l=>[l[0],NUM(l[1]),l[2],l[3]||"",String(l[4]||"").slice(0,7)]);return o};   /* 4.98 : support (3) et date du document (4) conservés ; 4.99 : « AAAA-MM » ou « AAAA » */
 let journal=[];
 async function jr(act,label){try{await db.collection("journal").doc().set({t:new Date().toISOString(),par:P.id||"",nom:P.name||"",act,label:String(label||"").slice(0,200)})}catch(e){}}
-function toast(t){const e=$("#toast");e.textContent=t;e.classList.toggle("err",/erreur|impossible|non autoris|obligatoire|invalide|refus|indiquez|introuvable|déjà|ne peut/i.test(String(t)));e.style.display="block";e.classList.remove("in");void e.offsetWidth;e.classList.add("in");clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display="none",Math.min(12000,Math.max(4000,String(t).length*60)))}
+/* 5.45 : message au-dessus de la fenêtre ouverte (il restait caché derrière sur téléphone) et lu par les lecteurs d’écran */
+function toastHaut(e){try{if(!e.showPopover)return;if(!e.popover)e.popover="manual";if(e.matches(":popover-open"))e.hidePopover();e.showPopover()}catch(x){}}
+function toastLu(t){const d=$("#dlg");if(!d||!d.open)return;let s=d.querySelector(":scope>.tlu");if(!s){s=document.createElement("span");s.className="tlu";s.setAttribute("role","status");d.append(s)}setTimeout(()=>{s.textContent=t},60)}
+function toast(t){const e=$("#toast");e.style.display="block";toastHaut(e);e.textContent=t;toastLu(String(t));e.classList.toggle("err",/erreur|impossible|non autoris|obligatoire|invalide|refus|indiquez|introuvable|déjà|ne peut/i.test(String(t)));e.classList.remove("in");void e.offsetWidth;e.classList.add("in");clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display="none",Math.min(12000,Math.max(4000,String(t).length*60)))}
 function fail(e){toast(e&&e.code==="not_granted"?"Modification non autorisée : demandez le droit de contributeur au propriétaire.":"Erreur : "+(e&&e.message||e))}
 
 const ADM=c=>(window.PLATFORM_SB||P.admin||P.owner)?db.collection(c):{onSnapshot(){}};
@@ -845,16 +848,16 @@ async function init(){
   if(window.PLATFORM_SB)connSub();
   else if(!(P.admin||P.owner))await visitorGate();
   else connSub();
-db.collection('directions').onSnapshot(s=>{refDir=s.docs.map(d=>({id:d.id,...d.data()}));if(tab==='team')render()},fail);db.collection('services').onSnapshot(s=>{refSrv=s.docs.map(d=>({id:d.id,...d.data()}));if(tab==='team')render()},fail);
-ADM("copies").onSnapshot(s=>{copies=s.docs.map(d=>({id:d.id,...d.data()}));if(tab==="pret"||tab==="dash")render()},fail);ADM("journal").onSnapshot(s=>{journal=s.docs.map(d=>({id:d.id,...d.data()}));if(tab==="adm")render()},fail);ADM("membres").onSnapshot(s=>{membres=s.docs.map(d=>({id:d.id,...d.data()}));render()},fail);
-  ADM("destructions").onSnapshot(s=>{GOT.add("destructions");destr=s.docs.map(d=>fixDestr({id:d.id,...d.data()}));render()},fail);
-  ADM("demandes").onSnapshot(s=>{GOT.add("demandes");demandes=s.docs.map(d=>fixDem({id:d.id,...d.data()}));render()},fail);
-  ADM("controles").onSnapshot(s=>{GOT.add("controles");controles=s.docs.map(d=>fixCtl({id:d.id,...d.data()}));render()},fail);
-  db.collection("versements").onSnapshot(s=>{GOT.add("versements");versements=s.docs.map(d=>fixVers({id:d.id,...d.data()}));render()},fail);
-  db.collection("isad").onSnapshot(s=>{isad=s.docs.map(d=>({id:d.id,...d.data()}));if(tab==="isad")render()},()=>{});
+db.collection('directions').onSnapshot(s=>{refDir=s.docs.map(d=>({id:d.id,...d.data()}));if(tab==='team')renderFond()},fail);db.collection('services').onSnapshot(s=>{refSrv=s.docs.map(d=>({id:d.id,...d.data()}));if(tab==='team')renderFond()},fail);
+ADM("copies").onSnapshot(s=>{copies=s.docs.map(d=>({id:d.id,...d.data()}));if(tab==="pret"||tab==="dash")renderFond()},fail);ADM("journal").onSnapshot(s=>{journal=s.docs.map(d=>({id:d.id,...d.data()}));if(tab==="adm")renderFond()},fail);ADM("membres").onSnapshot(s=>{membres=s.docs.map(d=>({id:d.id,...d.data()}));renderFond()},fail);
+  ADM("destructions").onSnapshot(s=>{GOT.add("destructions");destr=s.docs.map(d=>fixDestr({id:d.id,...d.data()}));renderFond()},fail);
+  ADM("demandes").onSnapshot(s=>{GOT.add("demandes");demandes=s.docs.map(d=>fixDem({id:d.id,...d.data()}));renderFond()},fail);
+  ADM("controles").onSnapshot(s=>{GOT.add("controles");controles=s.docs.map(d=>fixCtl({id:d.id,...d.data()}));renderFond()},fail);
+  db.collection("versements").onSnapshot(s=>{GOT.add("versements");versements=s.docs.map(d=>fixVers({id:d.id,...d.data()}));renderFond()},fail);
+  db.collection("isad").onSnapshot(s=>{isad=s.docs.map(d=>({id:d.id,...d.data()}));if(tab==="isad")renderFond()},()=>{});
   db.collection("lots").onSnapshot(s=>{lots=s.docs.map(d=>({id:d.id,...d.data()}))},fail);
-  db.collection("docs").onSnapshot(s=>{ready=true;docs=s.docs.map(d=>fixDoc({id:d.id,...d.data()}));render()},fail);
-  ADM("prets").onSnapshot(s=>{GOT.add("prets");prets=s.docs.map(d=>fixPret({id:d.id,...d.data()}));render()},fail);
+  db.collection("docs").onSnapshot(s=>{ready=true;docs=s.docs.map(d=>fixDoc({id:d.id,...d.data()}));renderFond()},fail);
+  ADM("prets").onSnapshot(s=>{GOT.add("prets");prets=s.docs.map(d=>fixPret({id:d.id,...d.data()}));renderFond()},fail);
 }
 
 function late(p){return p.statut==="en_cours"&&p.prevu&&p.prevu<today()}
@@ -869,7 +872,7 @@ function nDemTraiter(){if(P.obs)return demandes.filter(x=>x.statut==="a_valider"
   const v=demandes.filter(demCanVal).length;return v+(P.arch?demandes.filter(x=>x.statut==="validee").length:0)}
 /* 5.16 : documents sortis au nom de l'agent ; bouton « J'ai terminé » qui prévient le Service Archivage (e-mail + notification) */
 let MS=null,MSt=0,MSb=false;
-async function msLoad(force){if(MSb||(!force&&MS&&Date.now()-MSt<60000))return;MSb=true;MSt=Date.now();try{const {data,error}=await gsb().rpc("mes_sorties");if(!error){MS=data||[];if(tab==="pret"||tab==="dash")render()}}catch(e){}finally{MSb=false}}
+async function msLoad(force){if(MSb||(!force&&MS&&Date.now()-MSt<60000))return;MSb=true;MSt=Date.now();try{const {data,error}=await gsb().rpc("mes_sorties");if(!error){MS=data||[];if(tab==="pret"||tab==="dash")renderFond()}}catch(e){}finally{MSb=false}}
 function msHTML(){if(!window.PLATFORM_SB||P.arch||P.obs)return "";if(!MS){msLoad();return ""}if(!MS.length)return "";const a=MS.filter(x=>!x.fin_le),f=MS.filter(x=>x.fin_le);
   return `<div class="card mspos"><div class="top"><b>Documents en ma possession (${MS.length})</b>${a.length>1?`<button class="sm pri" data-a="msfin" data-v="*">J’ai terminé avec tout</button>`:""}</div>${MS.map(x=>`<div class="mdl"><span class="mdt"><b>${esc(x.doc_label||"Document")}</b><small>${esc(x.mode||"")} · sorti le ${fmt(x.sortie)}${x.prevu?" · retour prévu le "+fmt(x.prevu):""}</small></span>${x.fin_le?'<span class="b ok">Signalé</span>':`<button class="sm" data-a="msfin" data-v="${esc(x.id)}">J’ai terminé</button>`}</div>`).join("")}<div class="mu" style="font-size:12px;margin-top:6px">${f.length?"Le Service Archivage a été prévenu et passera récupérer les documents signalés. ":""}Quand vous avez fini, touchez « J’ai terminé » : le Service Archivage reçoit un e-mail et une notification pour venir les récupérer.</div></div>`}
 async function msFin(v){if(!MS)return;const L=(v==="*"?MS.filter(x=>!x.fin_le):MS.filter(x=>x.id===v&&!x.fin_le));if(!L.length)return;
@@ -994,7 +997,7 @@ function inv(){
   const dirs=[...new Set(docs.map(d=>d.direction))].sort(ocmp),srvs=[...new Set(docs.filter(d=>!f.dir||d.direction===f.dir).map(d=>d.service).filter(Boolean))].sort(ocmp),ans=[...new Set(docs.map(d=>String(d.annee)))].sort();
   return `<div class="row"><input id="q" aria-label="Filtrer l’inventaire (intitulé, cote, mot-clé…)" placeholder="${matchMedia("(max-width:599px)").matches?"Intitulé, cote, mot-clé…":"Filtrer l’inventaire : intitulé, cote, mot-clé…"}" value="${esc(f.q)}">${micB("q")}
   <button class="pri w qadd" data-a="new" aria-label="Ajouter une entrée">+<span class="qadd-l"> Ajouter</span></button></div>
-  <div class="row tools"><button class="adm" data-a="imp">Importer</button><details class="mnu"><summary>Exporter et imprimer</summary><div class="mnul" role="menu"><button class="adm" data-a="exp">Inventaire Excel</button><button class="w" data-a="labs">Étiquettes</button><button data-a="invpdf">Liste PDF</button><button class="adm" data-a="backup">Sauvegarde Excel</button><button class="adm" data-a="bag" title="Inventaire complet en Dublin Core et CSV, avec empreintes SHA-256 (BagIt, ISO 14721)">Paquet d’archives (BagIt)</button></div></details><span class="ivs" role="group" aria-label="Affichage de l’inventaire"><button type="button" class="${IVUE==="tab"?"on":""}" data-a="ivue" data-v="tab" aria-pressed="${IVUE==="tab"}">Tableau</button><button type="button" class="${IVUE==="tab"?"":"on"}" data-a="ivue" data-v="cartes" aria-pressed="${IVUE!=="tab"}">Cartes</button></span></div>
+  <div class="row tools"><button class="adm" data-a="imp">Importer</button><details class="mnu"><summary>Exporter et imprimer</summary><div class="mnul"><button class="adm" data-a="exp">Inventaire Excel</button><button class="w" data-a="labs">Étiquettes</button><button data-a="invpdf">Liste PDF</button><button class="adm" data-a="backup">Sauvegarde Excel</button><button class="adm" data-a="bag" title="Inventaire complet en Dublin Core et CSV, avec empreintes SHA-256 (BagIt, ISO 14721)">Paquet d’archives (BagIt)</button></div></details><span class="ivs" role="group" aria-label="Affichage de l’inventaire"><button type="button" class="${IVUE==="tab"?"on":""}" data-a="ivue" data-v="tab" aria-pressed="${IVUE==="tab"}">Tableau</button><button type="button" class="${IVUE==="tab"?"":"on"}" data-a="ivue" data-v="cartes" aria-pressed="${IVUE!=="tab"}">Cartes</button></span></div>
   <div class="row filt"><select id="fd" aria-label="Filtrer par direction"${f.dir?' class="on"':""}>${opt(dirs,f.dir,"Directions")}</select><select id="fv" aria-label="Filtrer par service"${f.srv?' class="on"':""}>${opt(srvs,f.srv||"","Services")}</select><select id="fa" aria-label="Filtrer par année"${f.an?' class="on"':""}>${opt(ans,f.an,"Années")}</select><select id="ft" aria-label="Filtrer par support"${f.typ?' class="on"':""}>${opt(TYPES,f.typ,"Supports")}</select><select id="fe" aria-label="Filtrer par statut"${f.st?' class="on"':""}><option value="">Statut : tous</option><option value="dispo" ${f.st==="dispo"?"selected":""}>Disponibles</option><option value="sortie" ${f.st==="sortie"?"selected":""}>En sortie</option><option value="detruit" ${f.st==="detruit"?"selected":""}>Détruits</option></select><select id="fs" aria-label="Ordre de tri"><option value="">Tri : groupé</option><option value="cote" ${f.s==="cote"?"selected":""}>Tri : cote</option><option value="recent" ${f.s==="recent"?"selected":""}>Tri : récent</option><option value="titre" ${f.s==="titre"?"selected":""}>Tri : intitulé</option></select>${(f.q||f.dir||f.srv||f.an||f.typ||f.st)?'<button type="button" class="sm lnk frst" data-a="freset">Réinitialiser les filtres</button>':""}</div>
   <div id="lst"${docs.length>5000?' class="lourd"':""}>${listHTML()}</div>`;
 }
@@ -1042,8 +1045,36 @@ function pret(){
 
 let rqT=0,qT=0;
 let rLast=0,rqF=0;
-function render(){bkSchedule();if(rqT||rqF)return;const go=()=>{rqT=0;rqF=requestAnimationFrame(()=>{rqF=0;rLast=performance.now();render0()})};if(performance.now()-rLast<200)rqT=setTimeout(go,40);else go()}
-function renderNow(){bkSchedule();if(rqT){clearTimeout(rqT);rqT=0}if(rqF){cancelAnimationFrame(rqF);rqF=0}rLast=performance.now();render0()}
+/* 5.45 – Redessin fluide : ce qui arrive en arrière-plan (changement d’un collègue, chiffre relu) passe par renderFond().
+   1. Écran identique : rien n’est redessiné. 2. Quelqu’un saisit : on attend (12 s sans frappe, ou sortie du champ). 3. Sinon on redessine
+   en gardant le curseur, le texte pas encore enregistré, les blocs ouverts et la position des tableaux. */
+const RD={h:"",t:"",fond:false,att:0,use:-1e6,SAIS:"input:not([type=checkbox]):not([type=radio]):not([type=button]),textarea,select",
+  LIB:/^(ps|pf|au_q|mt_msg|mt_fin|mt_prev|rm_on|rm_em|ra_per|ra_date|rz_\w+)$/}; /* champs lus seulement à l’enregistrement : leur texte n’existe que dans la page */
+const rdSaisie=()=>{const a=document.activeElement;return !!(a&&a.matches&&a.matches(RD.SAIS)&&!a.readOnly&&$("#app").contains(a)&&performance.now()-RD.use<12000)};
+for(const v of ["focusin","input","keydown","pointerdown"])document.addEventListener(v,e=>{const t=e.target;if(t&&t.matches&&t.matches(RD.SAIS))RD.use=performance.now()},{passive:true,capture:true});
+document.addEventListener("focusout",()=>{if(RD.att){clearTimeout(RD.att);RD.att=setTimeout(()=>{RD.att=0;renderFond()},250)}});
+/* data-t : heure du dernier appui, posée par la page (js/lancement.js) */
+const rdCle=e=>{const c=e.id&&e.id.startsWith("rz_")?e.closest(".rcform"):null,z=c&&c.querySelector('[data-rc="zsave"]');return e.id?"#"+e.id+(z?"/"+z.dataset.v:""):e.tagName+JSON.stringify({...e.dataset,t:0})+(e.placeholder||e.name||"")};
+const rdBloc=d=>d.id||((d.querySelector("summary")||d).textContent||"").replace(/\d+/g,"").trim().slice(0,80);
+const rdPareil=(o,tag,k)=>[...o.querySelectorAll(tag)].filter(e=>rdCle(e)===k);
+function rdPrendre(o){const g={v:{},d:{},x:[],f:null},a=document.activeElement;
+  for(const e of o.querySelectorAll("input[id],textarea[id],select[id]"))if(RD.LIB.test(e.id)){const c=e.type==="checkbox",m=c?e.checked!==e.defaultChecked:e.tagName==="SELECT"?[...e.options].some(x=>x.selected!==x.defaultSelected)&&!(e.selectedIndex===0&&![...e.options].some(x=>x.defaultSelected)):e.value!==e.defaultValue;if(m)g.v[rdCle(e)]=c?e.checked:e.value}
+  for(const d of o.querySelectorAll("details"))if(d.__o!==undefined&&d.open!==d.__o)g.d[rdBloc(d)]=d.open;
+  o.querySelectorAll(".tb,.rcsc").forEach((e,i)=>{if(e.scrollLeft)g.x.push([i,e.scrollLeft])});
+  if(a&&a!==o&&o.contains(a)){const k=rdCle(a);g.f={k,tag:a.tagName,i:rdPareil(o,a.tagName,k).indexOf(a),s:null};try{if(a.selectionStart!=null)g.f.s=[a.selectionStart,a.selectionEnd,a.selectionDirection]}catch(e){}if(a.matches(RD.SAIS)&&a.tagName==="INPUT")g.f.n=a}
+  return g}
+function rdRendre(o,g){
+  for(const e of o.querySelectorAll("input[id],textarea[id],select[id]")){const k=rdCle(e);if(k in g.v){if(e.type==="checkbox")e.checked=g.v[k];else e.value=g.v[k]}}
+  for(const d of o.querySelectorAll("details")){d.__o=d.open;const k=rdBloc(d);if(k in g.d)d.open=g.d[k]}
+  if(g.x.length){const T=o.querySelectorAll(".tb,.rcsc");for(const [i,x] of g.x)if(T[i])T[i].scrollLeft=x}
+  if(!g.f)return;let e=rdPareil(o,g.f.tag,g.f.k)[Math.max(0,g.f.i)];if(!e||e.disabled)return;
+  /* nombre, date : le navigateur ne permet pas de replacer le curseur ; on remet le champ lui-même (sa position est gardée) */
+  const n=g.f.n;if(n&&!g.f.s&&n.type===e.type&&!e.readOnly){if(n.value!==e.value)n.value=e.value;n.defaultValue=e.defaultValue;e.replaceWith(n);e=n}
+  e.focus({preventScroll:true});if(g.f.s)try{e.setSelectionRange(...g.f.s)}catch(x){}}
+function renderFond(){if(rqT||rqF)return;RD.fond=true;planifier()}
+function render(){bkSchedule();RD.fond=false;planifier()}
+function planifier(){if(rqT||rqF)return;const go=()=>{rqT=0;rqF=requestAnimationFrame(()=>{rqF=0;rLast=performance.now();render0()})};if(performance.now()-rLast<200)rqT=setTimeout(go,40);else go()}
+function renderNow(){bkSchedule();RD.fond=false;if(rqT){clearTimeout(rqT);rqT=0}if(rqF){cancelAnimationFrame(rqF);rqF=0}rLast=performance.now();render0()}
 /* En-têtes de page : titre + phrase d'explication courte */
 const PH={isad:["Description archivistique","Norme ISAD(G) : du fonds aux dossiers, instrument de recherche et export EAD."],ia:["Assistant IA","Questions sur l’inventaire, les prêts et les échéances ; classement assisté."],ged:["GED","Gestion électronique des documents : dépôt, recherche, consultation et journal."],lettres:["Lettres et fiches","Courrier départ du Service Archivage : modèles, numérotation, PDF avec QR code et registre."],recus:["Gestion des reçus","Cartons de reçus archivés, collecte des sacs par zone, zones et rapports."],vers:["Versements","Dossiers transmis par les services : reçus, contrôlés puis acceptés dans l’inventaire."],pret:["Prêts et consultations","Sorties, retours et demandes de consultation."],cons:["Conservation","Échéances, éliminations et calendrier de conservation."],rap:["Rapports","Rapports à générer, imprimer ou exporter vers Excel."],team:["Équipe","Comptes, rôles et périmètres, demandes d’accès."],adm:["Administration","Santé du système, sauvegardes, journaux, organisation et maintenance des données."],inv:["Inventaire","Toutes les entrées : filtres, prêt, fiche et emplacement."]};
 const phd=t=>`<div class="phd hx"><span class="phi" aria-hidden="true">${navIco(t)}</span><div><div class="hxe">Archives NITA · Service Archivage</div><h2>${esc(PH[t][0])}</h2><div class="mu">${esc(PH[t][1])}</div></div></div>`;
@@ -1110,7 +1141,7 @@ function recusTab(){if(typeof window.recusView==="function")return window.recusV
 /* 5.20 : courriers numérotés depuis plus de 2 jours et pas encore signés (original à joindre), au plus une requête par minute */
 let LTN=0,LTNt=0;
 async function ltCompte(){if(Date.now()-LTNt<60000)return;LTNt=Date.now();
-  try{const {count,error}=await gsb().from("lettres").select("id",{count:"exact",head:true}).eq("statut","numerotee").lt("numerote_le",new Date(Date.now()-2*864e5).toISOString());if(error)throw error;const n=count||0;if(n!==LTN){LTN=n;if(tab==="dash")render()}}catch(e){}}
+  try{const {count,error}=await gsb().from("lettres").select("id",{count:"exact",head:true}).eq("statut","numerotee").lt("numerote_le",new Date(Date.now()-2*864e5).toISOString());if(error)throw error;const n=count||0;if(n!==LTN){LTN=n;if(tab==="dash")renderFond()}}catch(e){}}
 /* 5.19 : onglet « Lettres et fiches » (module chargé à la demande, Service Archivage et observateur en lecture) */
 function lettresTab(){if(typeof window.lettresView==="function")return window.lettresView();
   modCharger("lettres").then(()=>{if(tab==="lettres")render()}).catch(()=>toast("Le module des lettres n’a pas pu se charger. Rechargez la page."));
@@ -1131,29 +1162,37 @@ function gedTab(){if(gedEstPret())return gedView();
   gedPret().then(()=>{if(tab==="ged")render()}).catch(()=>toast("La GED n’a pas pu se charger. Vérifiez la connexion, puis réessayez."));
   return '<div class="sk" style="height:46px"></div><div class="kpis"><div class="sk" style="height:76px"></div><div class="sk" style="height:76px"></div></div><div class="sk" style="height:220px"></div>'}
 async function modOutils(fn){if(typeof doImp!=="function"){toast("Chargement des outils…");try{await modCharger("outils")}catch(e){return toast("Chargement impossible : vérifiez la connexion, puis réessayez.")}}return fn()}
+/* onglet actif et pastilles du menu */
+function pastilles(){
+  const badge=v=>{let n=0;if(v==="ged")n+=window.GNEW||0;if(v==="pret"){if(P.arch)n+=prets.filter(p=>p.statut==="en_cours"&&late(p)).length+demandes.filter(x=>x.statut==="validee").length;if(P.val)n+=demandes.filter(demCanVal).length}else if(P.arch&&v==="cons")n=0;else if(P.arch&&v==="vers")n=versements.filter(x=>x.statut==="a_controler"||x.statut==="propose").length;return n};
+  let nTot=0;document.querySelectorAll("nav button[data-v]").forEach(b=>{b.classList.toggle("on",b.dataset.v===tab);if(!b.dataset.l)b.dataset.l=b.textContent;const n=badge(b.dataset.v);nTot+=n;const h=navH(b,n);if(b._h!==h){b.innerHTML=h;b._h=h}});navMore();navSync();requestAnimationFrame(toolsFade);
+  /* pastille sur l’icône de l’application installée (iPhone, Android, ordinateur) */
+  if(nTot!==window.__nTot){window.__nTot=nTot;try{if(navigator.setAppBadge)nTot?navigator.setAppBadge(nTot):navigator.clearAppBadge()}catch(e){}}
+}
 function render0(){
+  const fond=RD.fond;RD.fond=false;
   if(ready&&docs.length>5000)skPrepare();
-  if(tab==="inv"&&document.activeElement&&document.activeElement.id==="q"&&$("#lst")){$("#lst").innerHTML=listHTML();return}
-  if(tab==="ged"&&G.view==="docs"&&!G.vchg&&document.activeElement&&document.activeElement.id==="gq"&&$("#glist")){if(gedEstPret()){$("#glist").innerHTML=gedList();return}}
-  if(tab==="pret"&&document.activeElement&&document.activeElement.id==="pq"&&$("#plst")){$("#plst").innerHTML=pbody();fillNames();return}
+  if(tab==="inv"&&document.activeElement&&document.activeElement.id==="q"&&$("#lst")){$("#lst").innerHTML=listHTML();RD.h="";return}
+  if(tab==="ged"&&G.view==="docs"&&!G.vchg&&document.activeElement&&document.activeElement.id==="gq"&&$("#glist")){if(gedEstPret()){$("#glist").innerHTML=gedList();RD.h="";return}}
+  if(tab==="pret"&&document.activeElement&&document.activeElement.id==="pq"&&$("#plst")){$("#plst").innerHTML=pbody();fillNames();RD.h="";return}
   if(render0.dk!==docs||render0.ok!==orgDirs().length+"|"+orgSrvs().length){render0.dk=docs;render0.ok=orgDirs().length+"|"+orgSrvs().length;
   $("#dl_dir").innerHTML=orgDirs().map(x=>`<option value="${esc(x)}">`).join("");
   $("#dl_srv").innerHTML=orgSrvs().map(x=>`<option value="${esc(x)}">`).join("");
   $("#dl_emp").innerHTML=[...new Set(docs.map(d=>d.empl).filter(Boolean))].sort((a,b)=>cmp(a,b)).map(x=>`<option value="${esc(x)}">`).join("")}
   if(!db)return;
   applyRole();
-  $("#app").innerHTML=(PH[tab]&&tab!=="recus"&&tab!=="lettres"&&tab!=="ged"?phd(tab):"")+(tab==="dash"?dash():tab==="inv"?inv():tab==="pret"?pret():tab==="cons"?cons():tab==="recus"?recusTab():tab==="lettres"?lettresTab():tab==="vers"?vers():tab==="rap"?rapports():tab==="isad"?isadView():tab==="ia"?iaView():tab==="fic"?(tab="dash",dash()):tab==="ged"?gedTab():tab==="adm"?adminView():team());
+  if(fond&&RD.t===tab&&rdSaisie()){pastilles();if(!RD.att)RD.att=setTimeout(()=>{RD.att=0;renderFond()},1500);return}
+  const app=$("#app"),h=(PH[tab]&&tab!=="recus"&&tab!=="lettres"&&tab!=="ged"?phd(tab):"")+(tab==="dash"?dash():tab==="inv"?inv():tab==="pret"?pret():tab==="cons"?cons():tab==="recus"?recusTab():tab==="lettres"?lettresTab():tab==="vers"?vers():tab==="rap"?rapports():tab==="isad"?isadView():tab==="ia"?iaView():tab==="fic"?(tab="dash",dash()):tab==="ged"?gedTab():tab==="adm"?adminView():team());
+  const pareil=fond&&RD.t===tab&&RD.h===h;
+  if(!pareil){const g=RD.t===tab?rdPrendre(app):{v:{},d:{},x:[],f:null};app.innerHTML=h;RD.h=h;RD.t=tab;rdRendre(app,g)}
   {const fb=$("#fab");if(fb)fb.style.visibility=tab==="dash"||tab==="inv"?"":"hidden"}
-  const badge=v=>{let n=0;if(v==="ged")n+=window.GNEW||0;if(v==="pret"){if(P.arch)n+=prets.filter(p=>p.statut==="en_cours"&&late(p)).length+demandes.filter(x=>x.statut==="validee").length;if(P.val)n+=demandes.filter(demCanVal).length}else if(P.arch&&v==="cons")n=0;else if(P.arch&&v==="vers")n=versements.filter(x=>x.statut==="a_controler"||x.statut==="propose").length;return n};
-  let nTot=0;document.querySelectorAll("nav button[data-v]").forEach(b=>{b.classList.toggle("on",b.dataset.v===tab);if(!b.dataset.l)b.dataset.l=b.textContent;const n=badge(b.dataset.v);nTot+=n;const h=navH(b,n);if(b._h!==h){b.innerHTML=h;b._h=h}});navMore();navSync();requestAnimationFrame(toolsFade);
-  /* pastille sur l’icône de l’application installée (iPhone, Android, ordinateur) */
-  if(nTot!==window.__nTot){window.__nTot=nTot;try{if(navigator.setAppBadge)nTot?navigator.setAppBadge(nTot):navigator.clearAppBadge()}catch(e){}}
+  pastilles();
   if((P.arch||P.obs)&&!render0.mr){render0.mr=1;setTimeout(()=>(window.requestIdleCallback||setTimeout)(()=>{modCharger("recus").catch(()=>{});modCharger("lettres").catch(()=>{})},{timeout:6000}),4000)}
-  if(window.PLATFORM_SB&&P.id&&!MODS.ged&&!render0.mg){render0.mg=1;setTimeout(()=>(window.requestIdleCallback||setTimeout)(()=>gedPret().then(()=>{if(tab==="dash")render()}).catch(()=>{}),{timeout:4000}),/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)?3500:1500)}
+  if(window.PLATFORM_SB&&P.id&&!MODS.ged&&!render0.mg){render0.mg=1;setTimeout(()=>(window.requestIdleCallback||setTimeout)(()=>gedPret().then(()=>{if(tab==="dash")renderFond()}).catch(()=>{}),{timeout:4000}),/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)?3500:1500)}
   if(P.admin&&!MODS.outils&&!render0.mo){render0.mo=1;setTimeout(()=>(window.requestIdleCallback||setTimeout)(()=>modCharger("outils").catch(()=>{}),{timeout:5000}),6000)}
-  if(P.admin&&(!SVG||Date.now()-SVG.t>6e5))svgLoad().then(()=>{if(tab==="dash")render()});
-  if(P.admin&&window.PLATFORM_SB&&(!INSC||Date.now()-INSC.t>3e5))inscLoad().then(ch=>{if(ch&&(tab==="dash"||tab==="team"))render()});
-  fillNames();if(tab==="dash")countUp();if(tab==="team")inscRender();if(tab==="adm")bkRender();if(tab==="ia"){iaPaint();iaPaintSug()}
+  if(P.admin&&(!SVG||Date.now()-SVG.t>6e5))svgLoad().then(()=>{if(tab==="dash")renderFond()});
+  if(P.admin&&window.PLATFORM_SB&&(!INSC||Date.now()-INSC.t>3e5))inscLoad().then(ch=>{if(ch&&(tab==="dash"||tab==="team"))renderFond()});
+  fillNames();if(tab==="dash"&&!pareil)countUp();if(tab==="team")inscRender();if(tab==="adm")bkRender();if(tab==="ia"){iaPaint();iaPaintSug()}
   if(hashId){const d=docs.find(x=>x.id===hashId);if(d){hashId="";openFiche(d.id)}}
 }
 

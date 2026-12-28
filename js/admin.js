@@ -10,7 +10,7 @@ let VS={d:null,t:0,busy:false,err:"",sig:null,f:"tous"};
 const estResp=()=>!P.arch&&P.fn==="Responsable de service";
 async function vsLoad(){const sb=gsb();if(!sb||VS.busy||!(P.arch||estResp()))return;VS.busy=true;
   try{const {data,error}=await sb.rpc("versements_suivi");if(error)throw error;VS.d=data||{};VS.err=""}catch(e){VS.err=(e&&e.message)||"Suivi indisponible"}
-  finally{VS.busy=false;VS.t=Date.now();if(tab==="vers")render()}}
+  finally{VS.busy=false;VS.t=Date.now();if(tab==="vers")renderFond()}}
 const vDate=v=>v.proposeLe||v.creeLe||v.date||"";
 function vCard(v){
   const n=(v.lignes||[]).length,moi=!!(v.proposePar&&v.proposePar===P.id);
@@ -279,7 +279,7 @@ async function fillNames(){
 
 /* Identification des visiteurs en lecture seule + journal des connexions */
 let connexions=[];
-function connSub(){db.collection("connexions").onSnapshot(sn=>{connexions=sn.docs.map(d=>({id:d.id,...d.data()}));if(tab==="team")render()},()=>{})}
+function connSub(){db.collection("connexions").onSnapshot(sn=>{connexions=sn.docs.map(d=>({id:d.id,...d.data()}));if(tab==="team")renderFond()},()=>{})}
 async function visitorGate(){
   let nom="",pre="";try{const o=JSON.parse(localStorage.getItem("arch_visiteur")||"{}");nom=String(o.nom||"");pre=String(o.pre||"")}catch(e){}
   if(!nom||!pre){
@@ -467,7 +467,7 @@ const PV={r:null,enc:false};
 /* ---- Santé du système : contrôle automatique chaque matin (sauvegarde, restauration, journal, tâches, e-mails, capacité, comptes) ---- */
 const SA={r:null,t:0,enc:"",msg:"",bu:null};
 async function saLoad(force){if(!window.PLATFORM_SB||!P.admin||!gsb())return;if(!force&&Date.now()-SA.t<60000)return;SA.t=Date.now();
-  try{const [{data,error},b]=await Promise.all([gsb().rpc("sante_etat"),gsb().rpc("bulletin_etat")]);if(error)throw error;SA.r=data||{};SA.bu=(b&&b.data)||null;if(tab==="adm")render()}catch(e){}}
+  try{const [{data,error},b]=await Promise.all([gsb().rpc("sante_etat"),gsb().rpc("bulletin_etat")]);if(error)throw error;SA.r=data||{};SA.bu=(b&&b.data)||null;if(tab==="adm")renderFond()}catch(e){}}
 /* 5.10 : bulletin technique de la semaine (santé, erreurs des utilisateurs, temps de réponse, activité), envoyé chaque lundi */
 async function saBull(){if(SA.enc)return;SA.enc="bull";SA.msg="";render();
   try{const {data,error}=await gsb().rpc("bulletin_envoyer");if(error)throw error;SA.bu=data||SA.bu;await saLoad(true);SA.msg="Bulletin envoyé par e-mail (et sur téléphone si les notifications sont activées)."}catch(e){SA.msg="Envoi impossible : "+((e&&e.message)||e)}SA.enc="";render()}
@@ -614,7 +614,7 @@ let SG={mes:null,tous:null,fil:"ouvertes",t:0};
 /* 5.18 : nombre de suggestions nouvelles pour « À traiter » de l'administrateur (requête de comptage, au plus une par minute) */
 let SGN=0,SGNt=0;
 async function sgCompte(){if(Date.now()-SGNt<60000)return;SGNt=Date.now();
-  try{const {count,error}=await gsb().from("suggestions").select("id",{count:"exact",head:true}).eq("statut","nouvelle");if(error)throw error;const n=count||0;if(n!==SGN){SGN=n;if(tab==="dash")render()}}catch(e){}}
+  try{const {count,error}=await gsb().from("suggestions").select("id",{count:"exact",head:true}).eq("statut","nouvelle");if(error)throw error;const n=count||0;if(n!==SGN){SGN=n;if(tab==="dash")renderFond()}}catch(e){}}
 function sgAdm(){tab="adm";renderNow();window.scrollTo(0,0);setTimeout(()=>{const o=document.getElementById("sgbox");if(o)o.scrollIntoView({block:"center"})},350)}
 function sgEcran(){const b=document.querySelector(`nav button[data-v="${tab}"]`);return ((b&&(b.dataset.l||b.textContent))||tab||"").trim().slice(0,60)}
 function sgLigne(x,adm){return `<div class="card" style="margin:6px 0"><div style="display:flex;justify-content:space-between;align-items:center;gap:6px"><b>${esc(SG_T[x.type]||x.type)}</b>${sgBadge(x)}</div>
@@ -628,12 +628,12 @@ function openSugg(){const d=$("#dlg");
   /* 5.20 : fenêtre modernisée (choix du type en tuiles, compteur, historique en cartes) */
   const ty=[["idee","Idée","Améliorer l’application ou une procédure",'<path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.6.5 1 1.2 1 2V16h5.2v-.2c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z"/>'],["probleme","Problème","Quelque chose ne marche pas",'<path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17h.01"/>'],["question","Question","Besoin d’une explication",'<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7M12 17h.01"/>']];
   d.innerHTML=`<div class="sgx sgd"><div class="sgdh"><div class="sgxi" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ty[0][3]}</svg></div><div><h2>Écrire au Service Archivage</h2><p class="mu">Votre message part directement aux administrateurs. Texte uniquement ; 5 messages par jour au plus. La réponse vous arrive par e-mail.</p></div></div>
-  <input type="hidden" id="sg_type" value="idee"><div class="sgty" role="radiogroup" aria-label="Type de message">${ty.map((x,i)=>`<button type="button" role="radio" aria-checked="${i?"false":"true"}" class="sgtt${i?"":" on"}" data-sgt="${x[0]}"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${x[3]}</svg><b>${x[1]}</b><small>${x[2]}</small></button>`).join("")}</div>
+  <input type="hidden" id="sg_type" value="idee"><div class="sgty" role="radiogroup" aria-label="Type de message">${ty.map((x,i)=>`<button type="button" role="radio" tabindex="${i?-1:0}" aria-checked="${i?"false":"true"}" class="sgtt${i?"":" on"}" data-sgt="${x[0]}"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${x[3]}</svg><b>${x[1]}</b><small>${x[2]}</small></button>`).join("")}</div>
   <label for="sg_txt" class="sgl2">Votre message</label><div class="sgta"><textarea id="sg_txt" rows="6" maxlength="2000" placeholder="Décrivez votre idée ou le problème : ce que vous faisiez, ce qui s’est passé, ce que vous attendiez."></textarea><div class="sgtf"><span class="sgch">Écran : ${esc(sgEcran()||"–")}</span><span id="sg_n">0 / 2000</span></div><i id="sg_bar" aria-hidden="true"></i></div>
   <div class="acts"><button class="pri sgxb" data-a="sgsend">Envoyer</button><button data-a="aide">Retour à l’aide</button><button data-a="close">Fermer</button></div>
   <h3 class="sgmh">Mes messages</h3><div id="sg_mes"><div class="sk" style="height:60px"></div></div></div>`;
   if(!d.open)d.showModal();const t=$("#sg_txt");t.addEventListener("input",()=>{$("#sg_n").textContent=t.value.length+" / 2000";const b=$("#sg_bar");if(b)b.style.width=Math.min(100,t.value.length/20)+"%"});
-  d.querySelectorAll("[data-sgt]").forEach(b=>b.addEventListener("click",()=>{$("#sg_type").value=b.dataset.sgt;d.querySelectorAll("[data-sgt]").forEach(x=>{const on=x===b;x.classList.toggle("on",on);x.setAttribute("aria-checked",on?"true":"false")})}));
+  d.querySelectorAll("[data-sgt]").forEach(b=>b.addEventListener("click",()=>{$("#sg_type").value=b.dataset.sgt;d.querySelectorAll("[data-sgt]").forEach(x=>{const on=x===b;x.classList.toggle("on",on);x.setAttribute("aria-checked",on?"true":"false");x.tabIndex=on?0:-1})}));
   setTimeout(()=>t.focus(),50);sgMes()}
 let sgBusy=false;
 async function sgSend(){if(sgBusy)return;const t=String(($("#sg_txt")||{}).value||"").trim(),ty=($("#sg_type")||{}).value||"idee";
@@ -752,7 +752,7 @@ function perimSel(m){
 document.addEventListener("change",async e=>{const d=e.target.closest&&e.target.closest("select[data-pdir],select[data-psrv]");if(!d)return;
   const uid=d.dataset.pdir||d.dataset.psrv,p=d.dataset.pdir?{perimDir:d.value,perimSrv:""}:{perimSrv:d.value};
   try{await db.doc("membres/"+uid).update(p);const m=membres.find(x=>x.uid===uid);if(m)Object.assign(m,p);toast(d.dataset.pdir?(d.value?"Direction enregistrée : choisissez le service.":"Compte non rattaché."):"Périmètre enregistré.");render()}catch(x){fail(x)}});
-function loadAnnu(){if(!window.PLATFORM_SB||!P.admin||!user||!user.annuaire||Date.now()-annuT<20000)return;annuT=Date.now();user.annuaire().then(a=>{annu=a||[];if(tab==="team")render()}).catch(()=>{})}
+function loadAnnu(){if(!window.PLATFORM_SB||!P.admin||!user||!user.annuaire||Date.now()-annuT<20000)return;annuT=Date.now();user.annuaire().then(a=>{annu=a||[];if(tab==="team")renderFond()}).catch(()=>{})}
 document.addEventListener("change",async e=>{const s=e.target.closest&&e.target.closest("select[data-role]");if(!s)return;try{await db.doc("membres/"+s.dataset.role).update({fonction:s.value});toast("Fonction modifiée.")}catch(x){fail(x)}});
 function team(){loadAnnu();clLoad();
   const lvl=window.PLATFORM_SB?(P.fn||"Lecteur"):P.owner?"Propriétaire":P.admin?"Administrateur":P.write?"Archiviste":"Lecteur (consultation seule)";
@@ -773,10 +773,10 @@ ${window.PLATFORM_SB?`<div class="adm"><h2 style="margin-top:16px">Demandes d’
 /* 5.11 : registre des documents authentifiés par QR code (recherche, annulation d'un document émis par erreur ou remplacé) */
 const AU={l:null,q:"",t:0,enc:false};
 async function auLoad(force){if(!window.PLATFORM_SB||!P.admin||AU.enc||(!force&&AU.l&&Date.now()-AU.t<60000))return;AU.enc=true;
-  try{const {data,error}=await gsb().rpc("authentifications_liste",{p_q:AU.q||null,p_limite:200});if(error)throw error;AU.l=data||[];AU.t=Date.now()}catch(e){AU.l=AU.l||[]}AU.enc=false;if(tab==="adm")render()}
+  try{const {data,error}=await gsb().rpc("authentifications_liste",{p_q:AU.q||null,p_limite:200});if(error)throw error;AU.l=data||[];AU.t=Date.now()}catch(e){AU.l=AU.l||[]}AU.enc=false;if(tab==="adm")renderFond()}
 /* 5.43 : dix documents par page (200 derniers, ou recherche) ; sur téléphone, chaque ligne devient une fiche (js/complements.js) */
 const auLigne=x=>`<tr><td style="white-space:nowrap;font-family:monospace">${esc(x.code)}</td><td>${esc(x.titre)}<div class="mu">${esc(x.ref||"")}</div></td><td>${esc(x.emis_le)}<div class="mu">${esc(x.emis_par||"")}</div></td><td>${esc(String(x.nb_verif||0))}</td><td>${x.revoque?`<span class="mu" style="color:var(--er)">Annulé</span>`:`<button class="sm" data-a="aurev" data-v="${esc(x.code)}" aria-label="Annuler le document ${esc(x.code)}">Annuler</button>`}</td></tr>`;
-function auTab(L){const h=pgRend("au",L,auLigne,10),a=h.indexOf("<tr>"),b=h.lastIndexOf("</tr>")+5;return h.slice(0,a)+'<div class="tb" style="margin-top:8px"><table><thead><tr><th>Code</th><th>Document</th><th>Émis</th><th>Vérif.</th><th></th></tr></thead><tbody>'+h.slice(a,b)+"</tbody></table></div>"+h.slice(b)}
+function auTab(L){const h=pgRend("au",L,auLigne,10),a=h.indexOf("<tr>"),b=h.lastIndexOf("</tr>")+5;return h.slice(0,a)+'<div class="tb" style="margin-top:8px"><table><thead><tr><th>Code</th><th>Document</th><th>Émis</th><th>Vérif.</th><th aria-label="Actions"></th></tr></thead><tbody>'+h.slice(a,b)+"</tbody></table></div>"+h.slice(b)}
 function auHTML(){if(!window.PLATFORM_SB||!P.admin)return "";auLoad();const L=AU.l;
   return `<h2 style="margin-top:16px">Documents authentifiés (QR code)</h2><div class="card"><div class="mu">Chaque bon, fiche, rapport et registre imprimé porte un QR code. En le scannant, n’importe qui vérifie que le document a bien été émis ici et qu’il n’a pas été modifié. Annulez un document émis par erreur ou remplacé : sa vérification l’indiquera.</div>
   <div class="row" style="margin-top:8px"><input id="au_q" placeholder="Code ou titre…" title="Code, titre ou référence" value="${esc(AU.q)}" autocomplete="off"><button class="sm" data-a="auq">Rechercher</button></div>

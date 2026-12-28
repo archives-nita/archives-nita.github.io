@@ -1546,7 +1546,7 @@ function gTrView(){
   if(GT.sous==="journal"&&!gTrJournalOK())GT.sous="recu";
   const sg=[["recu","Reçus",par.recu.filter(x=>x.en_cours&&!x.ouvert_le).length],["envoye","Envoyés",par.envoye.filter(x=>x.en_cours&&!x.ouvert_le).length,"n2"]]
     .concat(par.a_valider.length||GT.sous==="a_valider"?[["a_valider","À valider",par.a_valider.length]]:[]).concat(gTrJournalOK()?[["journal","Journal",0]]:[]);
-  const seg=`<div class="gx-bar0"><div class="gx-seg" role="tablist" aria-label="Échanges">${sg.map(([k,l,n,c])=>`<button role="tab" aria-selected="${GT.sous===k}" class="${GT.sous===k?"on":""}" data-g="xtrs" data-id="${k}">${l}${n?`<span class="gx-n${c?" "+c:""}" title="${c?"non ouverts par le destinataire":"à traiter"}">${n}</span>`:""}</button>`).join("")}</div>
+  const seg=`<div class="gx-bar0"><div class="gx-seg" role="tablist" aria-label="Échanges">${sg.map(([k,l,n,c])=>`<button role="tab" tabindex="${GT.sous===k?0:-1}" aria-selected="${GT.sous===k}" class="${GT.sous===k?"on":""}" data-g="xtrs" data-id="${k}">${l}${n?`<span class="gx-n${c?" "+c:""}" title="${c?"non ouverts par le destinataire":"à traiter"}">${n}</span>`:""}</button>`).join("")}</div>
     ${GT.sous!=="journal"?`<label class="gx-q"><span class="sr">Rechercher dans les échanges</span>${gTrIco.search}<input id="gx_q" type="search" placeholder="Rechercher un document, un collègue…" value="${esc(GT.q)}" autocomplete="off"></label>`:""}</div>`;
   if(GT.sous==="journal")return `<div class="gx">${seg}${gTrJournal()}</div>`;
   if(GT.sous==="recu"&&!GT.vus&&par.recu.some(x=>x.en_cours&&!x.vu_le)){GT.vus=true;gsb().rpc("ged_echanges_vus").then(()=>{const t=new Date().toISOString();(GT.L||[]).forEach(x=>{if(x.sens==="recu"&&x.en_cours&&!x.vu_le)x.vu_le=t})},()=>{})}

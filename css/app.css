@@ -1200,3 +1200,17 @@ summary{min-height:24px}details>summary.mu{padding-block:4px}
 @media(min-width:600px){.stk>span:first-child>b:only-child{white-space:nowrap}.stk{flex-wrap:wrap}}td b,.kpi b,.rckp b{white-space:nowrap}input:placeholder-shown{text-overflow:ellipsis}
 @media(min-width:381px) and (max-width:760px){.gx-st span{overflow-wrap:break-word;overflow:visible}.gx-st small{white-space:normal}}
 @media(max-width:319px){.lti{flex-direction:column;gap:6px}.ltic,.phd.hx .phi{display:none}.lti .acts,.ltib>*{flex-wrap:wrap}.lti button,.lti b,.card .acts button{white-space:normal}#app .kpi{padding-inline:8px}#app .kpi b{font-size:19px}.kpi span,#app h2,#app h3{hyphens:auto;-webkit-hyphens:auto;overflow-wrap:break-word;min-width:0}.lthero .rcring,.gx-seg .ni{display:none}.gx-seg button{padding-inline:6px}}
+/* ===== 5.45 – Messages au-dessus des fenêtres ; menu entier sur les écrans bas ===== */
+#toast[popover]{inset:auto auto calc(96px + env(safe-area-inset-bottom,0px)) 50%;margin:0;border:0;border-left:5px solid #3dbb7a;overflow:visible;width:max-content}
+#toast.err[popover]{border-left-color:#ff8a7a}
+.tlu{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+@media(min-width:1024px){#toast[popover]{bottom:calc(24px + env(safe-area-inset-bottom,0px))}}
+@media(min-width:1024px) and (max-height:700px){
+:root:not(.scol) .hd{grid-template-columns:minmax(0,1fr) 38px 38px;padding:8px 10px 9px}
+:root:not(.scol) .hd .hdt{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+:root:not(.scol) .hd .cmdb{grid-column:1!important}:root:not(.scol) .hd .cmdb .kb,:root:not(.scol) #thm,:root:not(.scol) .hd .acct .tl{display:none!important}
+:root:not(.scol) .hd .acct{padding:0;justify-content:center;min-width:0}
+:root:not(.scol) .side{padding-top:8px;padding-bottom:6px;gap:8px}
+:root:not(.scol) nav{padding:4px 6px;gap:1px}
+:root:not(.scol) nav button{min-height:clamp(24px,calc((100dvh - 172px) / 14 - 1px),36px);padding-block:1px}
+}
